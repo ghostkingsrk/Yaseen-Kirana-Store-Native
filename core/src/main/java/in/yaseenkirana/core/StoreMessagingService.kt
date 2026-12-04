@@ -1,4 +1,4 @@
-package in.yaseenkirana.core
+package `in`.yaseenkirana.core
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 class StoreMessagingService:FirebaseMessagingService() {
