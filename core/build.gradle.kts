@@ -4,13 +4,10 @@ plugins {
  id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
- namespace="in.yaseenkirana.core"
+ namespace="com.yaseen.kirana.core"
  compileSdk=35
  defaultConfig { minSdk=24 }
- compileOptions {
-  sourceCompatibility=JavaVersion.VERSION_17
-  targetCompatibility=JavaVersion.VERSION_17
- }
+ compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget="17" }
  buildFeatures { compose=true }
 }
