@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CustomerScreen() {
     val api = remember { StoreApi() }
+    val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf(emptyList<StoreProduct>()) }
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
@@ -80,6 +83,16 @@ private fun CustomerScreen() {
     val cartProducts = products.filter { (cart[it.id] ?: 0) > 0 }
     val cartCount = cart.values.sum()
     val cartTotal = cartProducts.sumOf { it.price * (cart[it.id] ?: 0) }
+    var showCheckout by remember { mutableStateOf(false) }
+    var checkoutBusy by remember { mutableStateOf(false) }
+    var checkoutMessage by remember { mutableStateOf("") }
+    var customerName by remember { mutableStateOf("") }
+    var customerMobile by remember { mutableStateOf("") }
+    var deliveryAddress by remember { mutableStateOf("") }
+    var pickupTime by remember { mutableStateOf("") }
+    var customerNote by remember { mutableStateOf("") }
+    var orderType by remember { mutableStateOf("home_delivery") }
+    var paymentMethod by remember { mutableStateOf("cash") }
 
     Scaffold(
         bottomBar = {
@@ -116,7 +129,7 @@ private fun CustomerScreen() {
                 }
                 if (cartProducts.isNotEmpty()) {
                     item { Text("Total: ${money.format(cartTotal)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-                    item { Button(onClick = { info = "Checkout integration next phase mein connect hoga." }, Modifier.fillMaxWidth()) { Text("Proceed to Checkout") } }
+                    item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, Modifier.fillMaxWidth()) { Text("Proceed to Checkout") } }
                     item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 }
             }
@@ -186,4 +199,69 @@ private fun CustomerScreen() {
             }
         }
     }
+    if (showCheckout) {
+        AlertDialog(
+            onDismissRequest = { if (!checkoutBusy) showCheckout = false },
+            title = { Text("Place your order") },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(customerName, { customerName = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
+                    OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
+                    Text("Order type")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = orderType == "home_delivery", onClick = { orderType = "home_delivery" }, label = { Text("Home delivery") })
+                        FilterChip(selected = orderType == "pickup", onClick = { orderType = "pickup" }, label = { Text("Pickup") })
+                    }
+                    if (orderType == "home_delivery") {
+                        OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
+                    } else {
+                        OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
+                    }
+                    Text("Payment")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, label = { Text("Cash") })
+                        FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
+                    }
+                    OutlinedTextField(customerNote, { customerNote = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 1)
+                    Text("Items total: \${money.format(cartTotal)}")
+                    if (checkoutMessage.isNotBlank()) Text(checkoutMessage, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty(), onClick = {
+                    checkoutBusy = true
+                    checkoutMessage = ""
+                    scope.launch {
+                        try {
+                            val itemsJson = JSONArray()
+                            cartProducts.forEach { p ->
+                                itemsJson.put(JSONObject().put("product_id", p.id).put("quantity", cart[p.id] ?: 0))
+                            }
+                            val payload = JSONObject()
+                                .put("p_customer_name", customerName.trim())
+                                .put("p_customer_mobile", customerMobile)
+                                .put("p_order_type", orderType)
+                                .put("p_delivery_address", if (orderType == "home_delivery") deliveryAddress.trim() else "")
+                                .put("p_pickup_time", if (orderType == "pickup") pickupTime.trim() else "")
+                                .put("p_payment_method", paymentMethod)
+                                .put("p_customer_note", customerNote.trim())
+                                .put("p_items", itemsJson)
+                                .put("p_customer_latitude", JSONObject.NULL)
+                                .put("p_customer_longitude", JSONObject.NULL)
+                            val result = withContext(Dispatchers.IO) { api.placeOrder(payload) }
+                            cart.clear()
+                            checkoutMessage = "Order #\${result.optString("order_number")} place ho gaya."
+                            info = checkoutMessage
+                            showCheckout = false
+                            activeTab = 2
+                        } catch (e: Exception) {
+                            checkoutMessage = e.message ?: "Order place nahi ho paya."
+                        } finally { checkoutBusy = false }
+                    }
+                }) { Text(if (checkoutBusy) "Please wait..." else "Confirm order") }
+            },
+            dismissButton = { TextButton(onClick = { showCheckout = false }, enabled = !checkoutBusy) { Text("Cancel") } }
+        )
+    }
 }
+
