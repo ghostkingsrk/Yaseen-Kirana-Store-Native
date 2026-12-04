@@ -120,7 +120,7 @@ class WebStoreActivity : ComponentActivity() {
     }
 
     private fun injectRegistrationContext(view: WebView) {
-        val script = """(function(){try{var mobile=localStorage.getItem('yaseen_customer_mobile')||localStorage.getItem('mobile')||'';var role=location.pathname.indexOf('/admin')===0?'admin':'customer';var access='';for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&(k.endsWith('-auth-token')||k.indexOf('supabase.auth.token')>=0)){try{var v=JSON.parse(localStorage.getItem(k)||'{}');access=v.access_token||(v.currentSession&&v.currentSession.access_token)||'';}catch(e){}}}if(window.YaseenAndroid)YaseenAndroid.onWebContext(JSON.stringify({mobile:mobile,role:role,accessToken:access}));}catch(e){}})();"""
+        val script = """(function(){function sync(){try{var mobile=localStorage.getItem('yaseen_customer_mobile')||localStorage.getItem('mobile')||'';var role=location.pathname.indexOf('/admin')===0?'admin':'customer';var access='';for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&(k.endsWith('-auth-token')||k.indexOf('supabase.auth.token')>=0)){try{var v=JSON.parse(localStorage.getItem(k)||'{}');access=v.access_token||(v.currentSession&&v.currentSession.access_token)||'';}catch(e){}}}var sig=role+'|'+mobile+'|'+access;if(window.YaseenAndroid&&window.__yaseenLastSync!==sig){window.__yaseenLastSync=sig;YaseenAndroid.onWebContext(JSON.stringify({mobile:mobile,role:role,accessToken:access}));}}catch(e){}}sync();if(!window.__yaseenSyncTimer)window.__yaseenSyncTimer=setInterval(sync,2500);})();"""
         view.evaluateJavascript(script, null)
     }
 
