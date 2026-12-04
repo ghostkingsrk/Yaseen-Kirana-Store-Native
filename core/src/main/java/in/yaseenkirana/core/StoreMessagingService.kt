@@ -1,7 +1,63 @@
 package com.yaseen.kirana.core
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-class StoreMessagingService:FirebaseMessagingService() {
- override fun onNewToken(token:String) { super.onNewToken(token) }
- override fun onMessageReceived(message:RemoteMessage) { super.onMessageReceived(message) }
+
+class StoreMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        // Customer registration is public-token based. Admin registration is completed after secure login.
+        if (!packageName.endsWith(".admin")) {
+            Thread {
+                runCatching { StoreApi().registerFcmToken(token, role = "customer") }
+            }.start()
+        } else {
+            getSharedPreferences("store_fcm", Context.MODE_PRIVATE).edit().putString("pending_token", token).apply()
+        }
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        super.onMessageReceived(message)
+        val title = message.notification?.title ?: message.data["title"] ?: "Yaseen Kirana Store"
+        val body = message.notification?.body ?: message.data["body"] ?: "Aapke order ka update aaya hai."
+        showNotification(title, body, message.data)
+    }
+
+    private fun showNotification(title: String, body: String, data: Map<String, String>) {
+        val channelId = "yaseen_orders"
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(channelId, "Order updates", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Yaseen Kirana Store order notifications"
+                enableVibration(true)
+            })
+        }
+        val isAdmin = packageName.endsWith(".admin")
+        val activityClass = if (isAdmin) "com.yaseen.kirana.admin.MainActivity" else "com.yaseen.kirana.customer.MainActivity"
+        val intent = Intent().setClassName(this, activityClass).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            data["order_id"]?.let { putExtra("order_id", it) }
+            data["url"]?.let { putExtra("notification_url", it) }
+        }
+        val pending = PendingIntent.getActivity(this, (data["order_id"] ?: title).hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        runCatching { NotificationManagerCompat.from(this).notify((data["order_id"] ?: title).hashCode(), notification) }
+    }
 }
