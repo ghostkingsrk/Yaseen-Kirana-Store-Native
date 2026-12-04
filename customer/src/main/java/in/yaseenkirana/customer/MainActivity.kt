@@ -151,7 +151,7 @@ private fun CustomerScreen() {
                             } catch (e: Exception) { ordersMessage = e.message ?: "Orders load nahi ho paye." }
                             finally { ordersLoading = false }
                         }
-                    }, Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else "Find my orders") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else "Find my orders") }
                 }
                 item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
                 items(customerOrders, key = { it.optString("id") }) { order ->
