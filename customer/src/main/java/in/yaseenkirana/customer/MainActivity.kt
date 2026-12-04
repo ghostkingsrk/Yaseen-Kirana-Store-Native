@@ -411,6 +411,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 placed
                             }
                             cart.clear()
+                            selectedOptions.clear()
+                            customWeights.clear()
                             claimedOfferId = null
                             checkoutMessage = "Order #" + result.optString("order_number") + " place ho gaya."
                             info = checkoutMessage
