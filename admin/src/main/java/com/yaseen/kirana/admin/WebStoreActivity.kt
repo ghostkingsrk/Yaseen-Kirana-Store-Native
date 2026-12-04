@@ -1,9 +1,11 @@
 package com.yaseen.kirana.admin
 import android.Manifest
+import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Bundle
 import android.webkit.*
 import androidx.activity.ComponentActivity
@@ -63,6 +65,19 @@ class WebStoreActivity : ComponentActivity() {
                             settings.userAgentString = settings.userAgentString + " YaseenStoreAndroid"
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                            setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
+                                try {
+                                    val fileName = URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
+                                    val request = DownloadManager.Request(Uri.parse(downloadUrl))
+                                        .setMimeType(mimeType)
+                                        .addRequestHeader("User-Agent", userAgent)
+                                        .setTitle(fileName)
+                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                                    CookieManager.getInstance().getCookie(downloadUrl)?.let { request.addRequestHeader("Cookie", it) }
+                                    (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                } catch (_: Exception) { }
+                            }
                             addJavascriptInterface(StoreBridge(), "YaseenAndroid")
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
