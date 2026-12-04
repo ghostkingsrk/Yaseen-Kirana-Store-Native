@@ -2,12 +2,14 @@ package in.yaseenkirana.admin
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import in.yaseenkirana.core.*
 import kotlinx.coroutines.Dispatchers
@@ -21,13 +23,14 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  val api=remember{StoreApi()};val scope=rememberCoroutineScope();var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)}
  var orders by remember{mutableStateOf(JSONArray())};var status by remember{mutableStateOf("Authorized admin account se login karein.")};var busy by remember{mutableStateOf(false)}
  if(session==null){Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
- Text("YASEEN KIRANA STORE",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary);Text("ADMIN CONTROL PANEL",color=MaterialTheme.colorScheme.secondary)
+ Image(painterResource(in.yaseenkirana.core.R.drawable.yaseen_main_logo),contentDescription="Yaseen Kirana Store",modifier=Modifier.fillMaxWidth().height(116.dp))
+ Text("ADMIN CONTROL PANEL",color=MaterialTheme.colorScheme.secondary)
  OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true);OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true)
  Button(onClick={busy=true;scope.launch{try{session=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};status="Login successful"}catch(e:Exception){status=e.message?:"Login failed"}finally{busy=false}}},enabled=!busy&&email.isNotBlank()&&password.isNotBlank()){Text(if(busy)"Please wait..." else "Secure Login")}
  Text(status,style=MaterialTheme.typography.bodySmall)
  }}else{
  LaunchedEffect(session){try{orders=withContext(Dispatchers.IO){api.adminOrders(session!!)};status="${orders.length()} orders loaded"}catch(e:Exception){status=e.message?:"Orders load nahi hue"}}
- Column(Modifier.fillMaxSize().padding(16.dp)){Text("Yaseen Store Admin",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary);Text("Orders • Delivery • Inventory • Reports");Text(status,Modifier.padding(vertical=10.dp))
+ Column(Modifier.fillMaxSize().padding(16.dp)){Image(painterResource(in.yaseenkirana.core.R.drawable.yaseen_main_logo),contentDescription="Yaseen Kirana Store",modifier=Modifier.fillMaxWidth().height(94.dp));Text("Orders • Delivery • Inventory • Reports");Text(status,Modifier.padding(vertical=10.dp))
  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){items((0 until orders.length()).map{orders.optJSONObject(it)?:JSONObject()}){o->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text("Order #${o.optString("order_number",o.optString("id"))}",style=MaterialTheme.typography.titleMedium);Text("${o.optString("customer_name")} • ${o.optString("customer_mobile")}");Text("Status: ${o.optString("order_status")} • ₹${o.optString("total")}");Text(o.optString("delivery_address"),style=MaterialTheme.typography.bodySmall)}}}}
  OutlinedButton(onClick={session=null;password=""}){Text("Logout")}
  }}
