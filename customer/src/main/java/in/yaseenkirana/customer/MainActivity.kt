@@ -115,7 +115,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
 
-    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
+    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
 
     Scaffold(
         bottomBar = {
