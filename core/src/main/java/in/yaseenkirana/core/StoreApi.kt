@@ -60,7 +60,7 @@ class StoreApi {
  fun bindCustomerOrderAccess(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/bind_customer_order_access",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun customerOrders(mobile:String,accessKey:String)=JSONArray(call("rest/v1/rpc/get_customer_store_orders_secure",method="POST",body=JSONObject().put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun cancelOrder(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/customer_cancel_store_order_secure",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
- fun placeOrder(payload:JSONObject)=JSONObject(call("rest/v1/rpc/place_store_order",method="POST",body=payload.toString()))
+ fun placeOrder(payload:JSONObject)=JSONObject(call("rest/v1/rpc/place_store_order_with_offer",method="POST",body=payload.toString()))
 
  fun adminRpc(name:String,session:StoreSession,args:JSONObject=JSONObject()):JSONObject =
   JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
