@@ -123,6 +123,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val cartTotal = cartProducts.sumOf { effectivePrice(it) * (cart[it.id] ?: 0) }
     val claimedOffer = offers.firstOrNull { it.id == claimedOfferId }
     val payableCartTotal = cartTotal + (claimedOffer?.rewardPrice ?: 0.0)
+    LaunchedEffect(cartTotal, claimedOfferId, offers) { if (claimedOffer != null && cartTotal < claimedOffer.minimumOrder) claimedOfferId = null }
     var showCheckout by remember { mutableStateOf(false) }
     var checkoutBusy by remember { mutableStateOf(false) }
     var checkoutMessage by remember { mutableStateOf("") }
@@ -337,7 +338,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
                     }
                     OutlinedTextField(customerNote, { customerNote = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 1)
-                    Text("Items total: " + money.format(cartTotal))
+                    Text("Items total: " + money.format(payableCartTotal))
                     if (checkoutMessage.isNotBlank()) Text(checkoutMessage, color = MaterialTheme.colorScheme.error)
                 }
             },
