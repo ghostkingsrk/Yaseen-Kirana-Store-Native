@@ -94,6 +94,9 @@ private fun CustomerScreen() {
     var customerNote by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf("home_delivery") }
     var paymentMethod by remember { mutableStateOf("cash") }
+    var customerOrders by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var ordersLoading by remember { mutableStateOf(false) }
+    var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
 
     Scaffold(
         bottomBar = {
@@ -134,9 +137,53 @@ private fun CustomerScreen() {
                     item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 }
             }
-            2 -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("My Orders", style = MaterialTheme.typography.headlineSmall)
-                Text("Order history, cancellation aur delivery tracking agle implementation phase mein connect honge.")
+            2 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { Text("My Orders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                item { OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Registered mobile number") }, singleLine = true) }
+                item {
+                    Button(enabled = !ordersLoading && customerMobile.length >= 10, onClick = {
+                        ordersLoading = true
+                        scope.launch {
+                            try {
+                                val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }
+                                customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                                ordersMessage = if (customerOrders.isEmpty()) "Is mobile number par koi order nahi mila." else customerOrders.size.toString() + " orders mile."
+                            } catch (e: Exception) { ordersMessage = e.message ?: "Orders load nahi ho paye." }
+                            finally { ordersLoading = false }
+                        }
+                    }, Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else "Find my orders") }
+                }
+                item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
+                items(customerOrders, key = { it.optString("id") }) { order ->
+                    ElevatedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Status: " + order.optString("order_status") + " • Total: ₹" + order.optString("total"))
+                            Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
+                            val otp = order.optString("delivery_otp")
+                            if (otp.isNotBlank() && otp != "null") Text("Delivery OTP: " + otp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            val itemArray = order.optJSONArray("items") ?: JSONArray()
+                            for (i in 0 until itemArray.length()) {
+                                val line = itemArray.optJSONObject(i) ?: JSONObject()
+                                Text(line.optString("product_name") + " × " + line.optString("quantity"))
+                            }
+                            if (order.optString("order_status") in listOf("accepted", "processing")) {
+                                OutlinedButton(onClick = {
+                                    ordersLoading = true
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) { api.cancelOrder(order.optString("id"), customerMobile) }
+                                            val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }
+                                            customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                                            ordersMessage = "Order cancellation complete."
+                                        } catch (e: Exception) { ordersMessage = e.message ?: "Cancellation allowed nahi hui." }
+                                        finally { ordersLoading = false }
+                                    }
+                                }, enabled = !ordersLoading) { Text("Cancel order") }
+                            }
+                        }
+                    }
+                }
             }
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
