@@ -171,8 +171,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf("home_delivery") }
-    var paymentMethod by remember { mutableStateOf("cash") }
     val deliveryFeeEstimate = if (orderType == "home_delivery" && payableCartTotal < deliverySettings.optDouble("free_delivery_minimum", 800.0)) deliverySettings.optDouble("delivery_charge", 20.0) else 0.0
+    var paymentMethod by remember { mutableStateOf("cash") }
     var customerOrders by remember { mutableStateOf(emptyList<JSONObject>()) }
     var complaintOrder by remember { mutableStateOf<JSONObject?>(null) }
     var complaintItemName by remember { mutableStateOf("") }
