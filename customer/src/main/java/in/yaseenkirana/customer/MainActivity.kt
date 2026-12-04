@@ -271,7 +271,7 @@ private fun CustomerScreen() {
                         FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
                     }
                     OutlinedTextField(customerNote, { customerNote = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 1)
-                    Text("Items total: \${money.format(cartTotal)}")
+                    Text("Items total: " + money.format(cartTotal))
                     if (checkoutMessage.isNotBlank()) Text(checkoutMessage, color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -301,7 +301,7 @@ private fun CustomerScreen() {
                                 .put("p_customer_longitude", JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) { api.placeOrder(payload) }
                             cart.clear()
-                            checkoutMessage = "Order #\${result.optString("order_number")} place ho gaya."
+                            checkoutMessage = "Order #" + result.optString("order_number") + " place ho gaya."
                             info = checkoutMessage
                             showCheckout = false
                             activeTab = 2
