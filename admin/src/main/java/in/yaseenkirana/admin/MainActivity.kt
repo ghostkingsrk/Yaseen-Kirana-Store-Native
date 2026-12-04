@@ -46,7 +46,8 @@ class MainActivity:ComponentActivity(){
 }
 
 private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers","Delivery","Reports","Complaints","Notifications")
-@OptIn(ExperimentalMaterial3Api::class)\n@Composable private fun AdminScreen(){
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun AdminScreen(){
  val api=remember{StoreApi()};val scope=rememberCoroutineScope()
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)}
  var tab by remember{mutableStateOf("Orders")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
