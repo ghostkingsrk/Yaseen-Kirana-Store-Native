@@ -1,4 +1,4 @@
-package in.yaseenkirana.core
+package `in`.yaseenkirana.core
 
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
