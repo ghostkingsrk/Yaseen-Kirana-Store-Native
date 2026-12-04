@@ -3,6 +3,10 @@ package com.yaseen.kirana.admin
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -22,6 +27,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -29,10 +35,13 @@ import java.util.Locale
 
 class MainActivity:ComponentActivity(){
  private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){}
+ private val locationPermission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   setContent{StoreTheme{AdminScreen()}}
-  if(Build.VERSION.SDK_INT>=33){val p=getSharedPreferences("admin_permissions",MODE_PRIVATE);if(!p.getBoolean("notification_requested_v1",false)){p.edit().putBoolean("notification_requested_v1",true).apply();notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}}
+  val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
+  if(!prefs.getBoolean("location_requested_v1",false)){prefs.edit().putBoolean("location_requested_v1",true).apply();locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}
+  if(Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("notification_requested_v1",false)){prefs.edit().putBoolean("notification_requested_v1",true).apply();notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}
  }
 }
 
@@ -43,7 +52,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
  var tab by remember{mutableStateOf("Orders")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
  var orders by remember{mutableStateOf(emptyList<JSONObject>())};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())}
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")}
- var report by remember{mutableStateOf<JSONObject?>(null)};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
+ var trackingOrderId by remember{mutableStateOf<String?>(null)};var report by remember{mutableStateOf<JSONObject?>(null)};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
  val money=remember{NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}}
  fun loadAll(s:StoreSession){
   scope.launch{busy=true;try{
@@ -95,7 +104,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
      "Categories"->SimpleAdminList(categories,"name_hi","name_en")
      "Banners"->SimpleAdminList(banners,"title","subtitle")
      "Offers"->SimpleAdminList(offers,"title","description")
-     "Delivery"->LazyColumn(Modifier.padding(14.dp)){item{Text("Delivery & OTP",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Active deliveries: ${orders.count{it.optString("order_status")=="out_for_delivery"}}");Text("Shop location: 25.777084, 73.318581");Text("Out for Delivery orders ke card se OTP verify karein. Location updates sirf active delivery ke dauran allowed hain.")}}
+     "Delivery"->LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("Live Delivery Control",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Shop location: 25.777084, 73.318581");Text("Location sharing sirf Out for Delivery order ke liye active rahegi.")};items(orders.filter{it.optString("order_status")=="out_for_delivery"&&it.optString("order_type")=="home_delivery"}){o->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text("Order #${o.optString("order_number")} • ${o.optString("customer_name")}",fontWeight=FontWeight.Bold);Text(o.optString("delivery_address"));Button(onClick={trackingOrderId=if(trackingOrderId==o.optString("id"))null else o.optString("id")}){Text(if(trackingOrderId==o.optString("id"))"Stop location sharing" else "Start live location sharing")};Text(if(trackingOrderId==o.optString("id"))"Location sharing active while this screen remains open." else "Tap to share current delivery location.")}}}}
      "Reports"->Column(Modifier.padding(16.dp)){var from by remember{mutableStateOf("2026-12-01")};var to by remember{mutableStateOf("2026-12-31")};OutlinedTextField(from,{from=it},label={Text("From (YYYY-MM-DD)")});OutlinedTextField(to,{to=it},label={Text("To (YYYY-MM-DD)")});Button(onClick={scope.launch{try{report=withContext(Dispatchers.IO){api.adminSalesReport(from,to,session!!)};message="Sales report loaded"}catch(e:Exception){message=e.message?: "Report error"}}}){Text("Load Sales Report")};report?.let{Text(it.toString())}}
      "Complaints"->LazyColumn(Modifier.padding(12.dp)){items(complaints){c->ElevatedCard(Modifier.fillMaxWidth().padding(bottom=8.dp)){Column(Modifier.padding(12.dp)){Text("Complaint #${c.optString("complaint_number")} • ${c.optString("status")}",fontWeight=FontWeight.Bold);Text("${c.optString("customer_name")} • ${c.optString("customer_mobile")}");Text(c.optString("item_name"));Text(c.optString("description"))}}}}
      "Notifications"->Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Customer Broadcast",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);OutlinedTextField(campaignTitle,{campaignTitle=it},Modifier.fillMaxWidth(),label={Text("Notification title")});OutlinedTextField(campaignBody,{campaignBody=it},Modifier.fillMaxWidth(),label={Text("Message")},minLines=3);Button(enabled=campaignTitle.isNotBlank()&&campaignBody.isNotBlank()&&!busy,onClick={scope.launch{busy=true;try{withContext(Dispatchers.IO){api.sendCampaign(campaignTitle,campaignBody,session!!)};message="Notification campaign request sent."}catch(e:Exception){message=e.message?: "Send failed"}finally{busy=false}}}){Text("Send Notification")}}
@@ -104,6 +113,8 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
   }
  }
  LaunchedEffect(selectedOrder?.optString("id")){val arr=selectedOrder?.optJSONArray("items")?:JSONArray();billDraft=(0 until arr.length()).mapNotNull{arr.optJSONObject(it)?.let{v->JSONObject(v.toString())}}}
+ LaunchedEffect(trackingOrderId,orders){if(trackingOrderId!=null&&orders.none{it.optString("id")==trackingOrderId&&it.optString("order_status")=="out_for_delivery"})trackingOrderId=null}
+ DisposableEffect(trackingOrderId,session){val id=trackingOrderId;val s=session;var listener:LocationListener?=null;val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager;if(id!=null&&s!=null&&ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){listener=object:LocationListener{override fun onLocationChanged(location:Location){scope.launch{runCatching{withContext(Dispatchers.IO){api.adminUpdateDeliveryLocation(id,location.latitude,location.longitude,s)}}}}};runCatching{lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,15000L,15f,listener!!)} };onDispose{listener?.let{runCatching{lm.removeUpdates(it)}}}}
  if(selectedOrder!=null){val o=selectedOrder!!;AlertDialog(onDismissRequest={selectedOrder=null},title={Text("Order #${o.optString("order_number")}")},text={Column(Modifier.heightIn(max=480.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){Text("Customer: ${o.optString("customer_name")} • ${o.optString("customer_mobile")}");Text("Status: ${o.optString("order_status")}");Text("Address: ${o.optString("delivery_address")}");Text("Total: ₹${o.optString("total")}");if(o.optString("order_status")=="out_for_delivery"){Text("Delivery OTP verification");OutlinedTextField(otp,{otp=it.filter(Char::isDigit).take(8)},label={Text("Enter delivery OTP")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))};Text("Bill editor • quantity and unit price",fontWeight=FontWeight.Bold);billDraft.forEachIndexed{index,x->Column{Text(x.optString("product_name"),fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(x.optString("quantity"),{v->billDraft=billDraft.mapIndexed{j,item->if(j==index)JSONObject(item.toString()).put("quantity",v) else item}},Modifier.weight(1f),label={Text("Qty")});OutlinedTextField(x.optString("unit_price"),{v->billDraft=billDraft.mapIndexed{j,item->if(j==index)JSONObject(item.toString()).put("unit_price",v) else item}},Modifier.weight(1f),label={Text("Unit price")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))}}};Text("Revised total is calculated by the secure database function.",style=MaterialTheme.typography.bodySmall)}},confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){if(o.optString("order_status") !in listOf("completed","cancelled")){TextButton(onClick={val s=session!!;scope.launch{try{val items=JSONArray();billDraft.forEach{items.put(JSONObject(it.toString()).put("quantity",it.optString("quantity").toDouble()).put("unit_price",it.optString("unit_price").toDouble()))};withContext(Dispatchers.IO){api.adminEditBill(o.optString("id"),items,"Revised from Admin APK",s)};message="Bill updated; customer notification saved.";selectedOrder=null;loadAll(s)}catch(e:Exception){message=e.message?: "Bill update failed"}}}){Text("Save Bill")}};if(o.optString("order_status")=="out_for_delivery"){Button(onClick={val s=session!!;scope.launch{try{withContext(Dispatchers.IO){api.adminVerifyOtp(o.optString("id"),otp,s);api.sendOrderStatusNotification(o.optString("id"),s)};message="OTP verified. Order completed.";selectedOrder=null;loadAll(s)}catch(e:Exception){message=e.message?: "OTP verify failed"}}},enabled=otp.length>=4){Text("Verify OTP")}};if(o.optString("order_status") in listOf("new","accepted","processing")){TextButton(onClick={selectedOrder=null;runOrderAction(o,"cancelled")}){Text("Cancel Order")}}}},dismissButton={TextButton(onClick={selectedOrder=null}){Text("Close")}})}
  if(editProduct!=null){val p=editProduct!!;AlertDialog(onDismissRequest={editProduct=null},title={Text("Quick Edit Product")},text={Column{Text(p.optString("name_en"));OutlinedTextField(editPrice,{editPrice=it},label={Text("Selling price")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(editStock,{editStock=it},label={Text("Stock quantity")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))}},confirmButton={Button(onClick={scope.launch{try{val body=JSONObject().put("price",editPrice.toDouble()).put("stock_qty",editStock.toDouble());withContext(Dispatchers.IO){api.adminPatch("store_products",p.optString("id"),body,session!!)};editProduct=null;loadAll(session!!)}catch(e:Exception){message=e.message?: "Save failed"}}}){Text("Save")}},dismissButton={TextButton(onClick={editProduct=null}){Text("Cancel")}})}
 }
