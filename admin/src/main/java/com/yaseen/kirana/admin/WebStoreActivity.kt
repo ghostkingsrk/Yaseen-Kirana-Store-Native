@@ -34,7 +34,7 @@ class WebStoreActivity : ComponentActivity() {
         pendingUpload?.onReceiveValue(if (uri == null) null else arrayOf(uri))
         pendingUpload = null
     }
-    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { webView?.reload() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
