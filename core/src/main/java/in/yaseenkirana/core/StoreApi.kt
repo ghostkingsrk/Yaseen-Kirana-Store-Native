@@ -1,6 +1,7 @@
 package com.yaseen.kirana.core
 
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -70,6 +71,18 @@ class StoreApi {
   val raw=call("rest/v1/rpc/admin_list_store_orders",session.accessToken,"POST","{}")
   return if(raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("orders")?:JSONArray().put(JSONObject(raw))
  }
+ fun submitComplaint(orderId:String,orderNumber:String,mobile:String,itemName:String,type:String,description:String):JSONObject {
+  val body=MultipartBody.Builder().setType(MultipartBody.FORM)
+   .addFormDataPart("order_id",orderId).addFormDataPart("order_number",orderNumber)
+   .addFormDataPart("mobile",mobile).addFormDataPart("item_name",itemName)
+   .addFormDataPart("complaint_type",type).addFormDataPart("description",description).build()
+  val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/functions/v1/store-complaints")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer ${StoreConfig.SUPABASE_PUBLISHABLE_KEY}").post(body).build()
+  http.newCall(request).execute().use { response -> val raw=response.body?.string().orEmpty();if(!response.isSuccessful)throw IOException("Complaint API ${response.code}: $raw");return JSONObject(raw) }
+ }
+ fun adminUpdateComplaint(id:String,status:String,note:String,session:StoreSession)=
+  JSONObject(call("functions/v1/store-complaints",session.accessToken,"POST",JSONObject().put("action","admin-update").put("id",id).put("status",status).put("admin_note",note).toString()))
  fun bindCustomerOrderAccess(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/bind_customer_order_access",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun customerOrders(mobile:String,accessKey:String)=JSONArray(call("rest/v1/rpc/get_customer_store_orders_secure",method="POST",body=JSONObject().put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun cancelOrder(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/customer_cancel_store_order_secure",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
