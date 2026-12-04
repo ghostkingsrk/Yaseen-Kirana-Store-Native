@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.yaseen.kirana.core.*
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,7 +43,7 @@ class MainActivity:ComponentActivity(){
  Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo),contentDescription="Yaseen Kirana Store",modifier=Modifier.fillMaxWidth().height(116.dp))
  Text("ADMIN CONTROL PANEL",color=MaterialTheme.colorScheme.secondary)
  OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true);OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true)
- Button(onClick={busy=true;scope.launch{try{session=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};status="Login successful"}catch(e:Exception){status=e.message?:"Login failed"}finally{busy=false}}},enabled=!busy&&email.isNotBlank()&&password.isNotBlank()){Text(if(busy)"Please wait..." else "Secure Login")}
+ Button(onClick={busy=true;scope.launch{try{val signedIn=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};session=signedIn;status="Login successful";FirebaseMessaging.getInstance().token.addOnSuccessListener{token->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(token,role="admin",session=signedIn)}}}}}catch(e:Exception){status=e.message?:"Login failed"}finally{busy=false}}},enabled=!busy&&email.isNotBlank()&&password.isNotBlank()){Text(if(busy)"Please wait..." else "Secure Login")}
  Text(status,style=MaterialTheme.typography.bodySmall)
  }}else{
  LaunchedEffect(session){try{orders=withContext(Dispatchers.IO){api.adminOrders(session!!)};status="${orders.length()} orders loaded"}catch(e:Exception){status=e.message?:"Orders load nahi hue"}}
