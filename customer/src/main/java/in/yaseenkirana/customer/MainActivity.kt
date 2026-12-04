@@ -29,7 +29,7 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
  item{Text(info,style=MaterialTheme.typography.bodySmall)}
  if(loading)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
  if(categories.isNotEmpty())item{Text("Categories",style=MaterialTheme.typography.titleLarge)}
- items(categories){c->ElevatedCard(Modifier.fillMaxWidth(),onClick={query=c.nameEn}){Text(if(c.nameHi.isNotBlank())c.nameHi else c.nameEn,Modifier.padding(14.dp))}}
+ items(categories){c->ElevatedCard(onClick={query=c.nameEn},modifier=Modifier.fillMaxWidth()){Text(if(c.nameHi.isNotBlank())c.nameHi else c.nameEn,Modifier.padding(14.dp))}}
  item{Text("Popular Products",style=MaterialTheme.typography.titleLarge)}
  items(products.filter{it.nameEn.contains(query,true)||it.nameHi.contains(query,true)||it.descriptionHi.contains(query,true)},key={it.id}){p->
  ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
