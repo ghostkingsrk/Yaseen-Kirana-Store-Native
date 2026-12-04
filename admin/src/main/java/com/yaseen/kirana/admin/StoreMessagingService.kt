@@ -22,10 +22,10 @@ class StoreMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("yaseen_orders", "Yaseen Store Updates", NotificationManager.IMPORTANCE_HIGH))
-        val body = message.notification?.body ?: "Aapke order ki nayi update hai."
+        val body = message.data["body"] ?: message.notification?.body ?: "Aapke order ki nayi update hai."
         val notification = NotificationCompat.Builder(this, "yaseen_orders")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(message.notification?.title ?: "Yaseen Kirana Store")
+            .setContentTitle(message.data["title"] ?: message.notification?.title ?: "Yaseen Kirana Store")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
