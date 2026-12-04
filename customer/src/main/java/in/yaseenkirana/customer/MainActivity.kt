@@ -1,4 +1,4 @@
-package `in`.yaseenkirana.customer
+package com.yaseen.kirana.customer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,7 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import `in`.yaseenkirana.core.*
+import com.yaseen.kirana.core.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
@@ -24,7 +24,7 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
  LaunchedEffect(Unit){try{products=withContext(Dispatchers.IO){api.products()};categories=withContext(Dispatchers.IO){api.categories()};info="${products.size} products • ${categories.size} categories"}catch(e:Exception){info="Store connection: ${e.message}"}finally{loading=false}}
  Scaffold(bottomBar={NavigationBar{listOf("Home","Categories","My Orders","Cart").forEachIndexed{index,label->NavigationBarItem(selected=index==0,onClick={info="$label section is being integrated"},icon={Text(listOf("⌂","▦","▣","🛒")[index])},label={Text(label)})}}}){pad->
  LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
- item{Spacer(Modifier.height(8.dp));Image(painterResource(`in`.yaseenkirana.core.R.drawable.yaseen_main_logo),contentDescription="Yaseen Kirana Store",modifier=Modifier.fillMaxWidth().height(116.dp));Text("Har din ki zaroorat, ek hi jagah",style=MaterialTheme.typography.titleLarge)}
+ item{Spacer(Modifier.height(8.dp));Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo),contentDescription="Yaseen Kirana Store",modifier=Modifier.fillMaxWidth().height(116.dp));Text("Har din ki zaroorat, ek hi jagah",style=MaterialTheme.typography.titleLarge)}
  item{OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),label={Text("Atta, dal, oil ya product search karein")},singleLine=true)}
  item{Text(info,style=MaterialTheme.typography.bodySmall)}
  if(loading)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
