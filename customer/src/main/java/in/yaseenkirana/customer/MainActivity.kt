@@ -15,6 +15,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +37,7 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { StoreTheme { CustomerScreen() } }
+        setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } }
         val prefs = getSharedPreferences("customer_permissions", MODE_PRIVATE)
         if (!prefs.getBoolean("requested_v1", false)) {
             prefs.edit().putBoolean("requested_v1", true).apply()
@@ -43,10 +46,13 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(requested.toTypedArray())
         }
     }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } } }
 }
 
 @Composable
-private fun CustomerScreen() {
+private fun CustomerScreen(initialOrderId: String? = null) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
     val api = remember { StoreApi() }
     val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf(emptyList<StoreProduct>()) }
@@ -59,6 +65,9 @@ private fun CustomerScreen() {
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
     var loading by remember { mutableStateOf(true) }
     val cart = remember { mutableStateMapOf<String, Int>() }
+    var cartLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> cart[key] = obj.optInt(key).coerceAtLeast(0) } }; cartLoaded = true; if (!initialOrderId.isNullOrBlank()) activeTab = 2 }
+    LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
 
     LaunchedEffect(Unit) {
@@ -88,7 +97,7 @@ private fun CustomerScreen() {
     var checkoutBusy by remember { mutableStateOf(false) }
     var checkoutMessage by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
-    var customerMobile by remember { mutableStateOf("") }
+    var customerMobile by remember { mutableStateOf(prefs.getString("mobile", "") ?: "") }
     var deliveryAddress by remember { mutableStateOf("") }
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
@@ -98,13 +107,15 @@ private fun CustomerScreen() {
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
 
+    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
+
     Scaffold(
         bottomBar = {
             NavigationBar {
                 listOf("Home", "Categories", "My Orders", "Cart").forEachIndexed { index, label ->
                     NavigationBarItem(
                         selected = activeTab == index,
-                        onClick = { activeTab = index; if (index == 2) info = "My Orders feature abhi implement ho raha hai." },
+                        onClick = { activeTab = index },
                         icon = { Text(listOf("⌂", "▦", "▣", "🛒")[index]) },
                         label = { Text(if (index == 3 && cartCount > 0) "$label ($cartCount)" else label) }
                     )
@@ -158,14 +169,18 @@ private fun CustomerScreen() {
                     ElevatedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("Status: " + order.optString("order_status") + " • Total: ₹" + order.optString("total"))
+                            Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
+                            val history = order.optJSONArray("status_history") ?: JSONArray()
+                            if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
+                            val delivery = order.optJSONObject("delivery_location")
+                            if (order.optString("order_status") == "out_for_delivery" && delivery != null) Text("Live delivery location: " + delivery.optString("latitude") + ", " + delivery.optString("longitude") + " • " + delivery.optString("updated_at"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
                             val otp = order.optString("delivery_otp")
                             if (otp.isNotBlank() && otp != "null") Text("Delivery OTP: " + otp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             val itemArray = order.optJSONArray("items") ?: JSONArray()
                             for (i in 0 until itemArray.length()) {
                                 val line = itemArray.optJSONObject(i) ?: JSONObject()
-                                Text(line.optString("product_name") + " × " + line.optString("quantity"))
+                                Text(line.optString("product_name") + " × " + line.optString("quantity") + " • ₹" + line.optString("line_total"))
                             }
                             if (order.optString("order_status") in listOf("accepted", "processing")) {
                                 OutlinedButton(onClick = {
@@ -231,6 +246,7 @@ private fun CustomerScreen() {
                 items(filtered, key = { it.id }) { p ->
                     ElevatedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.fillMaxWidth().height(150.dp))
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -277,6 +293,7 @@ private fun CustomerScreen() {
             },
             confirmButton = {
                 Button(enabled = !checkoutBusy && cartProducts.isNotEmpty(), onClick = {
+                    prefs.edit().putString("mobile", customerMobile).apply()
                     FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                         Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
                     }
