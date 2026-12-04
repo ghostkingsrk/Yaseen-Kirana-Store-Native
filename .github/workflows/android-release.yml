@@ -14,6 +14,19 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
+      - name: Prepare Firebase configuration files
+        env:
+          CUSTOMER_JSON: ${{ secrets.CUSTOMER_GOOGLE_SERVICES_JSON }}
+          ADMIN_JSON: ${{ secrets.ADMIN_GOOGLE_SERVICES_JSON }}
+        run: |
+          test -n "$CUSTOMER_JSON" || (echo "Missing CUSTOMER_GOOGLE_SERVICES_JSON" && exit 1)
+          test -n "$ADMIN_JSON" || (echo "Missing ADMIN_GOOGLE_SERVICES_JSON" && exit 1)
+          printf '%s' "$CUSTOMER_JSON" > customer/google-services.json
+          printf '%s' "$ADMIN_JSON" > admin/google-services.json
+          python3 -m json.tool customer/google-services.json >/dev/null
+          python3 -m json.tool admin/google-services.json >/dev/null
+          grep -q '"package_name": "in.yaseenkirana.customer"' customer/google-services.json
+          grep -q '"package_name": "in.yaseenkirana.admin"' admin/google-services.json
       - name: Compile Customer and Admin release variants
         run: gradle :customer:assembleRelease :admin:assembleRelease
       - name: Decode new release signing key
