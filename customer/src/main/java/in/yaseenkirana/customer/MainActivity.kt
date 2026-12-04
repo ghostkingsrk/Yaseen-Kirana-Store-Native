@@ -122,7 +122,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     fun effectivePrice(product: StoreProduct): Double {
         val pricing = productPricing[product.id]
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
-        if (pricing?.customWeightEnabled == true && pricing.ratePerKg != null) return pricing.ratePerKg * grams / 1000.0
+        val weightRate = pricing?.ratePerKg
+        if (pricing?.customWeightEnabled == true && weightRate != null) return weightRate * grams / 1000.0
         val selectedId = selectedOptions[product.id]
         return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedId }?.price ?: product.price
     }
@@ -134,10 +135,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     fun effectiveLineTotal(product: StoreProduct, quantity: Int): Double {
         val pricing = productPricing[product.id]
         if (pricing?.customWeightEnabled == true && pricing.ratePerKg != null) return effectivePrice(product) * quantity
-        if (pricing?.mode == "quantity" && pricing.singleUnitPrice != null && pricing.bundleQuantity != null && pricing.bundlePrice != null && selectedOptions[product.id] == null) {
-            val bundleCount = quantity / pricing.bundleQuantity
-            val remainder = quantity % pricing.bundleQuantity
-            return bundleCount * pricing.bundlePrice + remainder * pricing.singleUnitPrice
+        val singlePrice = pricing?.singleUnitPrice
+        val bundleQty = pricing?.bundleQuantity
+        val bundlePrice = pricing?.bundlePrice
+        if (pricing?.mode == "quantity" && singlePrice != null && bundleQty != null && bundlePrice != null && selectedOptions[product.id] == null) {
+            val bundleCount = quantity / bundleQty
+            val remainder = quantity % bundleQty
+            return bundleCount * bundlePrice + remainder * singlePrice
         }
         return effectivePrice(product) * quantity
     }
