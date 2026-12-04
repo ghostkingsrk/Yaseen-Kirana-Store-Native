@@ -60,4 +60,27 @@ class StoreApi {
  fun customerOrders(mobile:String)=JSONArray(call("rest/v1/rpc/get_customer_store_orders",method="POST",body=JSONObject().put("p_mobile",mobile).toString()))
  fun cancelOrder(id:String,mobile:String)=JSONObject(call("rest/v1/rpc/customer_cancel_store_order",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).toString()))
  fun placeOrder(payload:JSONObject)=JSONObject(call("rest/v1/rpc/place_store_order",method="POST",body=payload.toString()))
+
+ fun adminRpc(name:String,session:StoreSession,args:JSONObject=JSONObject()):JSONObject =
+  JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
+ fun adminUpdateOrderStatus(id:String,status:String,session:StoreSession):JSONObject {
+  val body=JSONObject().put("order_status",status)
+  return JSONObject(call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()).ifBlank{"{}"})
+ }
+ fun adminEditBill(id:String,items:JSONArray,reason:String,session:StoreSession)=
+  adminRpc("admin_edit_store_order_bill",session,JSONObject().put("p_order_id",id).put("p_items",items).put("p_reason",reason))
+ fun adminVerifyOtp(id:String,otp:String,session:StoreSession)=
+  adminRpc("admin_verify_delivery_otp",session,JSONObject().put("p_order_id",id).put("p_otp",otp))
+ fun adminUpdateDeliveryLocation(id:String,lat:Double,lng:Double,session:StoreSession)=
+  adminRpc("admin_update_delivery_location",session,JSONObject().put("p_order_id",id).put("p_latitude",lat).put("p_longitude",lng))
+ fun adminSalesReport(from:String,to:String,session:StoreSession)=
+  adminRpc("admin_get_sales_report",session,JSONObject().put("p_from",from).put("p_to",to))
+ fun adminTable(table:String,select:String,session:StoreSession,filter:String=""):JSONArray =
+  JSONArray(call("rest/v1/$table?select=$select$filter",session.accessToken))
+ fun adminPatch(table:String,id:String,body:JSONObject,session:StoreSession):String =
+  call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",body.toString())
+ fun adminInsert(table:String,body:JSONObject,session:StoreSession):String =
+  call("rest/v1/$table",session.accessToken,"POST",body.toString())
+ fun adminDelete(table:String,id:String,session:StoreSession):String =
+  call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",JSONObject().put("is_active",false).toString())
 }
