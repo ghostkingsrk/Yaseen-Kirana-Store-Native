@@ -15,6 +15,7 @@ data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val i
 data class StoreBanner(val id:String,val title:String?,val subtitle:String?,val imageUrl:String,val mobileImageUrl:String?,val linkUrl:String?)
 data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double)
 data class StorePriceOption(val id:String,val productId:String,val kind:String,val label:String,val weightGrams:Int?,val price:Double,val mrp:Double?)
+data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,val ratePerKg:Double?,val minGrams:Int,val maxGrams:Int?,val stepGrams:Int,val singleUnitPrice:Double?,val bundleQuantity:Int?,val bundlePrice:Double?)
 
 class StoreApi {
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
@@ -43,6 +44,12 @@ class StoreApi {
  fun priceOptions(productId:String):List<StorePriceOption> {
   val a=JSONArray(call("rest/v1/store_product_price_options?select=id,product_id,option_kind,label,weight_grams,price,mrp&product_id=eq.$productId&is_active=eq.true&order=sort_order.asc"))
   return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StorePriceOption(o.getString("id"),o.getString("product_id"),o.optString("option_kind"),o.optString("label"),if(o.isNull("weight_grams"))null else o.optInt("weight_grams"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"))} }
+ }
+ fun productPricing(productId:String):StoreProductPricing? {
+  val a=JSONArray(call("rest/v1/store_product_pricing?select=pricing_mode,custom_weight_enabled,custom_weight_rate_per_kg,custom_weight_min_grams,custom_weight_max_grams,custom_weight_step_grams,single_unit_price,bundle_quantity,bundle_price&product_id=eq.$productId&limit=1"))
+  if(a.length()==0)return null
+  val o=a.getJSONObject(0)
+  return StoreProductPricing(o.optString("pricing_mode","weight"),o.optBoolean("custom_weight_enabled"),if(o.isNull("custom_weight_rate_per_kg"))null else o.optDouble("custom_weight_rate_per_kg"),o.optInt("custom_weight_min_grams",100),if(o.isNull("custom_weight_max_grams"))null else o.optInt("custom_weight_max_grams"),o.optInt("custom_weight_step_grams",50),if(o.isNull("single_unit_price"))null else o.optDouble("single_unit_price"),if(o.isNull("bundle_quantity"))null else o.optInt("bundle_quantity"),if(o.isNull("bundle_price"))null else o.optDouble("bundle_price"))
  }
  fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null):JSONObject {
   val payload=JSONObject().put("action","register").put("role",role).put("platform","android").put("token",token)
