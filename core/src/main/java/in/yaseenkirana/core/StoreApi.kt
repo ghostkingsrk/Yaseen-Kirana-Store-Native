@@ -1,0 +1,43 @@
+package in.yaseenkirana.core
+
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+data class StoreSession(val accessToken:String,val refreshToken:String,val userId:String)
+data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean)
+data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?)
+
+class StoreApi {
+ private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
+ private val jsonType="application/json; charset=utf-8".toMediaType()
+ private fun call(path:String,token:String?=null,method:String="GET",body:String?=null):String {
+  val b=Request.Builder().url("${StoreConfig.SUPABASE_URL}/$path").addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY).addHeader("Authorization","Bearer ${token?:StoreConfig.SUPABASE_PUBLISHABLE_KEY}")
+  when(method){"POST"->b.post((body?:"{}").toRequestBody(jsonType));"PATCH"->b.patch((body?:"{}").toRequestBody(jsonType));else->b.get()}
+  http.newCall(b.build()).execute().use { r->val s=r.body?.string().orEmpty();if(!r.isSuccessful)throw IOException("Store API ${r.code}: $s");return s }
+ }
+ fun products():List<StoreProduct> {
+  val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available&is_available=eq.true&order=sort_order.asc,name_en.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true)) } }
+ }
+ fun categories():List<StoreCategory> {
+  val a=JSONArray(call("rest/v1/store_categories?select=id,name_en,name_hi,image_url&is_active=eq.true&order=sort_order.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreCategory(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("image_url").takeIf{v->v.isNotBlank()})} }
+ }
+ fun signIn(email:String,password:String):StoreSession {
+  val o=JSONObject(call("auth/v1/token?grant_type=password",method="POST",body=JSONObject().put("email",email).put("password",password).toString()))
+  return StoreSession(o.getString("access_token"),o.optString("refresh_token"),o.getJSONObject("user").getString("id"))
+ }
+ fun adminOrders(session:StoreSession):JSONArray {
+  val raw=call("rest/v1/rpc/admin_list_store_orders",session.accessToken,"POST","{}")
+  return if(raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("orders")?:JSONArray().put(JSONObject(raw))
+ }
+ fun customerOrders(mobile:String)=JSONArray(call("rest/v1/rpc/get_customer_store_orders",method="POST",body=JSONObject().put("p_mobile",mobile).toString()))
+ fun cancelOrder(id:String,mobile:String)=JSONObject(call("rest/v1/rpc/customer_cancel_store_order",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).toString()))
+ fun placeOrder(payload:JSONObject)=JSONObject(call("rest/v1/rpc/place_store_order",method="POST",body=payload.toString()))
+}
