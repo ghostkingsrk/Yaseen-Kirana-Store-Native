@@ -3,6 +3,8 @@ package com.yaseen.kirana.customer
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -159,6 +161,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val homeDeliveryAvailable = shopIsOpen && shopSettings.optBoolean("delivery_orders_enabled", true) && deliverySettings.optBoolean("delivery_enabled", true)
     val pickupAvailable = shopIsOpen && shopSettings.optBoolean("pickup_orders_enabled", true)
     val upiAvailable = paymentSettings.optBoolean("upi_enabled", true)
+    val deliveryFeeEstimate = if (orderType == "home_delivery" && payableCartTotal < deliverySettings.optDouble("free_delivery_minimum", 800.0)) deliverySettings.optDouble("delivery_charge", 20.0) else 0.0
     LaunchedEffect(cartTotal, claimedOfferId, offers) { if (claimedOffer != null && cartTotal < claimedOffer.minimumOrder) claimedOfferId = null }
     var showCheckout by remember { mutableStateOf(false) }
     var checkoutBusy by remember { mutableStateOf(false) }
@@ -388,11 +391,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                     OutlinedTextField(customerNote, { customerNote = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 1)
                     Text("Items total: " + money.format(payableCartTotal))
+                    if (orderType == "home_delivery") Text("Delivery charge: " + money.format(deliveryFeeEstimate))
+                    Text("Estimated payable: " + money.format(payableCartTotal + deliveryFeeEstimate), fontWeight = FontWeight.Bold)
+                    if (paymentMethod == "upi") Text("UPI: " + paymentSettings.optString("upi_id") + " • " + paymentSettings.optString("payee_name"), style = MaterialTheme.typography.bodySmall)
                     if (checkoutMessage.isNotBlank()) Text(checkoutMessage, color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
-                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || upiAvailable), onClick = {
+                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
                     prefs.edit().putString("mobile", customerMobile).apply()
                     FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                         Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
@@ -426,6 +432,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val orderId = placed.optString("order_id")
                                 if (orderId.isNotBlank()) api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
                                 placed
+                            }
+                            if (paymentMethod == "upi") {
+                                val upiUri = Uri.Builder().scheme("upi").authority("pay")
+                                    .appendQueryParameter("pa", paymentSettings.optString("upi_id"))
+                                    .appendQueryParameter("pn", paymentSettings.optString("payee_name", "Yaseen Kirana Store"))
+                                    .appendQueryParameter("am", result.optString("total"))
+                                    .appendQueryParameter("cu", "INR")
+                                    .appendQueryParameter("tn", "Yaseen order #${result.optString("order_number")}")
+                                    .build()
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, upiUri)) }
                             }
                             cart.clear()
                             selectedOptions.clear()
