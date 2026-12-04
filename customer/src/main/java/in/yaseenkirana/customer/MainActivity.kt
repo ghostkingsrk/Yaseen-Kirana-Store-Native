@@ -82,8 +82,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var loading by remember { mutableStateOf(true) }
     val cart = remember { mutableStateMapOf<String, Int>() }
     var cartLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> cart[key] = obj.optInt(key).coerceAtLeast(0) } }; cartLoaded = true; if (!initialOrderId.isNullOrBlank()) activeTab = 2 }
+    LaunchedEffect(Unit) { val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> cart[key] = obj.optInt(key).coerceAtLeast(0) } }; runCatching { val options = JSONObject(prefs.getString("cart_options", "{}") ?: "{}"); options.keys().forEach { selectedOptions[it] = options.optString(it) } }; runCatching { val weights = JSONObject(prefs.getString("cart_weights", "{}") ?: "{}"); weights.keys().forEach { customWeights[it] = weights.optString(it) } }; cartLoaded = true; if (!initialOrderId.isNullOrBlank()) activeTab = 2 }
     LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
+    LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
 
     LaunchedEffect(Unit) {
