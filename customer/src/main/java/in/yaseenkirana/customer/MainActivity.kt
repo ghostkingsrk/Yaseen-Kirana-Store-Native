@@ -269,6 +269,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             Button(onClick = { if (p.available) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available) {
                                 Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
                             }
+                            }
                         }
                     }
                 }
