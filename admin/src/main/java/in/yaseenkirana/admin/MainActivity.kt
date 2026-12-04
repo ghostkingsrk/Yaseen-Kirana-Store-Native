@@ -39,16 +39,17 @@ class MainActivity:ComponentActivity(){
  private val locationPermission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  setContent{StoreTheme{AdminScreen()}}
+  setContent{StoreTheme{AdminScreen(intent.getStringExtra("order_id"))}}
   val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
   if(!prefs.getBoolean("location_requested_v1",false)){prefs.edit().putBoolean("location_requested_v1",true).apply();locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}
   if(Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("notification_requested_v1",false)){prefs.edit().putBoolean("notification_requested_v1",true).apply();notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}
  }
+ override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);setContent{StoreTheme{AdminScreen(intent.getStringExtra("order_id"))}}}
 }
 
 private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers","Delivery","Counter","Inventory","Reports","Complaints","Notifications")
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AdminScreen(){
+@Composable private fun AdminScreen(initialOrderId:String?=null){
  val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope()
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)}
  var tab by remember{mutableStateOf("Orders")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
@@ -68,6 +69,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
    banners=(0 until result[3].length()).mapNotNull{result[3].optJSONObject(it)}
    offers=(0 until result[4].length()).mapNotNull{result[4].optJSONObject(it)}
    complaints=(0 until result[5].length()).mapNotNull{result[5].optJSONObject(it)}
+   if(!initialOrderId.isNullOrBlank()){selectedOrder=orders.firstOrNull{it.optString("id")==initialOrderId};tab="Orders"}
    message="Data refreshed • ${orders.size} orders • ${products.size} products"
   }catch(e:Exception){message=e.message?: "Data load nahi hua"}finally{busy=false}}
  }
