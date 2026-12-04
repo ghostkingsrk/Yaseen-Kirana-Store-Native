@@ -69,6 +69,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
+    var storeSettings by remember { mutableStateOf(JSONObject()) }
     var claimedOfferId by remember { mutableStateOf<String?>(null) }
     var priceOptions by remember { mutableStateOf<Map<String, List<StorePriceOption>>>(emptyMap()) }
     var productPricing by remember { mutableStateOf<Map<String, StoreProductPricing>>(emptyMap()) }
@@ -90,13 +91,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(Unit) {
         try {
             val result = withContext(Dispatchers.IO) {
-                listOf(api.products(), api.categories(), api.banners(), api.offers())
+                listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings())
             }
             @Suppress("UNCHECKED_CAST")
             products = result[0] as List<StoreProduct>
             categories = result[1] as List<StoreCategory>
             banners = result[2] as List<StoreBanner>
             offers = result[3] as List<StoreOffer>
+            storeSettings = result[4] as JSONObject
             info = "${products.size} products • ${categories.size} categories"
         } catch (e: Exception) {
             info = "Store connection: ${e.message ?: "Please try again"}"
@@ -150,6 +152,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val cartTotal = cartProducts.sumOf { effectiveLineTotal(it, cart[it.id] ?: 0) }
     val claimedOffer = offers.firstOrNull { it.id == claimedOfferId }
     val payableCartTotal = cartTotal + (claimedOffer?.rewardPrice ?: 0.0)
+    val shopSettings = storeSettings.optJSONObject("shop") ?: JSONObject()
+    val deliverySettings = storeSettings.optJSONObject("delivery") ?: JSONObject()
+    val paymentSettings = storeSettings.optJSONObject("payment") ?: JSONObject()
+    val shopIsOpen = shopSettings.optBoolean("shop_open", true)
+    val homeDeliveryAvailable = shopIsOpen && shopSettings.optBoolean("delivery_orders_enabled", true) && deliverySettings.optBoolean("delivery_enabled", true)
+    val pickupAvailable = shopIsOpen && shopSettings.optBoolean("pickup_orders_enabled", true)
+    val upiAvailable = paymentSettings.optBoolean("upi_enabled", true)
     LaunchedEffect(cartTotal, claimedOfferId, offers) { if (claimedOffer != null && cartTotal < claimedOffer.minimumOrder) claimedOfferId = null }
     var showCheckout by remember { mutableStateOf(false) }
     var checkoutBusy by remember { mutableStateOf(false) }
@@ -205,7 +214,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     if (claimedOffer != null) item { Text("Claimed offer: ${claimedOffer.title} • Reward price ${money.format(claimedOffer.rewardPrice)}", color = MaterialTheme.colorScheme.primary) }
                     item { Text("Total: ${money.format(payableCartTotal)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                     item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, Modifier.fillMaxWidth()) { Text("Proceed to Checkout") } }
-                    item { Text(info, style = MaterialTheme.typography.bodySmall) }
+                    item { Text(if (shopIsOpen) "Shop is open" else shopSettings.optString("closed_message", "Shop abhi band hai."), color = if (shopIsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
+                if (shopSettings.optString("customer_notice").isNotBlank()) item { Text(shopSettings.optString("customer_notice"), style = MaterialTheme.typography.bodySmall) }
+                item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 }
             }
             2 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -362,8 +373,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
                     Text("Order type")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = orderType == "home_delivery", onClick = { orderType = "home_delivery" }, label = { Text("Home delivery") })
-                        FilterChip(selected = orderType == "pickup", onClick = { orderType = "pickup" }, label = { Text("Pickup") })
+                        if (homeDeliveryAvailable) FilterChip(selected = orderType == "home_delivery", onClick = { orderType = "home_delivery" }, label = { Text("Home delivery") })
+                        if (pickupAvailable) FilterChip(selected = orderType == "pickup", onClick = { orderType = "pickup" }, label = { Text("Pickup") })
                     }
                     if (orderType == "home_delivery") {
                         OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
@@ -373,7 +384,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text("Payment")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, label = { Text("Cash") })
-                        FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
+                        if (upiAvailable) FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
                     }
                     OutlinedTextField(customerNote, { customerNote = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 1)
                     Text("Items total: " + money.format(payableCartTotal))
@@ -381,7 +392,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             },
             confirmButton = {
-                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty(), onClick = {
+                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || upiAvailable), onClick = {
                     prefs.edit().putString("mobile", customerMobile).apply()
                     FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                         Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
