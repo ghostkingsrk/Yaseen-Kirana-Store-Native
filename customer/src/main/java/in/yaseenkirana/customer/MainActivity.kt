@@ -189,7 +189,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         ordersLoading = true
                         scope.launch {
                             try {
-                                val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }
+                                val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }
                                 customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
                                 ordersMessage = if (customerOrders.isEmpty()) "Is mobile number par koi order nahi mila." else customerOrders.size.toString() + " orders mile."
                             } catch (e: Exception) { ordersMessage = e.message ?: "Orders load nahi ho paye." }
@@ -221,7 +221,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     scope.launch {
                                         try {
                                             withContext(Dispatchers.IO) { api.cancelOrder(order.optString("id"), customerMobile, customerAccessKey) }
-                                            val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }
+                                            val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }
                                             customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
                                             ordersMessage = "Order cancellation complete."
                                         } catch (e: Exception) { ordersMessage = e.message ?: "Cancellation allowed nahi hui." }
