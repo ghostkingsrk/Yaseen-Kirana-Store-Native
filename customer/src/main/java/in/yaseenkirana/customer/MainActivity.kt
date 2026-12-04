@@ -161,7 +161,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val homeDeliveryAvailable = shopIsOpen && shopSettings.optBoolean("delivery_orders_enabled", true) && deliverySettings.optBoolean("delivery_enabled", true)
     val pickupAvailable = shopIsOpen && shopSettings.optBoolean("pickup_orders_enabled", true)
     val upiAvailable = paymentSettings.optBoolean("upi_enabled", true)
-    val deliveryFeeEstimate = if (orderType == "home_delivery" && payableCartTotal < deliverySettings.optDouble("free_delivery_minimum", 800.0)) deliverySettings.optDouble("delivery_charge", 20.0) else 0.0
     LaunchedEffect(cartTotal, claimedOfferId, offers) { if (claimedOffer != null && cartTotal < claimedOffer.minimumOrder) claimedOfferId = null }
     var showCheckout by remember { mutableStateOf(false) }
     var checkoutBusy by remember { mutableStateOf(false) }
@@ -173,6 +172,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var customerNote by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf("home_delivery") }
     var paymentMethod by remember { mutableStateOf("cash") }
+    val deliveryFeeEstimate = if (orderType == "home_delivery" && payableCartTotal < deliverySettings.optDouble("free_delivery_minimum", 800.0)) deliverySettings.optDouble("delivery_charge", 20.0) else 0.0
     var customerOrders by remember { mutableStateOf(emptyList<JSONObject>()) }
     var complaintOrder by remember { mutableStateOf<JSONObject?>(null) }
     var complaintItemName by remember { mutableStateOf("") }
