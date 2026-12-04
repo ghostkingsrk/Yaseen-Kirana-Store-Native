@@ -16,6 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.location.LocationManager
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
@@ -54,6 +61,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
     val api = remember { StoreApi() }
+    fun lastKnownCoordinates(): Pair<Double?, Double?> { return try { val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager; val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED; val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; if(!fine&&!coarse) return Pair(null,null); Configuration.getInstance().userAgentValue=context.packageName; val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{provider->runCatching{lm.getLastKnownLocation(provider)}.getOrNull()}.maxByOrNull{it.time}; Pair(loc?.latitude,loc?.longitude) } catch(_:Exception){Pair(null,null)} }
     val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf(emptyList<StoreProduct>()) }
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
@@ -173,7 +181,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val history = order.optJSONArray("status_history") ?: JSONArray()
                             if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
                             val delivery = order.optJSONObject("delivery_location")
-                            if (order.optString("order_status") == "out_for_delivery" && delivery != null) Text("Live delivery location: " + delivery.optString("latitude") + ", " + delivery.optString("longitude") + " • " + delivery.optString("updated_at"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            if (order.optString("order_status") == "out_for_delivery" && delivery != null) { Text("Live delivery location • " + delivery.optString("updated_at"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold); DeliveryMiniMap(delivery.optDouble("latitude"), delivery.optDouble("longitude"), order.optDouble("customer_latitude"), order.optDouble("customer_longitude")) }
                             Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
                             val otp = order.optString("delivery_otp")
                             if (otp.isNotBlank() && otp != "null") Text("Delivery OTP: " + otp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -314,8 +322,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_payment_method", paymentMethod)
                                 .put("p_customer_note", customerNote.trim())
                                 .put("p_items", itemsJson)
-                                .put("p_customer_latitude", JSONObject.NULL)
-                                .put("p_customer_longitude", JSONObject.NULL)
+                                .put("p_customer_latitude", lastKnownCoordinates().first?.let{it} ?: JSONObject.NULL)
+                                .put("p_customer_longitude", lastKnownCoordinates().second?.let{it} ?: JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) { api.placeOrder(payload) }
                             cart.clear()
                             checkoutMessage = "Order #" + result.optString("order_number") + " place ho gaya."
@@ -333,3 +341,20 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
 }
 
+
+@Composable
+private fun DeliveryMiniMap(driverLat:Double,driverLng:Double,customerLat:Double,customerLng:Double){
+ val context=LocalContext.current
+ val map=remember(driverLat,driverLng,customerLat,customerLng){
+  Configuration.getInstance().userAgentValue=context.packageName
+  MapView(context).apply{
+   setTileSource(TileSourceFactory.MAPNIK);setMultiTouchControls(true);controller.setZoom(12.5)
+   val driver=GeoPoint(driverLat,driverLng);controller.setCenter(driver)
+   overlays.add(Marker(this).apply{position=driver;title="Delivery partner"})
+   overlays.add(Marker(this).apply{position=GeoPoint(25.777084,73.318581);title="Yaseen Kirana Store"})
+   if(customerLat!=0.0&&customerLng!=0.0)overlays.add(Marker(this).apply{position=GeoPoint(customerLat,customerLng);title="Delivery address"})
+  }
+ }
+ AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(190.dp))
+ DisposableEffect(map){map.onResume();onDispose{map.onPause();map.onDetach()}}
+}
