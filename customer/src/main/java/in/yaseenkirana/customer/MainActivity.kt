@@ -69,6 +69,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
+    var claimedOfferId by remember { mutableStateOf<String?>(null) }
     var priceOptions by remember { mutableStateOf<Map<String, List<StorePriceOption>>>(emptyMap()) }
     val selectedOptions = remember { mutableStateMapOf<String, String>() }
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
@@ -120,6 +121,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val cartProducts = products.filter { (cart[it.id] ?: 0) > 0 }
     val cartCount = cart.values.sum()
     val cartTotal = cartProducts.sumOf { effectivePrice(it) * (cart[it.id] ?: 0) }
+    val claimedOffer = offers.firstOrNull { it.id == claimedOfferId }
+    val payableCartTotal = cartTotal + (claimedOffer?.rewardPrice ?: 0.0)
     var showCheckout by remember { mutableStateOf(false) }
     var checkoutBusy by remember { mutableStateOf(false) }
     var checkoutMessage by remember { mutableStateOf("") }
@@ -171,7 +174,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
                 if (cartProducts.isNotEmpty()) {
-                    item { Text("Total: ${money.format(cartTotal)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                    if (claimedOffer != null) item { Text("Claimed offer: ${claimedOffer.title} • Reward price ${money.format(claimedOffer.rewardPrice)}", color = MaterialTheme.colorScheme.primary) }
+                    item { Text("Total: ${money.format(payableCartTotal)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                     item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, Modifier.fillMaxWidth()) { Text("Proceed to Checkout") } }
                     item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 }
@@ -259,7 +263,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         ElevatedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp)) {
                             Text(offer.title, fontWeight = FontWeight.Bold)
                             offer.description?.let { Text(it) }
-                            Text("Minimum order: ${money.format(offer.minimumOrder)}")
+                            Text("Minimum cart: ${money.format(offer.minimumOrder)} • Reward: ${money.format(offer.rewardPrice)}")
+                            val alreadyClaimed = claimedOfferId == offer.id
+                            Button(enabled = alreadyClaimed || (offer.rewardProductId != null && cartTotal >= offer.minimumOrder), onClick = { claimedOfferId = if (alreadyClaimed) null else offer.id; info = if (alreadyClaimed) "Offer removed." else "Offer manually claimed. Reward will be included at checkout." }) { Text(if (alreadyClaimed) "Remove claimed offer" else "Add offer to cart") }
                         } }
                     }
                 }
@@ -360,6 +366,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_payment_method", paymentMethod)
                                 .put("p_customer_note", customerNote.trim())
                                 .put("p_items", itemsJson)
+                                .put("p_claim_offer", claimedOfferId != null)
+                                .put("p_offer_id", claimedOfferId ?: JSONObject.NULL)
                                 .put("p_customer_latitude", lastKnownCoordinates().first?.let{it} ?: JSONObject.NULL)
                                 .put("p_customer_longitude", lastKnownCoordinates().second?.let{it} ?: JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
@@ -369,6 +377,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 placed
                             }
                             cart.clear()
+                            claimedOfferId = null
                             checkoutMessage = "Order #" + result.optString("order_number") + " place ho gaya."
                             info = checkoutMessage
                             showCheckout = false
