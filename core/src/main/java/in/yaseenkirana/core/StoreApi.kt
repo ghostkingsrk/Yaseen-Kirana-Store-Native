@@ -25,6 +25,12 @@ class StoreApi {
   when(method){"POST"->b.post((body?:"{}").toRequestBody(jsonType));"PATCH"->b.patch((body?:"{}").toRequestBody(jsonType));else->b.get()}
   http.newCall(b.build()).execute().use { r->val s=r.body?.string().orEmpty();if(!r.isSuccessful)throw IOException("Store API ${r.code}: $s");return s }
  }
+ fun publicStoreSettings():JSONObject {
+  val shop=JSONArray(call("rest/v1/store_shop_control?select=shop_open,delivery_orders_enabled,pickup_orders_enabled,schedule_enabled,opening_time,closing_time,busy_mode,extra_prep_minutes,customer_notice,closed_message& id=eq.1".replace("& ","&"))).optJSONObject(0)?:JSONObject()
+  val delivery=JSONArray(call("rest/v1/store_delivery_settings?select=delivery_enabled,delivery_charge,free_delivery_minimum,minimum_order_amount&id=eq.1")).optJSONObject(0)?:JSONObject()
+  val payment=JSONArray(call("rest/v1/store_payment_settings?select=upi_enabled,upi_id,payee_name&id=eq.1")).optJSONObject(0)?:JSONObject()
+  return JSONObject().put("shop",shop).put("delivery",delivery).put("payment",payment)
+ }
  fun products():List<StoreProduct> {
   val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available&is_available=eq.true&order=sort_order.asc,name_en.asc"))
   return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true)) } }
