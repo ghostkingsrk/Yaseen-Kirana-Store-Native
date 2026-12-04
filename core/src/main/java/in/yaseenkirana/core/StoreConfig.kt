@@ -1,4 +1,4 @@
-package in.yaseenkirana.core
+package `in`.yaseenkirana.core
 object StoreConfig {
  const val SUPABASE_URL="https://ijlakzfwilussjrrkpfr.supabase.co"
  const val SUPABASE_PUBLISHABLE_KEY="sb_publishable_4I3c2y9_ieT3gzhsextedw_eca-AgP8"
