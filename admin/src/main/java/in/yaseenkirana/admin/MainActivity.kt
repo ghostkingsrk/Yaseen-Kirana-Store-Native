@@ -1,18 +1,21 @@
 package com.yaseen.kirana.admin
+
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.yaseen.kirana.core.*
 import com.google.firebase.messaging.FirebaseMessaging
@@ -21,34 +24,89 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.NumberFormat
+import java.util.Locale
 
 class MainActivity:ComponentActivity(){
- private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+ private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   setContent{StoreTheme{AdminScreen()}}
-  if(Build.VERSION.SDK_INT>=33){
-   val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
-   if(!prefs.getBoolean("notification_requested_v1",false)){
-    prefs.edit().putBoolean("notification_requested_v1",true).apply()
-    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+  if(Build.VERSION.SDK_INT>=33){val p=getSharedPreferences("admin_permissions",MODE_PRIVATE);if(!p.getBoolean("notification_requested_v1",false)){p.edit().putBoolean("notification_requested_v1",true).apply();notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}}
+ }
+}
+
+private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers","Delivery","Reports","Complaints","Notifications")
+@Composable private fun AdminScreen(){
+ val api=remember{StoreApi()};val scope=rememberCoroutineScope()
+ var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)}
+ var tab by remember{mutableStateOf("Orders")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
+ var orders by remember{mutableStateOf(emptyList<JSONObject>())};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())}
+ var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")}
+ var report by remember{mutableStateOf<JSONObject?>(null)};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
+ val money=remember{NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}}
+ fun loadAll(s:StoreSession){
+  scope.launch{busy=true;try{
+   val result=withContext(Dispatchers.IO){
+    listOf(api.adminOrders(s),api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url","",s),api.adminTable("store_categories","id,name_en,name_hi,is_active,sort_order","",s),api.adminTable("store_banners","id,title,subtitle,is_active,sort_order","",s),api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only","",s),api.adminTable("store_complaints","id,complaint_number,order_number,customer_name,customer_mobile,item_name,complaint_type,description,status,admin_note,created_at","",s))
+   }
+   orders=(0 until result[0].length()).mapNotNull{result[0].optJSONObject(it)}
+   products=(0 until result[1].length()).mapNotNull{result[1].optJSONObject(it)}
+   categories=(0 until result[2].length()).mapNotNull{result[2].optJSONObject(it)}
+   banners=(0 until result[3].length()).mapNotNull{result[3].optJSONObject(it)}
+   offers=(0 until result[4].length()).mapNotNull{result[4].optJSONObject(it)}
+   complaints=(0 until result[5].length()).mapNotNull{result[5].optJSONObject(it)}
+   message="Data refreshed • ${orders.size} orders • ${products.size} products"
+  }catch(e:Exception){message=e.message?: "Data load nahi hua"}finally{busy=false}}
+ }
+ fun runOrderAction(order:JSONObject,status:String){
+  val s=session?:return;val id=order.optString("id")
+  scope.launch{busy=true;try{withContext(Dispatchers.IO){api.adminUpdateOrderStatus(id,status,s);api.sendOrderStatusNotification(id,s)};message="Order #${order.optString("order_number")} updated: $status";loadAll(s)}catch(e:Exception){message=e.message?: "Order update nahi hua";busy=false}}
+ }
+ if(session==null){
+  Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
+   Text("YASEEN",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.primary)
+   Text("KIRANA STORE  •  ADMIN",style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.secondary)
+   Spacer(Modifier.height(26.dp));Text("Secure Admin Login",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+   OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true)
+   OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true)
+   Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},Modifier.fillMaxWidth().padding(top=14.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
+   Text(message,Modifier.padding(top=12.dp),color=MaterialTheme.colorScheme.error)
+  }
+ }else{
+  Scaffold(topBar={TopAppBar(title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!busy){Text("Refresh")};TextButton(onClick={session=null;password=""}){Text("Logout")}})},bottomBar={NavigationBar{adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t},icon={Text(when(t){"Orders"->"▣";"Products"->"▤";"Categories"->"▦";"Banners"->"▧";else->"★"})},label={Text(t)})}}}){pad->
+   Column(Modifier.fillMaxSize().padding(pad)){
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){adminTabs.drop(5).forEach{t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(t)})}}
+    Text(message,Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=5.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+    when(tab){
+     "Orders"->LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("new","accepted","processing","out_for_delivery","completed").forEach{st->AssistChip(onClick={message="Filter: $st"},label={Text("$st: "+orders.count{it.optString("order_status")==st})})}}}
+      items(orders){o->val st=o.optString("order_status");ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Order #${o.optString("order_number")}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);AssistChip(onClick={selectedOrder=o},label={Text(st.replace('_',' '))})}
+       Text("${o.optString("customer_name")} • ${o.optString("customer_mobile")}")
+       Text(if(o.optString("order_type")=="pickup")"Pickup • ${o.optString("pickup_time")}" else o.optString("delivery_address"),style=MaterialTheme.typography.bodySmall)
+       Text("Total: ${money.format(o.optDouble("total"))} • ${o.optString("payment_method")} / ${o.optString("payment_status")}",fontWeight=FontWeight.SemiBold)
+       val lines=o.optJSONArray("items")?:JSONArray();for(i in 0 until minOf(lines.length(),4)){val x=lines.optJSONObject(i)?:JSONObject();Text("• ${x.optString("product_name")} × ${x.optString("quantity")}",style=MaterialTheme.typography.bodySmall)}
+       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){TextButton(onClick={selectedOrder=o}){Text("Details / Bill")};when(st){"new"->Button(enabled=!busy,onClick={runOrderAction(o,"accepted")}){Text("Accept")};"accepted"->Button(enabled=!busy,onClick={runOrderAction(o,"processing")}){Text("Processing")};"processing"->{Button(enabled=!busy,onClick={if(o.optString("order_type")=="home_delivery")runOrderAction(o,"out_for_delivery")else runOrderAction(o,"completed")}){Text(if(o.optString("order_type")=="home_delivery")"Out for Delivery" else "Complete Pickup")}};"out_for_delivery"->OutlinedButton(onClick={selectedOrder=o;otp=""}){Text("Verify OTP")}}
+       }
+      }}}
+     }
+     "Products"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(products){p->ElevatedCard(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text(p.optString("name_hi").ifBlank{p.optString("name_en")},fontWeight=FontWeight.Bold);Text("₹${p.optString("price")} • Stock ${p.optString("stock_qty")} • ${p.optString("unit")}",style=MaterialTheme.typography.bodySmall);Text(if(p.optBoolean("is_available"))"Active" else "Hidden",style=MaterialTheme.typography.labelSmall)};TextButton(onClick={editProduct=p;editPrice=p.optString("price");editStock=p.optString("stock_qty")}){Text("Quick Edit")}}}}}
+     "Categories"->SimpleAdminList(categories,"name_hi","name_en")
+     "Banners"->SimpleAdminList(banners,"title","subtitle")
+     "Offers"->SimpleAdminList(offers,"title","description")
+     "Delivery"->LazyColumn(Modifier.padding(14.dp)){item{Text("Delivery & OTP",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Active deliveries: ${orders.count{it.optString("order_status")=="out_for_delivery"}}");Text("Shop location: 25.777084, 73.318581");Text("Out for Delivery orders ke card se OTP verify karein. Location updates sirf active delivery ke dauran allowed hain.")}}
+     "Reports"->Column(Modifier.padding(16.dp)){var from by remember{mutableStateOf("2026-12-01")};var to by remember{mutableStateOf("2026-12-31")};OutlinedTextField(from,{from=it},label={Text("From (YYYY-MM-DD)")});OutlinedTextField(to,{to=it},label={Text("To (YYYY-MM-DD)")});Button(onClick={scope.launch{try{report=withContext(Dispatchers.IO){api.adminSalesReport(from,to,session!!)};message="Sales report loaded"}catch(e:Exception){message=e.message?: "Report error"}}}){Text("Load Sales Report")};report?.let{Text(it.toString())}}
+     "Complaints"->LazyColumn(Modifier.padding(12.dp)){items(complaints){c->ElevatedCard(Modifier.fillMaxWidth().padding(bottom=8.dp)){Column(Modifier.padding(12.dp)){Text("Complaint #${c.optString("complaint_number")} • ${c.optString("status")}",fontWeight=FontWeight.Bold);Text("${c.optString("customer_name")} • ${c.optString("customer_mobile")}");Text(c.optString("item_name"));Text(c.optString("description"))}}}}
+     "Notifications"->Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Customer Broadcast",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);OutlinedTextField(campaignTitle,{campaignTitle=it},Modifier.fillMaxWidth(),label={Text("Notification title")});OutlinedTextField(campaignBody,{campaignBody=it},Modifier.fillMaxWidth(),label={Text("Message")},minLines=3);Button(enabled=campaignTitle.isNotBlank()&&campaignBody.isNotBlank()&&!busy,onClick={scope.launch{busy=true;try{val payload=JSONObject().put("action","campaign").put("title",campaignTitle).put("body",campaignBody);withContext(Dispatchers.IO){api.adminRpc("unused",session!!)};message="Use FCM campaign endpoint"}catch(e:Exception){message=e.message?: "Send failed"}finally{busy=false}}}){Text("Send Notification")}}
+    }
    }
   }
  }
+ if(selectedOrder!=null){val o=selectedOrder!!;AlertDialog(onDismissRequest={selectedOrder=null},title={Text("Order #${o.optString("order_number")}")},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){Text("Customer: ${o.optString("customer_name")} • ${o.optString("customer_mobile")}");Text("Status: ${o.optString("order_status")}");Text("Address: ${o.optString("delivery_address")}");Text("OTP: ${o.optString("delivery_otp")}");OutlinedTextField(otp,{otp=it.filter(Char::isDigit).take(8)},label={Text("Enter delivery OTP")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));Text("Items:");val lines=o.optJSONArray("items")?:JSONArray();for(i in 0 until lines.length()){val x=lines.optJSONObject(i)?:JSONObject();Text("${x.optString("product_name")} × ${x.optString("quantity")} = ₹${x.optString("line_total")}")}}},confirmButton={Button(onClick={val s=session!!;scope.launch{try{withContext(Dispatchers.IO){api.adminVerifyOtp(o.optString("id"),otp,s);api.sendOrderStatusNotification(o.optString("id"),s)};message="OTP verified. Order completed.";selectedOrder=null;loadAll(s)}catch(e:Exception){message=e.message?: "OTP verify failed"}}},enabled=otp.length>=4){Text("Verify & Complete")}},dismissButton={TextButton(onClick={selectedOrder=null}){Text("Close")}})}
+ if(editProduct!=null){val p=editProduct!!;AlertDialog(onDismissRequest={editProduct=null},title={Text("Quick Edit Product")},text={Column{Text(p.optString("name_en"));OutlinedTextField(editPrice,{editPrice=it},label={Text("Selling price")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(editStock,{editStock=it},label={Text("Stock quantity")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))}},confirmButton={Button(onClick={scope.launch{try{val body=JSONObject().put("price",editPrice.toDouble()).put("stock_qty",editStock.toDouble());withContext(Dispatchers.IO){api.adminPatch("store_products",p.optString("id"),body,session!!)};editProduct=null;loadAll(session!!)}catch(e:Exception){message=e.message?: "Save failed"}}}){Text("Save")}},dismissButton={TextButton(onClick={editProduct=null}){Text("Cancel")}})}
 }
-@Composable private fun AdminScreen(){
- val api=remember{StoreApi()};val scope=rememberCoroutineScope();var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)}
- var orders by remember{mutableStateOf(JSONArray())};var status by remember{mutableStateOf("Authorized admin account se login karein.")};var busy by remember{mutableStateOf(false)}
- if(session==null){Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
- Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo),contentDescription="Yaseen Kirana Store",modifier=Modifier.fillMaxWidth().height(116.dp))
- Text("ADMIN CONTROL PANEL",color=MaterialTheme.colorScheme.secondary)
- OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true);OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true)
- Button(onClick={busy=true;scope.launch{try{val signedIn=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};session=signedIn;status="Login successful";FirebaseMessaging.getInstance().token.addOnSuccessListener{token->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(token,role="admin",session=signedIn)}}}}}catch(e:Exception){status=e.message?:"Login failed"}finally{busy=false}}},enabled=!busy&&email.isNotBlank()&&password.isNotBlank()){Text(if(busy)"Please wait..." else "Secure Login")}
- Text(status,style=MaterialTheme.typography.bodySmall)
- }}else{
- LaunchedEffect(session){try{orders=withContext(Dispatchers.IO){api.adminOrders(session!!)};status="${orders.length()} orders loaded"}catch(e:Exception){status=e.message?:"Orders load nahi hue"}}
- Column(Modifier.fillMaxSize().padding(16.dp)){Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo),contentDescription="Yaseen Kirana Store",modifier=Modifier.fillMaxWidth().height(94.dp));Text("Orders • Delivery • Inventory • Reports");Text(status,Modifier.padding(vertical=10.dp))
- LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){items((0 until orders.length()).map{orders.optJSONObject(it)?:JSONObject()}){o->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text("Order #${o.optString("order_number",o.optString("id"))}",style=MaterialTheme.typography.titleMedium);Text("${o.optString("customer_name")} • ${o.optString("customer_mobile")}");Text("Status: ${o.optString("order_status")} • ₹${o.optString("total")}");Text(o.optString("delivery_address"),style=MaterialTheme.typography.bodySmall)}}}}
- OutlinedButton(onClick={session=null;password=""}){Text("Logout")}
- }}
+
+@Composable private fun SimpleAdminList(rows:List<JSONObject>,primary:String,secondary:String){
+ LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(rows){x->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(x.optString(primary).ifBlank{x.optString(secondary)},fontWeight=FontWeight.Bold);if(x.has(secondary))Text(x.optString(secondary),style=MaterialTheme.typography.bodySmall);Text(if(x.optBoolean("is_active",true))"Active" else "Inactive",style=MaterialTheme.typography.labelSmall)}}}}
 }
