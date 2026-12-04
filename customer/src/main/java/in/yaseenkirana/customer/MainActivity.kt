@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
 private fun CustomerScreen(initialOrderId: String? = null) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
+    val customerAccessKey = remember { (prefs.getString("order_access_key", null) ?: java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")).also { prefs.edit().putString("order_access_key", it).apply() } }
     val api = remember { StoreApi() }
     fun lastKnownCoordinates(): Pair<Double?, Double?> { return try { val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager; val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED; val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; if(!fine&&!coarse) return Pair(null,null); Configuration.getInstance().userAgentValue=context.packageName; val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{provider->runCatching{lm.getLastKnownLocation(provider)}.getOrNull()}.maxByOrNull{it.time}; Pair(loc?.latitude,loc?.longitude) } catch(_:Exception){Pair(null,null)} }
     val scope = rememberCoroutineScope()
@@ -133,7 +134,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
 
-    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
+    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
 
     Scaffold(
         topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = { TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") } }) },
@@ -214,7 +215,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     ordersLoading = true
                                     scope.launch {
                                         try {
-                                            withContext(Dispatchers.IO) { api.cancelOrder(order.optString("id"), customerMobile) }
+                                            withContext(Dispatchers.IO) { api.cancelOrder(order.optString("id"), customerMobile, customerAccessKey) }
                                             val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }
                                             customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
                                             ordersMessage = "Order cancellation complete."
@@ -361,7 +362,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_items", itemsJson)
                                 .put("p_customer_latitude", lastKnownCoordinates().first?.let{it} ?: JSONObject.NULL)
                                 .put("p_customer_longitude", lastKnownCoordinates().second?.let{it} ?: JSONObject.NULL)
-                            val result = withContext(Dispatchers.IO) { api.placeOrder(payload) }
+                            val result = withContext(Dispatchers.IO) {
+                                val placed = api.placeOrder(payload)
+                                val orderId = placed.optString("order_id")
+                                if (orderId.isNotBlank()) api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                placed
+                            }
                             cart.clear()
                             checkoutMessage = "Order #" + result.optString("order_number") + " place ho gaya."
                             info = checkoutMessage
