@@ -37,7 +37,7 @@ class MainActivity:ComponentActivity(){
 }
 
 private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers","Delivery","Reports","Complaints","Notifications")
-@Composable private fun AdminScreen(){
+@OptIn(ExperimentalMaterial3Api::class)\n@Composable private fun AdminScreen(){
  val api=remember{StoreApi()};val scope=rememberCoroutineScope()
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)}
  var tab by remember{mutableStateOf("Orders")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
@@ -48,7 +48,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
  fun loadAll(s:StoreSession){
   scope.launch{busy=true;try{
    val result=withContext(Dispatchers.IO){
-    listOf(api.adminOrders(s),api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url","",s),api.adminTable("store_categories","id,name_en,name_hi,is_active,sort_order","",s),api.adminTable("store_banners","id,title,subtitle,is_active,sort_order","",s),api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only","",s),api.adminTable("store_complaints","id,complaint_number,order_number,customer_name,customer_mobile,item_name,complaint_type,description,status,admin_note,created_at","",s))
+    listOf(api.adminOrders(s),api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url",s),api.adminTable("store_categories","id,name_en,name_hi,is_active,sort_order",s),api.adminTable("store_banners","id,title,subtitle,is_active,sort_order",s),api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only",s),api.adminTable("store_complaints","id,complaint_number,order_number,customer_name,customer_mobile,item_name,complaint_type,description,status,admin_note,created_at",s))
    }
    orders=(0 until result[0].length()).mapNotNull{result[0].optJSONObject(it)}
    products=(0 until result[1].length()).mapNotNull{result[1].optJSONObject(it)}
@@ -98,7 +98,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
      "Delivery"->LazyColumn(Modifier.padding(14.dp)){item{Text("Delivery & OTP",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Active deliveries: ${orders.count{it.optString("order_status")=="out_for_delivery"}}");Text("Shop location: 25.777084, 73.318581");Text("Out for Delivery orders ke card se OTP verify karein. Location updates sirf active delivery ke dauran allowed hain.")}}
      "Reports"->Column(Modifier.padding(16.dp)){var from by remember{mutableStateOf("2026-12-01")};var to by remember{mutableStateOf("2026-12-31")};OutlinedTextField(from,{from=it},label={Text("From (YYYY-MM-DD)")});OutlinedTextField(to,{to=it},label={Text("To (YYYY-MM-DD)")});Button(onClick={scope.launch{try{report=withContext(Dispatchers.IO){api.adminSalesReport(from,to,session!!)};message="Sales report loaded"}catch(e:Exception){message=e.message?: "Report error"}}}){Text("Load Sales Report")};report?.let{Text(it.toString())}}
      "Complaints"->LazyColumn(Modifier.padding(12.dp)){items(complaints){c->ElevatedCard(Modifier.fillMaxWidth().padding(bottom=8.dp)){Column(Modifier.padding(12.dp)){Text("Complaint #${c.optString("complaint_number")} • ${c.optString("status")}",fontWeight=FontWeight.Bold);Text("${c.optString("customer_name")} • ${c.optString("customer_mobile")}");Text(c.optString("item_name"));Text(c.optString("description"))}}}}
-     "Notifications"->Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Customer Broadcast",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);OutlinedTextField(campaignTitle,{campaignTitle=it},Modifier.fillMaxWidth(),label={Text("Notification title")});OutlinedTextField(campaignBody,{campaignBody=it},Modifier.fillMaxWidth(),label={Text("Message")},minLines=3);Button(enabled=campaignTitle.isNotBlank()&&campaignBody.isNotBlank()&&!busy,onClick={scope.launch{busy=true;try{val payload=JSONObject().put("action","campaign").put("title",campaignTitle).put("body",campaignBody);withContext(Dispatchers.IO){api.adminRpc("unused",session!!)};message="Use FCM campaign endpoint"}catch(e:Exception){message=e.message?: "Send failed"}finally{busy=false}}}){Text("Send Notification")}}
+     "Notifications"->Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Customer Broadcast",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);OutlinedTextField(campaignTitle,{campaignTitle=it},Modifier.fillMaxWidth(),label={Text("Notification title")});OutlinedTextField(campaignBody,{campaignBody=it},Modifier.fillMaxWidth(),label={Text("Message")},minLines=3);Button(enabled=campaignTitle.isNotBlank()&&campaignBody.isNotBlank()&&!busy,onClick={scope.launch{busy=true;try{withContext(Dispatchers.IO){api.sendCampaign(campaignTitle,campaignBody,session!!)};message="Notification campaign request sent."}catch(e:Exception){message=e.message?: "Send failed"}finally{busy=false}}}){Text("Send Notification")}}
     }
    }
   }
