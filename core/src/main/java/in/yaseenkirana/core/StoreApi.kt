@@ -12,6 +12,9 @@ import java.util.concurrent.TimeUnit
 data class StoreSession(val accessToken:String,val refreshToken:String,val userId:String)
 data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean)
 data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?)
+data class StoreBanner(val id:String,val title:String?,val subtitle:String?,val imageUrl:String,val mobileImageUrl:String?,val linkUrl:String?)
+data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double)
+data class StorePriceOption(val id:String,val productId:String,val kind:String,val label:String,val weightGrams:Int?,val price:Double,val mrp:Double?)
 
 class StoreApi {
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
@@ -28,6 +31,23 @@ class StoreApi {
  fun categories():List<StoreCategory> {
   val a=JSONArray(call("rest/v1/store_categories?select=id,name_en,name_hi,image_url&is_active=eq.true&order=sort_order.asc"))
   return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreCategory(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("image_url").takeIf{v->v.isNotBlank()})} }
+ }
+ fun banners():List<StoreBanner> {
+  val a=JSONArray(call("rest/v1/store_banners?select=id,title,subtitle,image_url,mobile_image_url,link_url&is_active=eq.true&order=sort_order.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreBanner(o.getString("id"),o.optString("title").takeIf{v->v.isNotBlank()},o.optString("subtitle").takeIf{v->v.isNotBlank()},o.optString("image_url"),o.optString("mobile_image_url").takeIf{v->v.isNotBlank()},o.optString("link_url").takeIf{v->v.isNotBlank()})} }
+ }
+ fun offers():List<StoreOffer> {
+  val a=JSONArray(call("rest/v1/store_offers?select=id,title,description,minimum_order,is_first_order_only,offer_kind,reward_product_id,reward_price&is_active=eq.true&order=sort_order.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreOffer(o.getString("id"),o.optString("title"),o.optString("description").takeIf{v->v.isNotBlank()},o.optDouble("minimum_order"),o.optBoolean("is_first_order_only"),o.optString("offer_kind"),o.optString("reward_product_id").takeIf{v->v.isNotBlank()},o.optDouble("reward_price"))} }
+ }
+ fun priceOptions(productId:String):List<StorePriceOption> {
+  val a=JSONArray(call("rest/v1/store_product_price_options?select=id,product_id,option_kind,label,weight_grams,price,mrp&product_id=eq.$productId&is_active=eq.true&order=sort_order.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StorePriceOption(o.getString("id"),o.getString("product_id"),o.optString("option_kind"),o.optString("label"),if(o.isNull("weight_grams"))null else o.optInt("weight_grams"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"))} }
+ }
+ fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null):JSONObject {
+  val payload=JSONObject().put("action","register").put("role",role).put("platform","android").put("token",token)
+  if(customerMobile!=null) payload.put("customer_mobile",customerMobile)
+  return JSONObject(call("functions/v1/yaseen-fcm",session?.accessToken,"POST",payload.toString()))
  }
  fun signIn(email:String,password:String):StoreSession {
   val o=JSONObject(call("auth/v1/token?grant_type=password",method="POST",body=JSONObject().put("email",email).put("password",password).toString()))
