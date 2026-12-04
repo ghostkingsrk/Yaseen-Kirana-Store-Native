@@ -65,10 +65,12 @@ class StoreApi {
   JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
  fun adminUpdateOrderStatus(id:String,status:String,session:StoreSession):JSONObject {
   val body=JSONObject().put("order_status",status)
-  return JSONObject(call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()).ifBlank{"{}"})
+  call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()); return JSONObject().put("ok",true)
  }
  fun adminEditBill(id:String,items:JSONArray,reason:String,session:StoreSession)=
   adminRpc("admin_edit_store_order_bill",session,JSONObject().put("p_order_id",id).put("p_items",items).put("p_reason",reason))
+ fun sendOrderStatusNotification(id:String,session:StoreSession)=
+  JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","order-status").put("order_id",id).toString()))
  fun adminVerifyOtp(id:String,otp:String,session:StoreSession)=
   adminRpc("admin_verify_delivery_otp",session,JSONObject().put("p_order_id",id).put("p_otp",otp))
  fun adminUpdateDeliveryLocation(id:String,lat:Double,lng:Double,session:StoreSession)=
