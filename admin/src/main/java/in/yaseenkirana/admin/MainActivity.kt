@@ -80,7 +80,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
    Spacer(Modifier.height(26.dp));Text("Secure Admin Login",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
    OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true)
    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true)
-   Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},Modifier.fillMaxWidth().padding(top=14.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
+   Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth().padding(top=14.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
    Text(message,Modifier.padding(top=12.dp),color=MaterialTheme.colorScheme.error)
   }
  }else{
