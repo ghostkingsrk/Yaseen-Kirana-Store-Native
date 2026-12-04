@@ -77,6 +77,7 @@ class StoreApi {
   adminRpc("admin_verify_delivery_otp",session,JSONObject().put("p_order_id",id).put("p_otp",otp))
  fun adminUpdateDeliveryLocation(id:String,lat:Double,lng:Double,session:StoreSession)=
   adminRpc("admin_update_delivery_location",session,JSONObject().put("p_order_id",id).put("p_latitude",lat).put("p_longitude",lng))
+ fun createCounterSale(clientBillId:String,name:String,mobile:String,method:String,paymentStatus:String,notes:String,items:JSONArray,session:StoreSession)=adminRpc("create_counter_sale_idempotent",session,JSONObject().put("p_client_bill_id",clientBillId).put("p_customer_name",name).put("p_customer_mobile",mobile).put("p_payment_method",method).put("p_payment_status",paymentStatus).put("p_notes",notes).put("p_items",items))
  fun adminSalesReport(from:String,to:String,session:StoreSession)=
   adminRpc("admin_get_sales_report",session,JSONObject().put("p_from",from).put("p_to",to))
  fun adminTable(table:String,select:String,session:StoreSession,filter:String=""):JSONArray =
