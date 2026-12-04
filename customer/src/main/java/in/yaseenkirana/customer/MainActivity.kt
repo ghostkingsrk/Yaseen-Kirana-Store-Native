@@ -277,6 +277,9 @@ private fun CustomerScreen() {
             },
             confirmButton = {
                 Button(enabled = !checkoutBusy && cartProducts.isNotEmpty(), onClick = {
+                    FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                        Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
+                    }
                     checkoutBusy = true
                     checkoutMessage = ""
                     scope.launch {
