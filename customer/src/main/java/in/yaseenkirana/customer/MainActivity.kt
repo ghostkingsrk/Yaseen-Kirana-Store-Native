@@ -330,7 +330,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     }
                                 }
                             }
-                            Button(onClick = { if (p.available) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available) {
+                            val weightRule = productPricing[p.id]
+                            val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
+                            val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (weightRule.maxGrams == null || chosenGrams <= weightRule.maxGrams) && (chosenGrams - weightRule.minGrams) % weightRule.stepGrams == 0)
+                            if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = { if (p.available && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
                                 Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
                             }
                             }
