@@ -1,5 +1,8 @@
 package com.yaseen.kirana.admin
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -18,7 +21,20 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{StoreTheme{AdminScreen()}}}}
+class MainActivity:ComponentActivity(){
+ private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+ override fun onCreate(savedInstanceState:Bundle?){
+  super.onCreate(savedInstanceState)
+  setContent{StoreTheme{AdminScreen()}}
+  if(Build.VERSION.SDK_INT>=33){
+   val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
+   if(!prefs.getBoolean("notification_requested_v1",false)){
+    prefs.edit().putBoolean("notification_requested_v1",true).apply()
+    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+   }
+  }
+ }
+}
 @Composable private fun AdminScreen(){
  val api=remember{StoreApi()};val scope=rememberCoroutineScope();var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)}
  var orders by remember{mutableStateOf(JSONArray())};var status by remember{mutableStateOf("Authorized admin account se login karein.")};var busy by remember{mutableStateOf(false)}
