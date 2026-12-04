@@ -68,6 +68,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
+    var priceOptions by remember { mutableStateOf<Map<String, List<StorePriceOption>>>(emptyMap()) }
+    val selectedOptions = remember { mutableStateMapOf<String, String>() }
+    var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(0) }
@@ -99,9 +102,23 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         (selectedCategory == null || p.categoryId == selectedCategory) &&
         (query.isBlank() || p.nameEn.contains(query, true) || p.nameHi.contains(query, true) || p.descriptionHi.contains(query, true))
     }
+    LaunchedEffect(products) {
+        if (products.isNotEmpty()) {
+            val loaded = withContext(Dispatchers.IO) {
+                products.associate { product -> product.id to runCatching { api.priceOptions(product.id) }.getOrDefault(emptyList()) }
+            }
+            priceOptions = loaded
+        }
+    }
+    fun effectivePrice(product: StoreProduct): Double {
+        val selectedId = selectedOptions[product.id]
+        return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedId }?.price ?: product.price
+    }
+    fun effectiveLabel(product: StoreProduct): String =
+        priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }?.label ?: product.unit
     val cartProducts = products.filter { (cart[it.id] ?: 0) > 0 }
     val cartCount = cart.values.sum()
-    val cartTotal = cartProducts.sumOf { it.price * (cart[it.id] ?: 0) }
+    val cartTotal = cartProducts.sumOf { effectivePrice(it) * (cart[it.id] ?: 0) }
     var showCheckout by remember { mutableStateOf(false) }
     var checkoutBusy by remember { mutableStateOf(false) }
     var checkoutMessage by remember { mutableStateOf("") }
@@ -142,7 +159,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, fontWeight = FontWeight.SemiBold)
-                                Text("${money.format(p.price)} / ${p.unit}")
+                                Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { val n = (cart[p.id] ?: 1) - 1; if (n <= 0) cart.remove(p.id) else cart[p.id] = n }) { Text("−") }
@@ -263,8 +280,20 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text("${money.format(p.price)} / ${p.unit}")
+                                Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
                                 Text(if (p.available) "Available" else "Out of stock", color = MaterialTheme.colorScheme.primary)
+                            }
+                            if (priceOptions[p.id].orEmpty().isNotEmpty()) {
+                                Box {
+                                    OutlinedButton(onClick = { expandedOptionsFor = p.id }) {
+                                        Text("Choose pack: " + (priceOptions[p.id].orEmpty().firstOrNull { it.id == selectedOptions[p.id] }?.label ?: "Select"))
+                                    }
+                                    DropdownMenu(expanded = expandedOptionsFor == p.id, onDismissRequest = { expandedOptionsFor = null }) {
+                                        priceOptions[p.id].orEmpty().forEach { option ->
+                                            DropdownMenuItem(text = { Text("${option.label} • ${money.format(option.price)}") }, onClick = { selectedOptions[p.id] = option.id; expandedOptionsFor = null })
+                                        }
+                                    }
+                                }
                             }
                             Button(onClick = { if (p.available) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available) {
                                 Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
@@ -317,7 +346,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         try {
                             val itemsJson = JSONArray()
                             cartProducts.forEach { p ->
-                                itemsJson.put(JSONObject().put("product_id", p.id).put("quantity", cart[p.id] ?: 0))
+                                val line = JSONObject().put("product_id", p.id).put("quantity", cart[p.id] ?: 0)
+                                selectedOptions[p.id]?.let { line.put("option_id", it) }
+                                itemsJson.put(line)
                             }
                             val payload = JSONObject()
                                 .put("p_customer_name", customerName.trim())
