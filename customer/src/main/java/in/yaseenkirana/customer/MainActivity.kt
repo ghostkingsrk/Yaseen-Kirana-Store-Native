@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } } }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerScreen(initialOrderId: String? = null) {
     val context = LocalContext.current
@@ -118,6 +119,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
 
     Scaffold(
+        topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = { TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") } }) },
         bottomBar = {
             NavigationBar {
                 listOf("Home", "Categories", "My Orders", "Cart").forEachIndexed { index, label ->
@@ -211,7 +213,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Spacer(Modifier.height(8.dp))
-                    Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = "Yaseen Kirana Store", modifier = Modifier.fillMaxWidth().height(112.dp))
                     Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Ghar ki shopping ab aur aasaan", style = MaterialTheme.typography.bodyMedium)
                 }
@@ -223,9 +224,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(banners, key = { it.id }) { b ->
                             ElevatedCard(Modifier.width(270.dp), shape = RoundedCornerShape(16.dp)) {
-                                Column(Modifier.padding(16.dp)) {
+                                Column {
+                                    if (b.mobileImageUrl?.isNotBlank() == true || b.imageUrl.isNotBlank()) AsyncImage(model = b.mobileImageUrl ?: b.imageUrl, contentDescription = b.title, modifier = Modifier.fillMaxWidth().height(120.dp))
+                                    Column(Modifier.padding(14.dp)) {
                                     Text(b.title ?: "Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     b.subtitle?.let { Text(it) }
+                                    }
                                 }
                             }
                         }
@@ -252,12 +256,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
                 item { Text("Popular Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.fillMaxWidth().height(150.dp))
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("${money.format(p.price)} / ${p.unit}")
                                 Text(if (p.available) "Available" else "Out of stock", color = MaterialTheme.colorScheme.primary)
                             }
