@@ -77,6 +77,10 @@ class StoreApi {
 
  fun adminRpc(name:String,session:StoreSession,args:JSONObject=JSONObject()):JSONObject =
   JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
+ fun adminUpdatePaymentStatus(id:String,status:String,session:StoreSession):JSONObject {
+  val body=JSONObject().put("payment_status",status)
+  call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()); return JSONObject().put("ok",true)
+ }
  fun adminUpdateOrderStatus(id:String,status:String,session:StoreSession):JSONObject {
   val body=JSONObject().put("order_status",status)
   call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()); return JSONObject().put("ok",true)
