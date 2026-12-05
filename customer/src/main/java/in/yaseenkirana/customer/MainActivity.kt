@@ -106,6 +106,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var catalogRetry by remember { mutableIntStateOf(0) }
     var pricingLoadError by remember { mutableStateOf(false) }
     var pricingRetry by remember { mutableIntStateOf(0) }
+    var reviewsLoadError by remember { mutableStateOf(false) }
+    var reviewsRetry by remember { mutableIntStateOf(0) }
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
     var wishlistOnly by remember { mutableStateOf(false) }
@@ -176,9 +178,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         } finally { loading = false }
     }
 
-    LaunchedEffect(Unit) {
-        runCatching { withContext(Dispatchers.IO) { api.approvedProductReviews() } }
-            .onSuccess { reviewArray -> approvedReviews = (0 until reviewArray.length()).mapNotNull { reviewArray.optJSONObject(it) } }
+    LaunchedEffect(reviewsRetry) {
+        try {
+            val reviewArray = withContext(Dispatchers.IO) { api.approvedProductReviews() }
+            approvedReviews = (0 until reviewArray.length()).mapNotNull { reviewArray.optJSONObject(it) }
+            reviewsLoadError = false
+        } catch (_: Exception) {
+            reviewsLoadError = true
+        }
     }
 
     val filtered = products.filter { p ->
@@ -749,6 +756,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text("Kuch products ke pack/weight rates load nahi ho paye. Price confirm karne ke liye dobara load karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = { pricingRetry++ }, modifier = Modifier.fillMaxWidth()) {
                         Text("Retry product prices")
+                    }
+                }
+                if (reviewsLoadError && !loading) item {
+                    Text("Product reviews abhi load nahi ho paye. Dobara koshish karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { reviewsRetry++ }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Retry product reviews")
                     }
                 }
                 if (banners.isNotEmpty()) item {
