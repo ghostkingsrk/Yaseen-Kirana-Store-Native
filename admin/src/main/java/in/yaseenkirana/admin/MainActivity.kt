@@ -38,6 +38,9 @@ import com.yaseen.kirana.core.*
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
@@ -89,22 +92,22 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  val money=remember{NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}}
  fun loadAll(s:StoreSession){
   scope.launch{busy=true;try{
-   val loaded=withContext(Dispatchers.IO){
+   val loaded=coroutineScope{
     listOf(
-     runCatching{api.adminOrders(s)},
-     runCatching{api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",s)},
-     runCatching{api.adminTable("store_categories","id,name_en,name_hi,description_hi,image_url,is_active,sort_order",s)},
-     runCatching{api.adminTable("store_banners","id,title,subtitle,image_url,mobile_image_url,link_url,placement,is_active,sort_order",s)},
-     runCatching{api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only,reward_product_id,code,starts_at,ends_at",s)},
-     runCatching{api.adminComplaints(s)},
-     runCatching{api.adminTable("store_shop_control","*",s,"&id=eq.1")},
-     runCatching{api.adminTable("store_delivery_settings","*",s,"&id=eq.1")},
-     runCatching{api.adminTable("store_payment_settings","*",s,"&id=eq.1")},
-     runCatching{api.adminTable("store_product_reviews","id,product_id,order_id,customer_mobile,customer_name,rating,review_text,status,created_at",s,"&order=created_at.desc&limit=100")},
-     runCatching{api.adminTable("store_inventory_settings","low_stock_threshold",s,"&id=eq.1")},
-     runCatching{api.adminTable("store_counter_sales","id,counter_number,customer_name,customer_mobile,payment_method,payment_status,total,created_at",s,"&order=created_at.desc&limit=30")},
-     runCatching{api.adminTable("store_site_theme","theme",s,"&id=eq.1")}
-    )
+     async(Dispatchers.IO){runCatching{api.adminOrders(s)}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",s)}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_categories","id,name_en,name_hi,description_hi,image_url,is_active,sort_order",s)}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_banners","id,title,subtitle,image_url,mobile_image_url,link_url,placement,is_active,sort_order",s)}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only,reward_product_id,code,starts_at,ends_at",s)}},
+     async(Dispatchers.IO){runCatching{api.adminComplaints(s)}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_shop_control","*",s,"&id=eq.1")}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_delivery_settings","*",s,"&id=eq.1")}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_payment_settings","*",s,"&id=eq.1")}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_product_reviews","id,product_id,order_id,customer_mobile,customer_name,rating,review_text,status,created_at",s,"&order=created_at.desc&limit=100")}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_inventory_settings","low_stock_threshold",s,"&id=eq.1")}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_counter_sales","id,counter_number,customer_name,customer_mobile,payment_method,payment_status,total,created_at",s,"&order=created_at.desc&limit=30")}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_site_theme","theme",s,"&id=eq.1")}}
+    ).awaitAll()
    }
    val failedSections=loaded.mapIndexedNotNull{index,item->if(item.isFailure)listOf("Orders","Products","Categories","Banners","Offers","Complaints","Shop settings","Delivery settings","Payment settings","Reviews","Inventory settings","Counter history","Theme")[index] else null}
    fun data(index:Int):JSONArray=loaded[index].getOrElse{JSONArray()}
