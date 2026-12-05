@@ -83,6 +83,11 @@ class StoreApi {
  }
  fun adminUpdateComplaint(id:String,status:String,note:String,session:StoreSession)=
   JSONObject(call("functions/v1/store-complaints",session.accessToken,"POST",JSONObject().put("action","admin-update").put("id",id).put("status",status).put("admin_note",note).toString()))
+ fun customerNotifications(mobile:String,action:String="list-customer",id:String?=null):JSONObject {
+  val payload=JSONObject().put("action",action).put("mobile",mobile).put("role","customer")
+  if(id!=null) payload.put("id",id)
+  return JSONObject(call("functions/v1/store-notifications",method="POST",body=payload.toString()))
+ }
  fun bindCustomerOrderAccess(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/bind_customer_order_access",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun customerOrders(mobile:String,accessKey:String)=JSONArray(call("rest/v1/rpc/get_customer_store_orders_secure",method="POST",body=JSONObject().put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun cancelOrder(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/customer_cancel_store_order_secure",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
