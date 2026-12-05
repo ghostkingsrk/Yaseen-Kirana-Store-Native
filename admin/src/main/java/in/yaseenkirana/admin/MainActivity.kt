@@ -154,6 +154,22 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
         val targets=orders.filter{it.optString("id") in selectedOrderIds&&it.optString("order_status")=="new"}
         scope.launch{busy=true;try{withContext(Dispatchers.IO){targets.forEach{o->api.adminUpdateOrderStatus(o.optString("id"),"accepted",s);api.sendOrderStatusNotification(o.optString("id"),s)}};selectedOrderIds=emptySet();message=targets.size.toString()+" new orders accepted.";loadAll(s)}catch(e:Exception){message=e.message?: "Bulk accept failed";busy=false}}
        },modifier=Modifier.fillMaxWidth()){Text("Accept selected new orders")}
+       val advanceTargets=orders.filter{o->o.optString("id") in selectedOrderIds&&when(o.optString("order_status")){"new","accepted","processing"->true;else->false}}
+       val deliveryCount=advanceTargets.count{it.optString("order_status")=="processing"&&it.optString("order_type")=="home_delivery"}
+       val pickupCount=advanceTargets.count{it.optString("order_status")=="processing"&&it.optString("order_type")=="pickup"}
+       OutlinedButton(enabled=!busy&&advanceTargets.isNotEmpty(),onClick={
+        val s=session?:return@OutlinedButton
+        scope.launch{busy=true;var changed=0;try{
+         withContext(Dispatchers.IO){advanceTargets.forEach{o->
+          val next=when(o.optString("order_status")){"new"->"accepted";"accepted"->"processing";"processing"->if(o.optString("order_type")=="home_delivery")"out_for_delivery" else "completed";else->null}
+          if(next!=null){api.adminUpdateOrderStatus(o.optString("id"),next,s);api.sendOrderStatusNotification(o.optString("id"),s);changed++}
+         }}
+         selectedOrderIds=emptySet();message="${changed} selected orders advanced. Delivery: ${deliveryCount} sent out, pickup: ${pickupCount} completed.";loadAll(s)
+        }catch(e:Exception){message="${changed} orders updated before error: ${e.message?: "Bulk advance failed"}";loadAll(s)}
+        finally{busy=false}
+       }
+       },modifier=Modifier.fillMaxWidth()){Text("Advance selected eligible orders (${advanceTargets.size})")}
+       Text("Bulk advance: New → Accepted → Processing. Processing home delivery → Out for Delivery; pickup → Completed. OTP verification remains individual.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
       }
       items(orders.filter{o->(orderStatusFilter=="all"||o.optString("order_status")==orderStatusFilter)&&(orderSearch.isBlank()||o.optString("order_number").contains(orderSearch,true)||o.optString("customer_name").contains(orderSearch,true)||o.optString("customer_mobile").contains(orderSearch,true))}){o->val st=o.optString("order_status");ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(checked=o.optString("id") in selectedOrderIds,onCheckedChange={checked->selectedOrderIds=if(checked)selectedOrderIds+o.optString("id") else selectedOrderIds-o.optString("id")});Text("Order #${o.optString("order_number")}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)};AssistChip(onClick={selectedOrder=o},label={Text(st.replace('_',' '))})}
