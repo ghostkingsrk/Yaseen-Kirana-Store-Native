@@ -108,6 +108,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var pricingRetry by remember { mutableIntStateOf(0) }
     var reviewsLoadError by remember { mutableStateOf(false) }
     var reviewsRetry by remember { mutableIntStateOf(0) }
+    var stockAlertBusyProductId by remember { mutableStateOf<String?>(null) }
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
     var wishlistOnly by remember { mutableStateOf(false) }
@@ -884,14 +885,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             if (p.stockQty <= 0.0) {
                                 Text("Stock khatam hai", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(enabled = customerMobile.length >= 10, onClick = {
-                                    scope.launch {
+                                OutlinedButton(enabled = customerMobile.length >= 10 && stockAlertBusyProductId != p.id, onClick = {
+                                    if (stockAlertBusyProductId == null) scope.launch {
+                                        stockAlertBusyProductId = p.id
                                         try {
                                             val result = withContext(Dispatchers.IO) { api.subscribeRestockAlert(p.id, customerMobile) }
                                             info = if (result.optBoolean("already_available")) "Product abhi available hai. Refresh karein." else "Stock alert set ho gaya. Stock aate hi notification bhejne ki koshish hogi."
                                         } catch (e: Exception) { info = e.message ?: "Stock alert set nahi hua." }
+                                        finally { stockAlertBusyProductId = null }
                                     }
-                                }, modifier = Modifier.fillMaxWidth()) { Text(if (customerMobile.length >= 10) "Notify me when back in stock" else "Stock alert ke liye My Orders mein mobile save karein") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (stockAlertBusyProductId == p.id) "Setting stock alert…" else if (customerMobile.length >= 10) "Notify me when back in stock" else "Stock alert ke liye My Orders mein mobile save karein") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 OutlinedButton(onClick = { selectedProductDetail = p }) { Text("View details") }
