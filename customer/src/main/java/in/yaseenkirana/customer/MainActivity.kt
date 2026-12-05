@@ -262,6 +262,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintItemName by remember { mutableStateOf("") }
     var complaintType by remember { mutableStateOf("damaged") }
     var complaintDescription by remember { mutableStateOf("") }
+    var complaintPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    val complaintPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> complaintPhotoUri = uri }
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
@@ -584,7 +586,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             for (i in 0 until itemArray.length()) {
                                 val line = itemArray.optJSONObject(i) ?: JSONObject()
                                 Text(line.optString("product_name") + " × " + line.optString("quantity") + " • ₹" + line.optString("line_total"))
-                                TextButton(onClick = { complaintOrder = order; complaintItemName = line.optString("product_name"); complaintDescription = ""; complaintType = "damaged" }) { Text("Report an issue") }
+                                TextButton(onClick = { complaintOrder = order; complaintItemName = line.optString("product_name"); complaintDescription = ""; complaintPhotoUri = null; complaintType = "damaged" }) { Text("Report an issue") }
                             }
                             if (order.optString("order_status") in listOf("accepted", "processing")) {
                                 OutlinedButton(onClick = {
@@ -976,13 +978,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 Text("Issue type")
                 listOf("damaged" to "Damaged", "wrong_item" to "Wrong item", "missing_item" to "Missing item", "quality" to "Quality", "expiry" to "Expiry", "other" to "Other").forEach { (value,label) -> FilterChip(selected = complaintType == value, onClick = { complaintType = value }, label = { Text(label) }) }
                 OutlinedTextField(complaintDescription, { complaintDescription = it }, Modifier.fillMaxWidth(), label = { Text("Describe the issue") }, minLines = 3)
+                OutlinedButton(onClick = { complaintPhotoPicker.launch("image/*") }, enabled = !complaintBusy, modifier = Modifier.fillMaxWidth()) { Text(if (complaintPhotoUri == null) "Attach complaint photo (optional)" else "Change attached photo") }
+                complaintPhotoUri?.let { Text("Photo selected: " + (it.lastPathSegment ?: "image"), style = MaterialTheme.typography.bodySmall) }
+                Text("JPG, PNG or WEBP • max 5 MB", style = MaterialTheme.typography.labelSmall)
             }
         }, confirmButton = { Button(enabled = !complaintBusy && complaintDescription.trim().length >= 5, onClick = {
             complaintBusy = true
             scope.launch { try {
-                val result = withContext(Dispatchers.IO) { api.submitComplaint(order.optString("id"), order.optString("order_number"), customerMobile, complaintItemName, complaintType, complaintDescription.trim()) }
+                val photoBytes = complaintPhotoUri?.let { uri -> withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("Photo read nahi ho payi.") } }
+                if (photoBytes != null && photoBytes.size > 5 * 1024 * 1024) throw IOException("Photo 5 MB se chhoti honi chahiye.")
+                val photoMime = complaintPhotoUri?.let { context.contentResolver.getType(it) ?: "image/jpeg" } ?: "image/jpeg"
+                if (photoBytes != null && photoMime !in listOf("image/jpeg","image/png","image/webp")) throw IOException("Sirf JPG, PNG ya WEBP photo attach karein.")
+                val result = withContext(Dispatchers.IO) { api.submitComplaint(order.optString("id"), order.optString("order_number"), customerMobile, complaintItemName, complaintType, complaintDescription.trim(), photoBytes, photoMime) }
                 ordersMessage = "Complaint #${result.optJSONObject("complaint")?.optString("complaint_number")} submitted successfully."
                 complaintOrder = null
+                complaintPhotoUri = null
             } catch (ex: Exception) { ordersMessage = ex.message ?: "Complaint submit nahi hui." } finally { complaintBusy = false } }
         }) { Text(if (complaintBusy) "Submitting..." else "Submit complaint") } }, dismissButton = { TextButton(onClick = { complaintOrder = null }, enabled = !complaintBusy) { Text("Cancel") } })
     }
