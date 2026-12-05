@@ -84,6 +84,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
     var loading by remember { mutableStateOf(true) }
     val cart = remember { mutableStateMapOf<String, Int>() }
+    var wishlistIds by remember { mutableStateOf(setOf<String>()) }
+    var wishlistOnly by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        wishlistIds = runCatching {
+            val stored = JSONArray(prefs.getString("wishlist_ids", "[]") ?: "[]")
+            (0 until stored.length()).mapNotNull { stored.optString(it).takeIf(String::isNotBlank) }.toSet()
+        }.getOrDefault(emptySet())
+    }
+    LaunchedEffect(wishlistIds) {
+        prefs.edit().putString("wishlist_ids", JSONArray(wishlistIds.toList()).toString()).apply()
+    }
     var cartLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> cart[key] = obj.optInt(key).coerceAtLeast(0) } }; runCatching { val options = JSONObject(prefs.getString("cart_options", "{}") ?: "{}"); options.keys().forEach { selectedOptions[it] = options.optString(it) } }; runCatching { val weights = JSONObject(prefs.getString("cart_weights", "{}") ?: "{}"); weights.keys().forEach { customWeights[it] = weights.optString(it) } }; cartLoaded = true; if (!initialOrderId.isNullOrBlank()) activeTab = 2 }
     LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
@@ -109,6 +120,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
 
     val filtered = products.filter { p ->
         (selectedCategory == null || p.categoryId == selectedCategory) &&
+        (!wishlistOnly || p.id in wishlistIds) &&
         (query.isBlank() || p.nameEn.contains(query, true) || p.nameHi.contains(query, true) || p.descriptionHi.contains(query, true))
     }
     LaunchedEffect(products) {
@@ -193,7 +205,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = { TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") } }) },
+        topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = {
+            TextButton(onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null }) { Text("♡ ${wishlistIds.size}") }
+            TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") }
+        }) },
         bottomBar = {
             NavigationBar {
                 listOf("Home", "Categories", "My Orders", "Cart").forEachIndexed { index, label ->
@@ -291,7 +306,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Spacer(Modifier.height(8.dp))
-                    Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    if (wishlistOnly) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("My Wishlist", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { wishlistOnly = false }) { Text("Show all products") }
+                        }
+                    } else Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Ghar ki shopping ab aur aasaan", style = MaterialTheme.typography.bodyMedium)
                 }
                 item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true) }
@@ -369,8 +389,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val weightStep = weightRule?.stepGrams ?: 50
                             val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = { if (p.available && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
-                                Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                OutlinedButton(onClick = {
+                                    wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
+                                }) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save") }
+                                Button(onClick = { if (p.available && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
+                                    Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
+                                }
                             }
                             }
                         }
