@@ -27,7 +27,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). [x] Shareable text invoice from order history; PDF/print still pending.
 - [x] Customer complaint history per order (status, description and admin reply); optional complaint photo upload still pending.
 - [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending.
-- Voice search and WhatsApp support entry points.
+- [x] Hindi voice search launcher and WhatsApp support shortcut (device availability/launch verification pending).
 - Robust empty, loading, offline, retry and validation states for every screen.
 
 ## Admin app
