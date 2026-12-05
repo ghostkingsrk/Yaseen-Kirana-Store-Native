@@ -84,3 +84,5 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Never claim Play Protect approval; Google Play Protect makes that decision.
 
 
+
+- [x] Release version advanced to `versionCode 3` / `1.0.2` so the next signed APK can update the previously built `2` / `1.0.1` install; workflow package/version assertions updated together. Build verification pending.
