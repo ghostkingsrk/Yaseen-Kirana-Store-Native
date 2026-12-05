@@ -24,9 +24,9 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Customer notifications inbox and unread count (website Edge Function actions verified; signed Release build passed, device verification pending).
 - [x] Product review submission from completed orders (server RPC validates eligibility; public review display still pending).
 - [x] Stock-alert subscription for zero-stock products (registered mobile required; actual restock notification delivery still needs verification).
-- [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). [x] Shareable text invoice from order history; PDF/print still pending.
+- [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). [x] Shareable text invoice from order history. [x] Save Invoice as PDF using Android document picker and native PDF generation; signed Release build passed (`47486227329`), saved-file rendering/share verification on device pending.
 - [x] Customer complaint history per order (status, description and admin reply); optional complaint photo upload still pending.
-- [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending. [x] Customer pricing defaults to the first available pack, honors single-unit configured price and recognizes bundle pricing mode; signed Release build passed (`47483199234`), checkout validation still needs a real customer order.
+- [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending; bundle-mode price label now also shown in product cards (build verification pending). [x] Customer pricing defaults to the first available pack, honors single-unit configured price and recognizes bundle pricing mode; signed Release build passed (`47483199234`), checkout validation still needs a real customer order.
 - [x] Hindi voice search launcher and WhatsApp support shortcut (device availability/launch verification pending).
 - Robust empty, loading, offline, retry and validation states for every screen (remaining screens still need a systematic pass).
 
@@ -57,7 +57,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Configurable low-stock threshold stored in existing `store_inventory_settings` and applied to the inventory alert list; signed Release build passed (`47482815206`). Sales report includes revenue, known purchase cost, estimated gross profit, missing-cost count and top products from the existing RPC; richer daily/top-product presentation remains pending.
 - [x] Admin product-review moderation (list, approve/reject; signed Release build passed).
 - [x] Website theme editor controls (primary/accent/background colours and light/dark mode) in Admin Settings; signed Release build passed (`47483199234`).
-- [x] Holiday dates, temporary pause-until schedule, scheduled opening hours, extra prep time, delivery/pickup toggles, customer notices, shop open/close and delivery/payment settings; latest pause-control build verification pending.
+- [x] Holiday dates, temporary pause-until schedule, scheduled opening hours, extra prep time, delivery/pickup toggles, customer notices, shop open/close and delivery/payment settings; latest pause-control signed Release build passed (`47483432651`).
 
 ## Backend and reliability checks
 - Reuse existing Supabase tables, RPCs and Edge Functions; do not deploy replacement functions or alter working production schemas without an explicit migration review.
