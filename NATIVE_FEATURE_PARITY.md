@@ -57,7 +57,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Configurable low-stock threshold stored in existing `store_inventory_settings` and applied to the inventory alert list; signed Release build passed (`47482815206`). Sales report includes revenue, known purchase cost, estimated gross profit, missing-cost count and top products from the existing RPC; richer daily/top-product presentation remains pending.
 - [x] Admin product-review moderation (list, approve/reject; signed Release build passed).
 - [x] Website theme editor controls (primary/accent/background colours and light/dark mode) in Admin Settings; signed Release build passed (`47483199234`).
-- [x] Holiday dates, scheduled opening hours, extra prep time, delivery/pickup toggles, customer notices, shop open/close and delivery/payment settings. Temporary pause-until control remains pending.
+- [x] Holiday dates, temporary pause-until schedule, scheduled opening hours, extra prep time, delivery/pickup toggles, customer notices, shop open/close and delivery/payment settings; latest pause-control build verification pending.
 
 ## Backend and reliability checks
 - Reuse existing Supabase tables, RPCs and Edge Functions; do not deploy replacement functions or alter working production schemas without an explicit migration review.
