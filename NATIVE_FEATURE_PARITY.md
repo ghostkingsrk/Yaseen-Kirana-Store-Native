@@ -67,6 +67,14 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] GitHub Release workflow validates package IDs, version, release signatures and Firebase service before publishing artifacts (latest combined build `47483199234` passed).
 - Do not call an APK complete until critical customer and admin journeys are tested end-to-end against Supabase.
 
+## Step 3 — Reliability and checkout validation (source/build complete)
+- [x] Customer notifications inbox now exposes loading, failure message and retry; signed Release build passed (run 47497680846).
+- [x] Admin Sales Report validates the date range (end date cannot precede start date), reports load failures and offers retry; signed Release build passed (run 47498047941).
+- [x] Customer stock-alert subscription prevents duplicate taps while a request is pending and shows progress; signed Release build passed (run 47498086706).
+- [x] Customer checkout validates non-empty customer name, exactly 10 mobile digits, a delivery address for home delivery, and pickup time for pickup before sending the order; signed Customer/Admin Release build passed (run 47498584477).
+- [x] Final CI checks for Step 3: Customer and Admin release variants compiled, the existing release key was decoded, both signed APKs were built, package IDs/version/Firebase configuration/signatures were verified, and artifacts uploaded successfully.
+- [ ] Real-device verification remains separate: checkout order submission, notification delivery/tap routing, stock-alert restock delivery, OTP and live-delivery location must be tested on the phones. Step 3 source/build work is complete; end-to-end device verification is not being marked complete.
+
 ## Release guardrails
 - Keep application IDs stable: `in.yaseenkirana.customer` and `in.yaseenkirana.admin`.
 - Preserve the existing new release keystore in GitHub Actions secrets; never generate or commit another key.
