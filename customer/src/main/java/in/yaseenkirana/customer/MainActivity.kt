@@ -4,6 +4,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.speech.RecognizerIntent
 import android.os.Bundle
@@ -260,6 +264,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
+    var pendingInvoicePdf by remember { mutableStateOf("") }
+    val invoicePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf) }
+                .onSuccess { ordersMessage = "Invoice PDF saved successfully." }
+                .onFailure { ordersMessage = "PDF save failed: ${it.message ?: "unknown error"}" }
+        }
+    }
     var customerNotifications by remember { mutableStateOf(emptyList<JSONObject>()) }
     var notificationsUnread by remember { mutableIntStateOf(0) }
     var notificationsLoading by remember { mutableStateOf(false) }
@@ -512,6 +524,19 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "Yaseen Kirana Store Invoice #" + order.optString("order_number")); putExtra(Intent.EXTRA_TEXT, invoice.toString()) }
                                 context.startActivity(Intent.createChooser(share, "Share invoice"))
                             }, modifier = Modifier.fillMaxWidth()) { Text("Share Invoice") }
+                            OutlinedButton(onClick = {
+                                val lines = order.optJSONArray("items") ?: JSONArray()
+                                val pdf = StringBuilder().append("YASEEN KIRANA STORE\\n").append("Order Invoice #").append(order.optString("order_number")).append("\\n")
+                                    .append("Date: ").append(order.optString("created_at")).append("\\n")
+                                    .append("Customer: ").append(order.optString("customer_name")).append(" • ").append(customerMobile).append("\\n")
+                                    .append("Type: ").append(order.optString("order_type")).append("\\n")
+                                if (order.optString("order_type") == "pickup") pdf.append("Pickup: ").append(order.optString("pickup_time")).append("\\n") else pdf.append("Address: ").append(order.optString("delivery_address")).append("\\n")
+                                pdf.append("\\nITEMS\\n")
+                                for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; pdf.append(line.optString("product_name")).append(" x ").append(line.optString("quantity")).append(" = Rs. ").append(line.optString("line_total")).append("\\n") }
+                                pdf.append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you for shopping with us!")
+                                pendingInvoicePdf = pdf.toString()
+                                invoicePdfLauncher.launch("Yaseen_Invoice_${order.optString("order_number").ifBlank { "order" }}.pdf")
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Save Invoice as PDF") }
                             val history = order.optJSONArray("status_history") ?: JSONArray()
                             if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
                             val delivery = order.optJSONObject("delivery_location")
@@ -978,4 +1003,54 @@ private fun DeliveryMiniMap(driverLat:Double,driverLng:Double,customerLat:Double
  }
  AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(190.dp))
  DisposableEffect(map){map.onResume();onDispose{map.onPause();map.onDetach()}}
+}
+
+
+private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String) {
+    val document = PdfDocument()
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textSize = 11f
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+    }
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 42f
+    val lineHeight = 17f
+    val maxWidth = pageWidth - margin * 2
+    val text = rawText.replace("\\\\n", "\\n")
+    val lines = mutableListOf<String>()
+    text.split('\\n').forEach { raw ->
+        if (raw.isEmpty()) { lines.add(""); return@forEach }
+        var remaining = raw
+        while (paint.measureText(remaining) > maxWidth && remaining.isNotEmpty()) {
+            var cut = remaining.length
+            while (cut > 1 && paint.measureText(remaining.substring(0, cut)) > maxWidth) cut--
+            val space = remaining.substring(0, cut).lastIndexOf(' ')
+            if (space > 0) cut = space
+            lines.add(remaining.substring(0, cut).trimEnd())
+            remaining = remaining.substring(cut).trimStart()
+        }
+        lines.add(remaining)
+    }
+    var pageNumber = 1
+    var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+    var y = margin
+    lines.forEach { line ->
+        if (y > pageHeight - margin) {
+            document.finishPage(page)
+            pageNumber++
+            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+            y = margin
+        }
+        if (line.isNotEmpty()) page.canvas.drawText(line, margin, y, paint)
+        y += lineHeight
+    }
+    document.finishPage(page)
+    try {
+        val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("Cannot open selected PDF destination")
+        output.use { document.writeTo(it) }
+    } finally {
+        document.close()
+    }
 }
