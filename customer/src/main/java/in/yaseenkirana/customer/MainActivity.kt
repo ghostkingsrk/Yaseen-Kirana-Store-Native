@@ -240,6 +240,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var reviewText by remember { mutableStateOf("") }
     var reviewBusy by remember { mutableStateOf(false) }
     var reviewMessage by remember { mutableStateOf("") }
+    var complaintHistoryOrderId by remember { mutableStateOf("") }
+    var complaintHistory by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var complaintHistoryLoading by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
     LaunchedEffect(activeTab, customerMobile) {
@@ -481,6 +484,31 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     reviewText = ""
                                     reviewMessage = if (reviewProductId.isBlank()) "Order item ka product ID available nahi hai." else ""
                                 }, enabled = !reviewBusy, modifier = Modifier.fillMaxWidth()) { Text("Review a purchased product") }
+                            }
+                            OutlinedButton(enabled = !complaintHistoryLoading, onClick = {
+                                complaintHistoryOrderId = order.optString("id")
+                                complaintHistoryLoading = true
+                                scope.launch {
+                                    try {
+                                        val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number")) }
+                                        complaintHistory = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                    } catch (e: Exception) { ordersMessage = e.message ?: "Complaint history load nahi hui."; complaintHistory = emptyList() }
+                                    finally { complaintHistoryLoading = false }
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text(if (complaintHistoryLoading && complaintHistoryOrderId == order.optString("id")) "Loading complaints…" else "Complaint history") }
+                            if (complaintHistoryOrderId == order.optString("id")) {
+                                if (complaintHistory.isEmpty() && !complaintHistoryLoading) Text("Is order par abhi complaint nahi hai.", style = MaterialTheme.typography.bodySmall)
+                                complaintHistory.forEach { complaint ->
+                                    ElevatedCard(Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text("Complaint #" + complaint.optString("complaint_number") + " • " + complaint.optString("item_name"), fontWeight = FontWeight.Bold)
+                                            Text("Status: " + complaint.optString("status").replace("_", " "))
+                                            Text(complaint.optString("description"))
+                                            if (complaint.optString("admin_note").isNotBlank()) Text("Admin reply: " + complaint.optString("admin_note"))
+                                            Text(complaint.optString("created_at").replace("T", " ").take(19), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
                             }
                             val itemArray = order.optJSONArray("items") ?: JSONArray()
                             for (i in 0 until itemArray.length()) {
