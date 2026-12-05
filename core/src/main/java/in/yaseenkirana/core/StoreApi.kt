@@ -81,6 +81,7 @@ class StoreApi {
    .addHeader("Authorization","Bearer ${StoreConfig.SUPABASE_PUBLISHABLE_KEY}").post(body).build()
   http.newCall(request).execute().use { response -> val raw=response.body?.string().orEmpty();if(!response.isSuccessful)throw IOException("Complaint API ${response.code}: $raw");return JSONObject(raw) }
  }
+ fun customerComplaintHistory(mobile:String,orderNumber:String):JSONArray = JSONArray(call("functions/v1/store-complaints",method="POST",body=JSONObject().put("action","customer-list").put("mobile",mobile).put("order_number",orderNumber).toString()).let { JSONObject(it).optJSONArray("complaints") ?: JSONArray() })
  fun adminUpdateComplaint(id:String,status:String,note:String,session:StoreSession)=
   JSONObject(call("functions/v1/store-complaints",session.accessToken,"POST",JSONObject().put("action","admin-update").put("id",id).put("status",status).put("admin_note",note).toString()))
  fun customerNotifications(mobile:String,action:String="list-customer",id:String?=null):JSONObject {
