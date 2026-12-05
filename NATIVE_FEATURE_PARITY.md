@@ -26,7 +26,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Stock-alert subscription for zero-stock products (registered mobile required; actual restock notification delivery still needs verification).
 - [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). [x] Shareable text invoice from order history; PDF/print still pending.
 - [x] Customer complaint history per order (status, description and admin reply); optional complaint photo upload still pending.
-- Value comparison / best-pack savings presentation.
+- [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending.
 - Voice search and WhatsApp support entry points.
 - Robust empty, loading, offline, retry and validation states for every screen.
 
