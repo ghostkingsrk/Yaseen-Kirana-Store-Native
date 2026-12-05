@@ -319,6 +319,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintHistoryOrderId by remember { mutableStateOf("") }
     var complaintHistory by remember { mutableStateOf(emptyList<JSONObject>()) }
     var complaintHistoryLoading by remember { mutableStateOf(false) }
+    var complaintHistoryError by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersError = false; ordersMessage = "Orders updated automatically." } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders refresh nahi ho paye. Retry karein." }; delay(15000) } } }
     LaunchedEffect(activeTab, customerMobile) {
@@ -592,16 +593,32 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             OutlinedButton(enabled = !complaintHistoryLoading, onClick = {
                                 complaintHistoryOrderId = order.optString("id")
                                 complaintHistoryLoading = true
+                                complaintHistoryError = false
                                 scope.launch {
                                     try {
                                         val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number")) }
                                         complaintHistory = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                                    } catch (e: Exception) { ordersMessage = e.message ?: "Complaint history load nahi hui."; complaintHistory = emptyList() }
+                                        complaintHistoryError = false
+                                    } catch (e: Exception) { ordersMessage = e.message ?: "Complaint history load nahi hui."; complaintHistory = emptyList(); complaintHistoryError = true }
                                     finally { complaintHistoryLoading = false }
                                 }
                             }, modifier = Modifier.fillMaxWidth()) { Text(if (complaintHistoryLoading && complaintHistoryOrderId == order.optString("id")) "Loading complaints…" else "Complaint history") }
                             if (complaintHistoryOrderId == order.optString("id")) {
-                                if (complaintHistory.isEmpty() && !complaintHistoryLoading) Text("Is order par abhi complaint nahi hai.", style = MaterialTheme.typography.bodySmall)
+                                if (complaintHistoryError && !complaintHistoryLoading) {
+                                    Text("Complaint history load nahi hui. Dobara koshish karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = {
+                                        complaintHistoryLoading = true
+                                        complaintHistoryError = false
+                                        scope.launch {
+                                            try {
+                                                val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number")) }
+                                                complaintHistory = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                            } catch (e: Exception) { ordersMessage = e.message ?: "Complaint history load nahi hui."; complaintHistoryError = true }
+                                            finally { complaintHistoryLoading = false }
+                                        }
+                                    }) { Text("Retry complaint history") }
+                                }
+                                if (complaintHistory.isEmpty() && !complaintHistoryLoading && !complaintHistoryError) Text("Is order par abhi complaint nahi hai.", style = MaterialTheme.typography.bodySmall)
                                 complaintHistory.forEach { complaint ->
                                     ElevatedCard(Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
