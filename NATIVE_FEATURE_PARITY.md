@@ -55,7 +55,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Admin notification history (list, refresh, mark-read and delete); delivery/recipient status still pending.
 - Barcode camera scan and counter custom items, pending-sale sync, receipts and counter history.
 - Inventory threshold settings and complete sales/profit report.
-- Customer product-review moderation.
+- [x] Admin product-review moderation (list, approve/reject); customer review submission and eligible-order selection still pending.
 - Website theme editor and presets (only if this remains an admin-controlled website feature).
 - Full settings parity: temporary pause, holiday schedule, scheduled opening, extra prep time, delivery/pickup toggles and customer notices.
 
