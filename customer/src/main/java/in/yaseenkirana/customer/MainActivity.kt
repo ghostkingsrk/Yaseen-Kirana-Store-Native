@@ -901,7 +901,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 OutlinedButton(onClick = {
                                     wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
                                 }) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save") }
-                                Button(onClick = { if (p.available && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
+                                Button(onClick = { if (p.available && p.stockQty > 0.0 && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && p.stockQty > 0.0 && weightValid) {
                                     Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
                                 }
                             }
@@ -925,10 +925,25 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text(detail.descriptionHi.ifBlank { "Is product ki poori jankari abhi uplabdh nahi hai." })
                     Text("Price: " + money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), fontWeight = FontWeight.Bold)
                     if (detailOptions.isNotEmpty()) {
-                        Text("Available packs & rates", fontWeight = FontWeight.SemiBold)
-                        detailOptions.forEach { option -> val mrp = option.mrp; Text("• " + option.label + ": " + money.format(option.price) + if (mrp != null && mrp > option.price) " (MRP " + money.format(mrp) + ")" else "") }
+                        Text("Choose pack", fontWeight = FontWeight.SemiBold)
+                        detailOptions.forEach { option ->
+                            FilterChip(
+                                selected = selectedOptions[detail.id] == option.id,
+                                onClick = { selectedOptions[detail.id] = option.id },
+                                label = { Text(option.label + " • " + money.format(option.price)) }
+                            )
+                        }
                     }
-                    productPricing[detail.id]?.takeIf { it.customWeightEnabled && it.ratePerKg != null }?.let { pricing -> Text("Custom weight: " + money.format(pricing.ratePerKg!!) + " per kg • Min " + pricing.minGrams + " g" + (pricing.maxGrams?.let { " • Max " + it + " g" } ?: "")) }
+                    productPricing[detail.id]?.takeIf { it.customWeightEnabled && it.ratePerKg != null }?.let { pricing ->
+                        Text("Custom weight: " + money.format(pricing.ratePerKg!!) + " per kg • Min " + pricing.minGrams + " g" + (pricing.maxGrams?.let { " • Max " + it + " g" } ?: ""))
+                        OutlinedTextField(
+                            value = customWeights[detail.id] ?: pricing.minGrams.toString(),
+                            onValueChange = { customWeights[detail.id] = it.filter(Char::isDigit).take(5); selectedOptions.remove(detail.id) },
+                            label = { Text("Weight in grams") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     if (detailReviews.isNotEmpty()) {
                         val avg = detailReviews.map { it.optInt("rating") }.average()
                         Text("Customer reviews • ★ " + "%.1f".format(Locale.US, avg) + " (" + detailReviews.size + ")", fontWeight = FontWeight.SemiBold)
@@ -937,7 +952,24 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text("Stock: " + detail.stockQty.toInt() + " • " + if (detail.available) "Available" else "Unavailable", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedProductDetail = null }) { Text("Close") } }
+            confirmButton = {
+                val rule = productPricing[detail.id]
+                val grams = customWeights[detail.id]?.toIntOrNull() ?: rule?.minGrams ?: 100
+                val validWeight = rule?.customWeightEnabled != true ||
+                    (grams >= rule.minGrams && (rule.maxGrams == null || grams <= rule.maxGrams) &&
+                        rule.stepGrams > 0 && (grams - rule.minGrams) % rule.stepGrams == 0)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    TextButton(onClick = { selectedProductDetail = null }) { Text("Close") }
+                    Button(
+                        enabled = detail.available && detail.stockQty > 0.0 && validWeight,
+                        onClick = {
+                            cart[detail.id] = (cart[detail.id] ?: 0) + 1
+                            info = "${detail.nameEn} cart mein add ho gaya."
+                            selectedProductDetail = null
+                        }
+                    ) { Text(if ((cart[detail.id] ?: 0) > 0) "Add more • ${cart[detail.id]}" else "Add to cart") }
+                }
+            }
         )
     }
     if (showCheckout) {
