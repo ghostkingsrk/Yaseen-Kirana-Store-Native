@@ -67,7 +67,8 @@ private fun buildHindiProductDescription(name:String,unit:String,keywords:String
   "उपलब्ध मात्रा: ${unit.ifBlank{"piece"}}।"
  ).joinToString("\n")
 }
-\nprivate val adminTabs=listOf("Dashboard","Orders","Customers","Products","Categories","Banners","Offers","Delivery","Counter","Inventory","Reports","Complaints","Reviews","Notifications","Settings")
+
+private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Categories","Banners","Offers","Delivery","Counter","Inventory","Reports","Complaints","Reviews","Notifications","Settings")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AdminScreen(initialOrderId:String?=null){
  val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri}
