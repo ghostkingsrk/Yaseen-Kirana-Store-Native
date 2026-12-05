@@ -21,7 +21,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Current-location capture and customer/shop map experience.
 - [x] Wishlist/favourites (local persistence + saved-product filter; sync and richer wishlist management still pending).
 - [x] Monthly ration list (device persistence, month archive, pack selection, quantity editing/removal, estimated total and add-entire-list-to-cart; build/device verification pending).
-- Customer notifications inbox and unread count.
+- [x] Customer notifications inbox and unread count (website Edge Function actions verified; native build/device verification pending).
 - Product reviews and rating submission tied to eligible orders.
 - Stock-alert / notify-me flow.
 - Reorder and customer invoice/print/share flow.
@@ -52,7 +52,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Category photo, sort order and description controls.
 - Banner image and mobile-image upload, placement, link and sorting.
 - Offer code, reward-product selection, start/end schedule and single-active-offer enforcement.
-- Notification history and delivery/recipient status.
+- [x] Admin notification history (list, refresh, mark-read and delete); delivery/recipient status still pending.
 - Barcode camera scan and counter custom items, pending-sale sync, receipts and counter history.
 - Inventory threshold settings and complete sales/profit report.
 - Customer product-review moderation.
@@ -73,4 +73,4 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Before the next release, set versionCode above the most recently installed native-compatible release and verify signing-certificate continuity.
 - Never claim Play Protect approval; Google Play Protect makes that decision.
 
-- [x] Customer notifications inbox (list/unread count, refresh, mark-read, delete, jump to My Orders; build/backend verification pending).
+
