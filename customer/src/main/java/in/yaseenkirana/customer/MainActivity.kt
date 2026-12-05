@@ -104,6 +104,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var loading by remember { mutableStateOf(true) }
     var catalogError by remember { mutableStateOf(false) }
     var catalogRetry by remember { mutableIntStateOf(0) }
+    var pricingLoadError by remember { mutableStateOf(false) }
+    var pricingRetry by remember { mutableIntStateOf(0) }
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
     var wishlistOnly by remember { mutableStateOf(false) }
@@ -184,19 +186,26 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         (!wishlistOnly || p.id in wishlistIds) &&
         (query.isBlank() || p.nameEn.contains(query, true) || p.nameHi.contains(query, true) || p.descriptionHi.contains(query, true))
     }
-    LaunchedEffect(products) {
+    LaunchedEffect(products, pricingRetry) {
         if (products.isNotEmpty()) {
-            val loaded = withContext(Dispatchers.IO) {
-                products.associate { product -> product.id to runCatching { api.priceOptions(product.id) }.getOrDefault(emptyList()) }
+            val optionResults = withContext(Dispatchers.IO) {
+                products.map { product -> product.id to runCatching { api.priceOptions(product.id) } }
             }
-            val pricing = withContext(Dispatchers.IO) {
-                products.mapNotNull { product -> runCatching { api.productPricing(product.id) }.getOrNull()?.let { product.id to it } }.toMap()
+            val pricingResults = withContext(Dispatchers.IO) {
+                products.map { product -> product.id to runCatching { api.productPricing(product.id) } }
             }
+            val loaded = optionResults.associate { (id, result) -> id to result.getOrDefault(emptyList()) }
+            val pricing = pricingResults.mapNotNull { (id, result) -> result.getOrNull()?.let { id to it } }.toMap()
             priceOptions = loaded
             productPricing = pricing
+            pricingLoadError = optionResults.any { it.second.isFailure } || pricingResults.any { it.second.isFailure }
             loaded.forEach { (productId, options) ->
                 if (selectedOptions[productId].isNullOrBlank() && options.isNotEmpty()) selectedOptions[productId] = options.first().id
             }
+        } else {
+            pricingLoadError = false
+            priceOptions = emptyMap()
+            productPricing = emptyMap()
         }
     }
     fun effectivePrice(product: StoreProduct): Double {
@@ -734,6 +743,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 if (catalogError && !loading) item {
                     OutlinedButton(onClick = { catalogRetry++ }, modifier = Modifier.fillMaxWidth()) {
                         Text("Connection retry karein")
+                    }
+                }
+                if (pricingLoadError && !loading) item {
+                    Text("Kuch products ke pack/weight rates load nahi ho paye. Price confirm karne ke liye dobara load karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { pricingRetry++ }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Retry product prices")
                     }
                 }
                 if (banners.isNotEmpty()) item {
