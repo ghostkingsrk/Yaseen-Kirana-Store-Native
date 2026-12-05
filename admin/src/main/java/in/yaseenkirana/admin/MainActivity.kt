@@ -47,12 +47,12 @@ class MainActivity:ComponentActivity(){
  override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);setContent{StoreTheme{AdminScreen(intent.getStringExtra("order_id"))}}}
 }
 
-private val adminTabs=listOf("Dashboard","Orders","Products","Categories","Banners","Offers","Delivery","Counter","Inventory","Reports","Complaints","Notifications","Settings")
+private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Categories","Banners","Offers","Delivery","Counter","Inventory","Reports","Complaints","Notifications","Settings")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AdminScreen(initialOrderId:String?=null){
  val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope()
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
- var tab by remember{mutableStateOf("Dashboard")};var orderSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
+ var tab by remember{mutableStateOf("Dashboard")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
  var orders by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())}
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")}
  var trackingOrderId by remember{mutableStateOf<String?>(null)};var counterMenu by remember{mutableStateOf(false)};var counterProduct by remember{mutableStateOf<JSONObject?>(null)};var counterQty by remember{mutableStateOf("1")};var counterName by remember{mutableStateOf("")};var counterMobile by remember{mutableStateOf("")};var counterMethod by remember{mutableStateOf("cash")};var counterPayment by remember{mutableStateOf("paid")};var counterLines by remember{mutableStateOf(emptyList<JSONObject>())};var report by remember{mutableStateOf<JSONObject?>(null)};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
@@ -114,7 +114,30 @@ private val adminTabs=listOf("Dashboard","Orders","Products","Categories","Banne
       item{Text("Order status",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
       item{Column(verticalArrangement=Arrangement.spacedBy(6.dp)){listOf("new","accepted","processing","out_for_delivery","completed","cancelled").forEach{st->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(st.replace('_',' ').replaceFirstChar{it.uppercase()});Text(orders.count{it.optString("order_status")==st}.toString(),fontWeight=FontWeight.Bold)}}}}
       item{Text("Quick access",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
-      item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){listOf("Orders","Products","Categories","Delivery","Counter","Inventory","Reports","Complaints","Notifications","Settings").chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){pair.forEach{dest->OutlinedButton(onClick={tab=dest},modifier=Modifier.weight(1f)){Text(dest)}};if(pair.size==1)Spacer(Modifier.weight(1f))}}}}
+      item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){listOf("Orders","Customers","Products","Categories","Delivery","Counter","Inventory","Reports","Complaints","Notifications","Settings").chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){pair.forEach{dest->OutlinedButton(onClick={tab=dest},modifier=Modifier.weight(1f)){Text(dest)}};if(pair.size==1)Spacer(Modifier.weight(1f))}}}}
+     }
+     "Customers"->{
+      val customerGroups=orders.filter{it.optString("customer_mobile").isNotBlank()}.groupBy{it.optString("customer_mobile")}.entries.filter{entry->
+       customerSearch.isBlank()||entry.key.contains(customerSearch,true)||entry.value.any{it.optString("customer_name").contains(customerSearch,true)}
+      }.sortedByDescending{entry->entry.value.maxOfOrNull{it.optString("created_at")}?: ""}
+      LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+       item{Text("Customer Directory",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Order records se unique customers aur unki purchase history.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+       item{OutlinedTextField(customerSearch,{customerSearch=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Search customer name or mobile")})}
+       item{Text("${customerGroups.size} customers found",style=MaterialTheme.typography.labelMedium)}
+       items(customerGroups){entry->
+        val customerOrders=entry.value.sortedByDescending{it.optString("created_at")}
+        val latest=customerOrders.first()
+        val totalSpend=customerOrders.sumOf{it.optDouble("total",0.0)}
+        ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+         Text(latest.optString("customer_name").ifBlank{"Customer"},style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+         Text(entry.key)
+         Text("${customerOrders.size} orders • Total ₹${String.format(Locale.US,"%.2f",totalSpend)}")
+         Text("Latest: #${latest.optString("order_number")} • ${latest.optString("order_status").replace('_',' ')}",style=MaterialTheme.typography.bodySmall)
+         TextButton(onClick={orderSearch=entry.key;orderStatusFilter="all";tab="Orders"}){Text("View customer orders")}
+        }}
+       }
+       if(customerGroups.isEmpty())item{Text("Is search ke liye customer record nahi mila.",color=MaterialTheme.colorScheme.secondary)}
+      }
      }
      "Orders"->LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
       item{OutlinedTextField(orderSearch,{orderSearch=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Search order number, customer or mobile")})};item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("all","new","accepted","processing","out_for_delivery","completed","cancelled").forEach{st->FilterChip(selected=orderStatusFilter==st,onClick={orderStatusFilter=st},label={Text(if(st=="all")"All (${orders.size})" else "$st (${orders.count{it.optString("order_status")==st}})")})}}}
