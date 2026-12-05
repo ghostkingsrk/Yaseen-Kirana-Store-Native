@@ -277,6 +277,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val complaintPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> complaintPhotoUri = uri }
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
+    var ordersError by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
     var pendingInvoicePdf by remember { mutableStateOf("") }
     val invoicePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -300,7 +301,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintHistory by remember { mutableStateOf(emptyList<JSONObject>()) }
     var complaintHistoryLoading by remember { mutableStateOf(false) }
 
-    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
+    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersError = false; ordersMessage = "Orders updated automatically." } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders refresh nahi ho paye. Retry karein." }; delay(15000) } } }
     LaunchedEffect(activeTab, customerMobile) {
         if (activeTab == 5 && customerMobile.length >= 10) {
             while (true) {
@@ -493,15 +494,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 item {
                     Button(enabled = !ordersLoading && customerMobile.length >= 10, onClick = {
                         ordersLoading = true
+                        ordersError = false
                         scope.launch {
                             try {
                                 val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }
                                 customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
                                 ordersMessage = if (customerOrders.isEmpty()) "Is mobile number par koi order nahi mila." else customerOrders.size.toString() + " orders mile."
-                            } catch (e: Exception) { ordersMessage = e.message ?: "Orders load nahi ho paye." }
+                            } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders load nahi ho paye. Retry karein." }
                             finally { ordersLoading = false }
                         }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else "Find my orders") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else if (ordersError) "Retry loading orders" else "Find my orders") }
                 }
                 item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
                 items(customerOrders, key = { it.optString("id") }) { order ->
