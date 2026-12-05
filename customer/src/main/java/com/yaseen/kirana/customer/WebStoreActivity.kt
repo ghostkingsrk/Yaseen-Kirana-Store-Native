@@ -55,6 +55,7 @@ class WebStoreActivity : ComponentActivity() {
                             webView = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.setGeolocationEnabled(true)
                             settings.databaseEnabled = true
                             settings.loadsImagesAutomatically = true
                             settings.javaScriptCanOpenWindowsAutomatically = false
@@ -64,7 +65,7 @@ class WebStoreActivity : ComponentActivity() {
                             settings.mediaPlaybackRequiresUserGesture = true
                             settings.userAgentString = settings.userAgentString + " YaseenStoreAndroid"
                             CookieManager.getInstance().setAcceptCookie(true)
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                             setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
                                 try {
                                     val fileName = URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
