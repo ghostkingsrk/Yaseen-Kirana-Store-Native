@@ -48,7 +48,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Customer directory from order history (search by name/mobile, order count, spend summary and jump to filtered orders); customers without orders are not included.
 - [x] Order filters by status and live search by order number, customer name or mobile. [x] Safe bulk acceptance for selected new orders; other bulk transitions pending.
 - Bulk category product availability/price/stock editor.
-- Complete product editor: SKU/barcode, photo picker/upload, purchase cost, expiry, Hindi description generator, search keywords, weight/pack/bundle pricing builder.
+- Product editor now includes SKU/barcode, purchase cost, expiry and search keywords; photo picker/upload, Hindi description generator and weight/pack/bundle pricing builder still pending.
 - [x] Category sort-order controls (up/down) and active visibility; category photo and description controls pending.
 - Banner image and mobile-image upload, placement, link and sorting.
 - Offer code, reward-product selection, start/end schedule and single-active-offer enforcement.
