@@ -100,6 +100,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else 0) }
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
     var loading by remember { mutableStateOf(true) }
+    var catalogError by remember { mutableStateOf(false) }
+    var catalogRetry by remember { mutableIntStateOf(0) }
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
     var wishlistOnly by remember { mutableStateOf(false) }
@@ -145,7 +147,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(catalogRetry) {
+        loading = true
+        catalogError = false
         try {
             val result = withContext(Dispatchers.IO) {
                 listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings())
@@ -163,6 +167,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             storeSettings = result[4] as JSONObject
             info = "${products.size} products • ${categories.size} categories"
         } catch (e: Exception) {
+            catalogError = true
             info = "Store connection: ${e.message ?: "Please try again"}"
         } finally { loading = false }
     }
@@ -721,6 +726,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                if (catalogError && !loading) item {
+                    OutlinedButton(onClick = { catalogRetry++ }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Connection retry karein")
+                    }
+                }
                 if (banners.isNotEmpty()) item {
                     Text("Offers & Highlights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
