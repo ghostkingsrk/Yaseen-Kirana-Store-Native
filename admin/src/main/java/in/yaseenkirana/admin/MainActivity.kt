@@ -78,7 +78,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri}
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
  var tab by remember{mutableStateOf("Dashboard")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var selectedOrderIds by remember{mutableStateOf(setOf<String>())};var busy by remember{mutableStateOf(false)};var loadFailed by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
- var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var reviews by remember{mutableStateOf(emptyList<JSONObject>())}
+ var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var reviews by remember{mutableStateOf(emptyList<JSONObject>())}
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingMode by remember{mutableStateOf("weight")};var pricingOptionsText by remember{mutableStateOf("100g:20,250g:45,500g:90,1kg:170")};var pricingCustomEnabled by remember{mutableStateOf(false)};var pricingRateKg by remember{mutableStateOf("")};var pricingMinGrams by remember{mutableStateOf("100")};var pricingMaxGrams by remember{mutableStateOf("1000")};var pricingStepGrams by remember{mutableStateOf("50")};var pricingSinglePrice by remember{mutableStateOf("")};var pricingBundleQty by remember{mutableStateOf("2")};var pricingBundlePrice by remember{mutableStateOf("")};var pricingSaving by remember{mutableStateOf(false)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")};var editSku by remember{mutableStateOf("")};var editPurchaseCost by remember{mutableStateOf("")};var editExpiry by remember{mutableStateOf("")};var editKeywords by remember{mutableStateOf("")}
  var pendingCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val raw=context.getSharedPreferences("admin_counter_queue",0).getString("pending_bills","[]")?:"[]";val saved=JSONArray(raw);for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}}
  fun persistPendingCounterBills(){val arr=JSONArray();pendingCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_queue",0).edit().putString("pending_bills",arr.toString()).apply()}
@@ -133,11 +133,17 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
   }catch(e:Exception){message=e.message?: "Pricing save failed"}finally{pricingSaving=false}}
  }
  fun loadAdminNotifications(s:StoreSession){
-  scope.launch{try{
-   val response=withContext(Dispatchers.IO){api.adminNotifications(s)}
-   val rows=response.optJSONArray("notifications")?:JSONArray()
-   adminNotifications=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
-  }catch(e:Exception){message=e.message?: "Notification history load nahi hui"}}
+  if(adminNotificationsLoading)return
+  scope.launch{
+   adminNotificationsLoading=true;adminNotificationsError=false
+   try{
+    val response=withContext(Dispatchers.IO){api.adminNotifications(s)}
+    val rows=response.optJSONArray("notifications")?:JSONArray()
+    adminNotifications=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
+    message=if(adminNotifications.isEmpty())"Abhi notification history khaali hai." else "Notification history updated."
+   }catch(e:Exception){adminNotificationsError=true;message=e.message?: "Notification history load nahi hui"}
+   finally{adminNotificationsLoading=false}
+  }
  }
  fun updateAdminNotification(action:String,id:String){
   val s=session?:return
@@ -409,8 +415,10 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
       item{OutlinedTextField(campaignBody,{campaignBody=it},Modifier.fillMaxWidth(),label={Text("Message")},minLines=3)}
       item{Button(enabled=campaignTitle.isNotBlank()&&campaignBody.isNotBlank()&&!busy,onClick={scope.launch{busy=true;try{withContext(Dispatchers.IO){api.sendCampaign(campaignTitle,campaignBody,session!!)};message="Notification campaign request sent.";campaignTitle="";campaignBody="";loadAdminNotifications(session!!)}catch(e:Exception){message=e.message?: "Send failed"}finally{busy=false}}}){Text("Send Notification")}}
       item{Divider()}
-      item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Notification History",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);TextButton(onClick={loadAdminNotifications(session!!)},enabled=!busy){Text("Refresh")}}}
-      if(adminNotifications.isEmpty()) item{Text("History load karne ke liye Refresh dabayein.",color=MaterialTheme.colorScheme.secondary)}
+      item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Notification History",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);TextButton(onClick={loadAdminNotifications(session!!)},enabled=!adminNotificationsLoading){Text(if(adminNotificationsLoading)"Loading…" else "Refresh")}}}
+      if(adminNotificationsLoading) item{LinearProgressIndicator(Modifier.fillMaxWidth())}
+      if(adminNotificationsError) item{Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Notification history load nahi hui. Connection check karke retry karein.",color=MaterialTheme.colorScheme.error);OutlinedButton(onClick={loadAdminNotifications(session!!)},enabled=!adminNotificationsLoading,modifier=Modifier.fillMaxWidth()){Text("Retry notification history")}}}
+      if(adminNotifications.isEmpty()&&!adminNotificationsLoading&&!adminNotificationsError) item{Text("Abhi notification history khaali hai.",color=MaterialTheme.colorScheme.secondary)}
       items(adminNotifications){n->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
        Text(n.optString("title"),fontWeight=FontWeight.Bold)
        Text(n.optString("body"))
