@@ -20,7 +20,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Saved delivery addresses (local save + select in checkout; removal and map-pin selection still pending).
 - Current-location capture and customer/shop map experience.
 - [x] Wishlist/favourites (local persistence + saved-product filter; sync and richer wishlist management still pending).
-- Monthly ration list with saved month, pack selection and add-entire-list-to-cart.
+- [x] Monthly ration list (device persistence, month archive, pack selection, quantity editing/removal, estimated total and add-entire-list-to-cart; build/device verification pending).
 - Customer notifications inbox and unread count.
 - Product reviews and rating submission tied to eligible orders.
 - Stock-alert / notify-me flow.
