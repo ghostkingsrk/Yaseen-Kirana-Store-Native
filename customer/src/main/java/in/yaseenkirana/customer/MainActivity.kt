@@ -888,6 +888,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     }.getOrNull().orEmpty()
                                     val locationText = "GPS: %.6f, %.6f".format(Locale.US, lat, lng)
                                     deliveryAddress = listOf(resolvedAddress, locationText).filter { it.isNotBlank() }.distinct().joinToString(", ")
+                                    selectedSavedAddress = null
                                     checkoutMessage = "Current location added. House number or landmark bhi check kar lein."
                                     } else {
                                         checkoutMessage = "Location nahi mili. GPS on karein aur dobara try karein; address manually bhi bhar sakte hain."
