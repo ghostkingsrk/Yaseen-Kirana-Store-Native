@@ -468,6 +468,19 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 ordersMessage = if (added > 0) added.toString() + " items added to cart. Stock and prices will be checked at checkout." else "Is order ke products abhi available nahi hain."
                                 if (added > 0) activeTab = 3
                             }, modifier = Modifier.fillMaxWidth()) { Text("Reorder available items") }
+                            OutlinedButton(onClick = {
+                                val lines = order.optJSONArray("items") ?: JSONArray()
+                                val invoice = StringBuilder().append("YASEEN KIRANA STORE\\n").append("Order Invoice #").append(order.optString("order_number")).append("\\n")
+                                    .append("Date: ").append(order.optString("created_at")).append("\\n")
+                                    .append("Customer: ").append(order.optString("customer_name")).append(" • ").append(customerMobile).append("\\n")
+                                    .append("Type: ").append(order.optString("order_type")).append("\\n")
+                                if (order.optString("order_type") == "pickup") invoice.append("Pickup: ").append(order.optString("pickup_time")).append("\\n") else invoice.append("Address: ").append(order.optString("delivery_address")).append("\\n")
+                                invoice.append("\\nITEMS\\n")
+                                for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; invoice.append(line.optString("product_name")).append(" × ").append(line.optString("quantity")).append(" = ₹").append(line.optString("line_total")).append("\\n") }
+                                invoice.append("\\nTotal: ₹").append(order.optString("total")).append("\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you for shopping with us!")
+                                val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "Yaseen Kirana Store Invoice #" + order.optString("order_number")); putExtra(Intent.EXTRA_TEXT, invoice.toString()) }
+                                context.startActivity(Intent.createChooser(share, "Share invoice"))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Share Invoice") }
                             val history = order.optJSONArray("status_history") ?: JSONArray()
                             if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
                             val delivery = order.optJSONObject("delivery_location")
