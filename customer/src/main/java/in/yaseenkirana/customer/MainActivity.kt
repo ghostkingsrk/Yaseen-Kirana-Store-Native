@@ -79,6 +79,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     fun lastKnownCoordinates(): Pair<Double?, Double?> { return try { val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager; val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED; val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; if(!fine&&!coarse) return Pair(null,null); Configuration.getInstance().userAgentValue=context.packageName; val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{provider->runCatching{lm.getLastKnownLocation(provider)}.getOrNull()}.maxByOrNull{it.time}; Pair(loc?.latitude,loc?.longitude) } catch(_:Exception){Pair(null,null)} }
     val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf(emptyList<StoreProduct>()) }
+    var approvedReviews by remember { mutableStateOf(emptyList<JSONObject>()) }
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
@@ -147,7 +148,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(Unit) {
         try {
             val result = withContext(Dispatchers.IO) {
-                listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings())
+                listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings(), api.approvedProductReviews())
             }
             @Suppress("UNCHECKED_CAST")
             products = result[0] as List<StoreProduct>
@@ -160,6 +161,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 (starts == null || starts <= now) && (ends == null || ends >= now)
             }
             storeSettings = result[4] as JSONObject
+            val reviewArray = result[5] as JSONArray
+            approvedReviews = (0 until reviewArray.length()).mapNotNull { reviewArray.optJSONObject(it) }
             info = "${products.size} products • ${categories.size} categories"
         } catch (e: Exception) {
             info = "Store connection: ${e.message ?: "Please try again"}"
@@ -759,6 +762,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            val productReviews = approvedReviews.filter { it.optString("product_id") == p.id }
+                            if (productReviews.isNotEmpty()) {
+                                val averageRating = productReviews.map { it.optInt("rating", 0) }.average()
+                                Text("★ ${"%.1f".format(Locale.US, averageRating)} • ${productReviews.size} customer review(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
                             if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
