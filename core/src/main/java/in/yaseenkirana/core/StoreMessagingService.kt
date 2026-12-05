@@ -41,7 +41,7 @@ class StoreMessagingService : FirebaseMessagingService() {
             })
         }
         val isAdmin = packageName.endsWith(".admin")
-        val activityClass = if (isAdmin) "com.yaseen.kirana.admin.MainActivity" else "com.yaseen.kirana.customer.MainActivity"
+        val activityClass = if (isAdmin) "in.yaseenkirana.admin.MainActivity" else "in.yaseenkirana.customer.MainActivity"
         val intent = Intent().setClassName(this, activityClass).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             data["order_id"]?.let { putExtra("order_id", it) }
