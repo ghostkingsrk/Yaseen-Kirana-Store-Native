@@ -186,7 +186,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
         val weightRate = pricing?.ratePerKg
         if (pricing?.customWeightEnabled == true && weightRate != null) return weightRate * grams / 1000.0
-        val configuredSinglePrice = pricing?.singleUnitPrice\n        if (pricing?.mode == "single_unit" && configuredSinglePrice != null) return configuredSinglePrice
+        val configuredSinglePrice = pricing?.singleUnitPrice
+        if (pricing?.mode == "single_unit" && configuredSinglePrice != null) return configuredSinglePrice
         val selectedId = selectedOptions[product.id]
         return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedId }?.price ?: pricing?.singleUnitPrice ?: product.price
     }
