@@ -230,13 +230,33 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
+    var customerNotifications by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var notificationsUnread by remember { mutableIntStateOf(0) }
+    var notificationsLoading by remember { mutableStateOf(false) }
+    var notificationsMessage by remember { mutableStateOf("Notifications dekhne ke liye registered mobile number zaroori hai.") }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
+    LaunchedEffect(activeTab, customerMobile) {
+        if (activeTab == 5 && customerMobile.length >= 10) {
+            while (true) {
+                try {
+                    val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile) }
+                    val rows = result.optJSONArray("notifications") ?: JSONArray()
+                    customerNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                    notificationsUnread = result.optInt("unread", customerNotifications.count { !it.optBoolean("is_read") })
+                    notificationsMessage = if (customerNotifications.isEmpty()) "Abhi koi notification nahi hai." else customerNotifications.size.toString() + " notifications"
+                } catch (e: Exception) { notificationsMessage = e.message ?: "Notifications load nahi hui." }
+                delay(30000)
+            }
+        }
+    }
+
 
     Scaffold(
         topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = {
             TextButton(onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null }) { Text("♡ ${wishlistIds.size}") }
             TextButton(onClick = { activeTab = 4 }) { Text("🧺 Ration") }
+            TextButton(onClick = { activeTab = 5 }) { Text("🔔 " + notificationsUnread) }
             TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") }
         }) },
         bottomBar = {
@@ -253,6 +273,80 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     ) { padding ->
         when (activeTab) {
+
+            5 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column {
+                            Text("Notifications", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(notificationsUnread.toString() + " unread • " + customerNotifications.size + " total", style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(enabled = !notificationsLoading, onClick = {
+                            if (customerMobile.length < 10) { notificationsMessage = "Pehle My Orders mein registered mobile number enter karein."; activeTab = 2 }
+                            else {
+                                notificationsLoading = true
+                                scope.launch {
+                                    try {
+                                        val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile) }
+                                        val rows = result.optJSONArray("notifications") ?: JSONArray()
+                                        customerNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                        notificationsUnread = result.optInt("unread", customerNotifications.count { !it.optBoolean("is_read") })
+                                        notificationsMessage = if (customerNotifications.isEmpty()) "Abhi koi notification nahi hai." else "Notifications updated."
+                                    } catch (e: Exception) { notificationsMessage = e.message ?: "Refresh nahi ho paya." }
+                                    finally { notificationsLoading = false }
+                                }
+                            }
+                        }) { Text(if (notificationsLoading) "Loading…" else "Refresh") }
+                    }
+                }
+                item { Text(notificationsMessage, style = MaterialTheme.typography.bodySmall) }
+                if (customerMobile.length < 10) item {
+                    OutlinedButton(onClick = { activeTab = 2 }, modifier = Modifier.fillMaxWidth()) { Text("My Orders mein mobile number enter karein") }
+                }
+                if (customerNotifications.isEmpty() && customerMobile.length >= 10) item { Text("Naye order updates aur store notifications yahan dikhenge.") }
+                items(customerNotifications, key = { it.optString("id") }) { notification ->
+                    val isRead = notification.optBoolean("is_read")
+                    ElevatedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(notification.optString("title", "Yaseen Kirana Store"), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                if (!isRead) AssistChip(onClick = {}, label = { Text("NEW") })
+                            }
+                            Text(notification.optString("body"), style = MaterialTheme.typography.bodyMedium)
+                            Text(notification.optString("created_at").replace("T", " ").take(19), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                if (!isRead) TextButton(enabled = !notificationsLoading, onClick = {
+                                    notificationsLoading = true
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, "mark-read", notification.optString("id")) }
+                                            customerNotifications = customerNotifications.map { if (it.optString("id") == notification.optString("id")) JSONObject(it.toString()).put("is_read", true) else it }
+                                            notificationsUnread = (notificationsUnread - 1).coerceAtLeast(0)
+                                        } catch (e: Exception) { notificationsMessage = e.message ?: "Mark read nahi hua." }
+                                        finally { notificationsLoading = false }
+                                    }
+                                }) { Text("Mark read") }
+                                TextButton(enabled = !notificationsLoading, onClick = {
+                                    notificationsLoading = true
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, "delete", notification.optString("id")) }
+                                            customerNotifications = customerNotifications.filterNot { it.optString("id") == notification.optString("id") }
+                                            if (!isRead) notificationsUnread = (notificationsUnread - 1).coerceAtLeast(0)
+                                            notificationsMessage = "Notification delete ho gayi."
+                                        } catch (e: Exception) { notificationsMessage = e.message ?: "Delete nahi hua." }
+                                        finally { notificationsLoading = false }
+                                    }
+                                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                            }
+                            val orderId = notification.optString("order_id")
+                            if (orderId.isNotBlank() && orderId != "null") {
+                                OutlinedButton(onClick = { activeTab = 2; ordersMessage = "Notification se sambandhit order neeche dekhein." }, modifier = Modifier.fillMaxWidth()) { Text("Open My Orders →") }
+                            }
+                        }
+                    }
+                }
+            }
             3 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Text("Your Cart", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
                 if (cartProducts.isEmpty()) item { Text("Cart abhi khaali hai. Home se products add karein.") }
