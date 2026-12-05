@@ -132,6 +132,20 @@ class StoreApi {
   call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",body.toString())
  fun adminInsert(table:String,body:JSONObject,session:StoreSession):String =
   call("rest/v1/$table",session.accessToken,"POST",body.toString())
+
+ fun uploadProductImage(path:String,bytes:ByteArray,contentType:String,session:StoreSession):String {
+  val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/product-images/$path")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer ${session.accessToken}")
+   .addHeader("Content-Type",contentType)
+   .addHeader("Cache-Control","3600")
+   .put(bytes.toRequestBody(contentType.toMediaType())).build()
+  http.newCall(request).execute().use { response ->
+   val raw=response.body?.string().orEmpty()
+   if(!response.isSuccessful)throw IOException("Product image upload ${response.code}: $raw")
+  }
+  return "${StoreConfig.SUPABASE_URL}/storage/v1/object/public/product-images/$path"
+ }
  fun adminDelete(table:String,id:String,session:StoreSession):String =
   call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",JSONObject().put("is_active",false).toString())
 }
