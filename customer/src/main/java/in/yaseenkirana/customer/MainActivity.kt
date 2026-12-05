@@ -168,6 +168,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var customerName by remember { mutableStateOf("") }
     var customerMobile by remember { mutableStateOf(prefs.getString("mobile", "") ?: "") }
     var deliveryAddress by remember { mutableStateOf("") }
+    var savedAddresses by remember { mutableStateOf(emptyList<String>()) }
+    var addressMenuExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        savedAddresses = runCatching {
+            val stored = JSONArray(prefs.getString("saved_addresses", "[]") ?: "[]")
+            (0 until stored.length()).mapNotNull { stored.optString(it).takeIf(String::isNotBlank) }
+        }.getOrDefault(emptyList())
+    }
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf("home_delivery") }
@@ -387,6 +395,29 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                     if (orderType == "home_delivery") {
                         OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
+                        if (savedAddresses.isNotEmpty()) {
+                            Box {
+                                TextButton(onClick = { addressMenuExpanded = true }) { Text("Choose saved address (${savedAddresses.size})") }
+                                DropdownMenu(expanded = addressMenuExpanded, onDismissRequest = { addressMenuExpanded = false }) {
+                                    savedAddresses.forEach { address ->
+                                        DropdownMenuItem(text = { Text(address, maxLines = 2) }, onClick = {
+                                            deliveryAddress = address
+                                            addressMenuExpanded = false
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            enabled = deliveryAddress.trim().length >= 8 && deliveryAddress.trim() !in savedAddresses,
+                            onClick = {
+                                val address = deliveryAddress.trim()
+                                savedAddresses = (savedAddresses + address).takeLast(10)
+                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                checkoutMessage = "Address is saved on this device."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Save this address") }
                     } else {
                         OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
                     }
