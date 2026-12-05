@@ -18,7 +18,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 
 ### Website parity still to implement or verify in native UI
 - [x] Saved delivery addresses (local save, select and remove in checkout; edit/labels, map-pin selection and cloud sync still pending).
-- Current-location capture and customer/shop map experience.
+- [x] Checkout current-location capture button with reverse-geocoded address plus GPS coordinates; permission/GPS-denied manual-address fallback. Customer/shop/delivery map still requires live-device verification.
 - [x] Wishlist/favourites (local persistence + saved-product filter; sync and richer wishlist management still pending).
 - [x] Monthly ration list (device persistence, month archive, pack selection, quantity editing/removal, estimated total and add-entire-list-to-cart; build verification passed, device verification pending).
 - [x] Customer notifications inbox and unread count (website Edge Function actions verified; signed Release build passed, device verification pending).
