@@ -715,6 +715,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     }
                                 }
                             }
+                            val comparablePacks = priceOptions[p.id].orEmpty().filter { (it.weightGrams ?: 0) > 0 }
+                            if (comparablePacks.size >= 2) {
+                                val bestPack = comparablePacks.minByOrNull { it.price * 1000.0 / (it.weightGrams ?: 1) }
+                                val bestRate = bestPack?.let { it.price * 1000.0 / (it.weightGrams ?: 1) }
+                                if (bestPack != null && bestRate != null) Text("Best value: " + bestPack.label + " • " + money.format(bestRate) + " / kg", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                            }
                             val weightRule = productPricing[p.id]
                             val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
                             val maximumGrams = weightRule?.maxGrams
