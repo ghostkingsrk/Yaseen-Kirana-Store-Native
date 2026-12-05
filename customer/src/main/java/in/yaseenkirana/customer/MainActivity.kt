@@ -90,6 +90,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val customWeights = remember { mutableStateMapOf<String, String>() }
     val selectedOptions = remember { mutableStateMapOf<String, String>() }
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
+    var selectedProductDetail by remember { mutableStateOf<StoreProduct?>(null) }
     var query by remember { mutableStateOf("") }
     val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
@@ -201,7 +202,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         val pricing = productPricing[product.id]
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
         val weightRate = pricing?.ratePerKg
-        if (pricing?.customWeightEnabled == true && weightRate != null) return weightRate * grams / 1000.0
+        if (pricing?.customWeightEnabled == true && weightRate != null && selectedOptions[product.id].isNullOrBlank()) return weightRate * grams / 1000.0
         val configuredSinglePrice = pricing?.singleUnitPrice
         if (pricing?.mode == "single_unit" && configuredSinglePrice != null) return configuredSinglePrice
         val selectedId = selectedOptions[product.id]
@@ -209,7 +210,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
     fun effectiveLabel(product: StoreProduct): String {
         val pricing = productPricing[product.id]
-        if (pricing?.customWeightEnabled == true) return (customWeights[product.id]?.toIntOrNull() ?: pricing.minGrams).toString() + " g"
+        if (pricing?.customWeightEnabled == true && selectedOptions[product.id].isNullOrBlank()) return (customWeights[product.id]?.toIntOrNull() ?: pricing.minGrams).toString() + " g"
         return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }?.label ?: product.unit
     }
     fun effectiveLineTotal(product: StoreProduct, quantity: Int): Double {
@@ -800,10 +801,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                             if (productPricing[p.id]?.customWeightEnabled == true) {
                                 val pricing = productPricing[p.id]!!
-                                OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5); selectedOptions.remove(p.id) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Text("₹${money.format(effectivePrice(p))} for ${effectiveLabel(p)}", style = MaterialTheme.typography.bodySmall)
                             }
-                            if (priceOptions[p.id].orEmpty().isNotEmpty() && productPricing[p.id]?.customWeightEnabled != true) {
+                            if (priceOptions[p.id].orEmpty().isNotEmpty()) {
                                 Box {
                                     OutlinedButton(onClick = { expandedOptionsFor = p.id }) {
                                         Text("Choose pack: " + (priceOptions[p.id].orEmpty().firstOrNull { it.id == selectedOptions[p.id] }?.label ?: "Select"))
@@ -839,6 +840,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 }, modifier = Modifier.fillMaxWidth()) { Text(if (customerMobile.length >= 10) "Notify me when back in stock" else "Stock alert ke liye My Orders mein mobile save karein") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                OutlinedButton(onClick = { selectedProductDetail = p }) { Text("View details") }
                                 OutlinedButton(onClick = {
                                     wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
                                 }) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save") }
@@ -853,6 +855,33 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 if (!loading && filtered.isEmpty()) item { Text("Koi product nahi mila. Search badal kar dekhein.") }
             }
         }
+    }
+    selectedProductDetail?.let { detail ->
+        val detailOptions = priceOptions[detail.id].orEmpty()
+        val detailReviews = approvedReviews.filter { it.optString("product_id") == detail.id }
+        AlertDialog(
+            onDismissRequest = { selectedProductDetail = null },
+            title = { Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn) },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!detail.imageUrl.isNullOrBlank()) AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Text(detail.descriptionHi.ifBlank { "Is product ki poori jankari abhi uplabdh nahi hai." })
+                    Text("Price: " + money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), fontWeight = FontWeight.Bold)
+                    if (detailOptions.isNotEmpty()) {
+                        Text("Available packs & rates", fontWeight = FontWeight.SemiBold)
+                        detailOptions.forEach { option -> Text("• " + option.label + ": " + money.format(option.price) + if (option.mrp != null && option.mrp > option.price) " (MRP " + money.format(option.mrp) + ")" else "") }
+                    }
+                    productPricing[detail.id]?.takeIf { it.customWeightEnabled && it.ratePerKg != null }?.let { pricing -> Text("Custom weight: " + money.format(pricing.ratePerKg!!) + " per kg • Min " + pricing.minGrams + " g" + (pricing.maxGrams?.let { " • Max " + it + " g" } ?: "")) }
+                    if (detailReviews.isNotEmpty()) {
+                        val avg = detailReviews.map { it.optInt("rating") }.average()
+                        Text("Customer reviews • ★ " + "%.1f".format(Locale.US, avg) + " (" + detailReviews.size + ")", fontWeight = FontWeight.SemiBold)
+                        detailReviews.take(5).forEach { review -> Text("★ " + review.optInt("rating") + "/5 • " + review.optString("customer_name", "Customer")); if (review.optString("review_text").isNotBlank()) Text(review.optString("review_text"), style = MaterialTheme.typography.bodySmall) }
+                    } else Text("Abhi is product par approved review nahi hai.", style = MaterialTheme.typography.bodySmall)
+                    Text("Stock: " + detail.stockQty.toInt() + " • " + if (detail.available) "Available" else "Unavailable", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedProductDetail = null }) { Text("Close") } }
+        )
     }
     if (showCheckout) {
         AlertDialog(
