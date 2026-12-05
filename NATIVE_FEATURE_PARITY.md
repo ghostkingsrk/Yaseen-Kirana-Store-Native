@@ -47,7 +47,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Admin dashboard with loaded order/product/complaint metrics, order-status breakdown and quick navigation (website-wide metrics still pending).
 - [x] Customer directory from order history (search by name/mobile, order count, spend summary and jump to filtered orders); customers without orders are not included.
 - [x] Order filters by status and live search by order number, customer name or mobile. [x] Safe bulk acceptance for selected new orders; other bulk transitions pending.
-- Bulk category product availability/price/stock editor.
+- [x] Bulk category product availability/price/stock editor (category selector, bulk price/stock/availability edits; signed build verification pending for latest change).
 - Product editor now includes SKU/barcode, purchase cost, expiry and search keywords; photo picker/upload, Hindi description generator and weight/pack/bundle pricing builder still pending.
 - [x] Category sort-order controls (up/down) and active visibility; category photo and description controls pending.
 - [x] Banner creation and editing support title, subtitle, desktop/mobile image URLs, link, placement and sort order; gallery upload still pending (signed Release build passed).
@@ -63,7 +63,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Reuse existing Supabase tables, RPCs and Edge Functions; do not deploy replacement functions or alter working production schemas without an explicit migration review.
 - Preserve existing cancellation rules, pickup rules, free-delivery threshold, offer claim semantics, delivery OTP and live-location lifecycle.
 - Verify all API calls use correct auth/session handling and never expose service-role credentials in APKs.
-- Verify FCM foreground, background, notification tap routing to the exact order, and Android 13+ notification permission.
+- [x] Corrected notification tap Activity class names for Customer and Admin packages; Admin launcher manifest now points to the actual Kotlin Activity class. Verify FCM foreground, background, exact-order tap routing, and Android 13+ notification permission on real devices.
 - Add automated validation for package IDs, version codes, release signing, APK signatures and artifact contents.
 - Do not call an APK complete until critical customer and admin journeys are tested end-to-end against Supabase.
 
