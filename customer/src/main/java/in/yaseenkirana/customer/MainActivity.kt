@@ -234,6 +234,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var notificationsUnread by remember { mutableIntStateOf(0) }
     var notificationsLoading by remember { mutableStateOf(false) }
     var notificationsMessage by remember { mutableStateOf("Notifications dekhne ke liye registered mobile number zaroori hai.") }
+    var reviewOrderId by remember { mutableStateOf("") }
+    var reviewProductId by remember { mutableStateOf("") }
+    var reviewRating by remember { mutableIntStateOf(5) }
+    var reviewText by remember { mutableStateOf("") }
+    var reviewBusy by remember { mutableStateOf(false) }
+    var reviewMessage by remember { mutableStateOf("") }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
     LaunchedEffect(activeTab, customerMobile) {
@@ -251,6 +257,53 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
 
+
+    if (reviewOrderId.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { if (!reviewBusy) reviewOrderId = "" },
+            title = { Text("Product review") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val reviewOrder = customerOrders.firstOrNull { it.optString("id") == reviewOrderId }
+                    val lines = reviewOrder?.optJSONArray("items") ?: JSONArray()
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            val chosenLine = (0 until lines.length()).mapNotNull { lines.optJSONObject(it) }.firstOrNull { it.optString("product_id") == reviewProductId }
+                            Text(chosenLine?.optString("product_name") ?: "Choose purchased product")
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            (0 until lines.length()).mapNotNull { lines.optJSONObject(it) }.forEach { line ->
+                                DropdownMenuItem(text = { Text(line.optString("product_name")) }, onClick = { reviewProductId = line.optString("product_id"); expanded = false })
+                            }
+                        }
+                    }
+                    Text("Rating")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (1..5).forEach { score -> TextButton(onClick = { reviewRating = score }) { Text(if (score <= reviewRating) "★" else "☆") } }
+                    }
+                    OutlinedTextField(reviewText, { reviewText = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Aapka experience") }, minLines = 3)
+                    if (reviewMessage.isNotBlank()) Text(reviewMessage, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !reviewBusy && reviewProductId.isNotBlank() && customerMobile.length >= 10 && reviewText.trim().length >= 3,
+                    onClick = {
+                        reviewBusy = true
+                        scope.launch {
+                            try {
+                                val result = withContext(Dispatchers.IO) { api.submitProductReview(reviewOrderId, reviewProductId, customerMobile, reviewRating, reviewText.trim()) }
+                                reviewMessage = result.optString("message").ifBlank { "Review submit ho gaya. Admin approval ke baad dikhega." }
+                                reviewOrderId = ""
+                                ordersMessage = "Review submitted for admin approval."
+                            } catch (e: Exception) { reviewMessage = e.message ?: "Review submit nahi hua." }
+                            finally { reviewBusy = false }
+                        }
+                    }) { Text(if (reviewBusy) "Submitting…" else "Submit") }
+            },
+            dismissButton = { TextButton(onClick = { if (!reviewBusy) reviewOrderId = "" }) { Text("Cancel") } }
+        )
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = {
@@ -403,6 +456,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
                             val otp = order.optString("delivery_otp")
                             if (otp.isNotBlank() && otp != "null") Text("Delivery OTP: " + otp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            if (order.optString("order_status") == "completed") {
+                                OutlinedButton(onClick = {
+                                    val firstItem = (order.optJSONArray("items") ?: JSONArray()).optJSONObject(0)
+                                    reviewOrderId = order.optString("id")
+                                    reviewProductId = firstItem?.optString("product_id").orEmpty()
+                                    reviewRating = 5
+                                    reviewText = ""
+                                    reviewMessage = if (reviewProductId.isBlank()) "Order item ka product ID available nahi hai." else ""
+                                }, enabled = !reviewBusy, modifier = Modifier.fillMaxWidth()) { Text("Review a purchased product") }
+                            }
                             val itemArray = order.optJSONArray("items") ?: JSONArray()
                             for (i in 0 until itemArray.length()) {
                                 val line = itemArray.optJSONObject(i) ?: JSONObject()
