@@ -46,7 +46,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 ### Website parity still to implement or verify in native UI
 - [x] Admin dashboard with loaded order/product/complaint metrics, order-status breakdown and quick navigation (website-wide metrics still pending).
 - [x] Customer directory from order history (search by name/mobile, order count, spend summary and jump to filtered orders); customers without orders are not included.
-- [x] Order filters by status and live search by order number, customer name or mobile. [x] Safe bulk acceptance for selected new orders; other bulk transitions pending.
+- [x] Order filters by status and live search by order number, customer name or mobile. [x] Safe bulk acceptance and sequential bulk advancement (new → accepted → processing → delivery/pickup completion); delivery OTP remains individually verified.
 - [x] Bulk category product availability/price/stock editor (category selector, bulk price/stock/availability edits; signed build verification pending for latest change).
 - Product editor now includes SKU/barcode, purchase cost, expiry and search keywords; photo picker/upload, Hindi description generator and weight/pack/bundle pricing builder still pending.
 - [x] Category sort-order controls (up/down) and active visibility; category photo and description controls pending.
