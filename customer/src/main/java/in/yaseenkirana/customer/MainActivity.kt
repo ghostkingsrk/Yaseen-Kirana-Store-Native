@@ -455,7 +455,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, fontWeight = FontWeight.SemiBold)
-                                Text(if (productPricing[p.id]?.mode == "quantity" && productPricing[p.id]?.bundleQuantity != null) "₹${money.format(productPricing[p.id]?.singleUnitPrice ?: p.price)} each • ${productPricing[p.id]?.bundleQuantity} for ₹${money.format(productPricing[p.id]?.bundlePrice ?: 0.0)}" else "${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
+                                Text(if ((productPricing[p.id]?.mode == "quantity" || productPricing[p.id]?.mode == "bundle") && productPricing[p.id]?.bundleQuantity != null) "₹${money.format(productPricing[p.id]?.singleUnitPrice ?: p.price)} each • ${productPricing[p.id]?.bundleQuantity} for ₹${money.format(productPricing[p.id]?.bundlePrice ?: 0.0)}" else "${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { val n = (cart[p.id] ?: 1) - 1; if (n <= 0) cart.remove(p.id) else cart[p.id] = n }) { Text("−") }
