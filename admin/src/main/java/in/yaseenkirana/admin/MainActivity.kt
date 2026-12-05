@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.yaseen.kirana.core.*
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -259,6 +260,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
       Box{OutlinedButton(onClick={counterMenu=true},modifier=Modifier.fillMaxWidth()){Text(counterProduct?.optString("name_hi").orEmpty().ifBlank{counterProduct?.optString("name_en")?: "Select product"})};DropdownMenu(expanded=counterMenu,onDismissRequest={counterMenu=false}){products.filter{it.optBoolean("is_available",true)}.forEach{p->DropdownMenuItem(text={Text(p.optString("name_hi").ifBlank{p.optString("name_en")})},onClick={counterProduct=p;counterMenu=false})}}}
       OutlinedTextField(counterQty,{counterQty=it},Modifier.fillMaxWidth(),label={Text("Quantity")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
        Button(enabled=counterProduct!=null&&counterQty.toDoubleOrNull()!=null&&counterQty.toDouble()>0,onClick={val p=counterProduct!!;val line=JSONObject().put("product_id",p.optString("id")).put("product_name",p.optString("name_hi").ifBlank{p.optString("name_en")}).put("unit",p.optString("unit","piece")).put("quantity",counterQty.toDouble()).put("unit_price",p.optDouble("price"));counterLines=counterLines+line;counterProduct=null;counterQty="1"}){Text("Add product to bill")}
+       OutlinedButton(onClick={GmsBarcodeScanning.getClient(context).startScan().addOnSuccessListener{barcode->val code=barcode.rawValue.orEmpty();val p=products.firstOrNull{it.optString("sku").equals(code,true)};if(p==null){message="Barcode $code not found. Product Quick Edit mein SKU/barcode save karein."}else{counterLines=counterLines+JSONObject().put("product_id",p.optString("id")).put("product_name",p.optString("name_hi").ifBlank{p.optString("name_en")}).put("unit",p.optString("unit","piece")).put("quantity",1).put("unit_price",p.optDouble("price"));message="Barcode matched: "+p.optString("name_hi").ifBlank{p.optString("name_en")}}}.addOnCanceledListener{message="Barcode scan cancelled."}.addOnFailureListener{message=it.message?: "Barcode scanner unavailable."}},modifier=Modifier.fillMaxWidth()){Text("Scan product barcode (match SKU)")}
        Text("Custom item (not in product catalogue)",fontWeight=FontWeight.SemiBold)
        OutlinedTextField(counterCustomName,{counterCustomName=it},Modifier.fillMaxWidth(),label={Text("Custom item name")},singleLine=true)
        OutlinedTextField(counterCustomPrice,{counterCustomPrice=it},Modifier.fillMaxWidth(),label={Text("Custom unit price ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
