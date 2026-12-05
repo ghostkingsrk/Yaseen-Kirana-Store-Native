@@ -56,7 +56,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Counter custom items (manual name/price, persisted as custom sale lines), remove-before-save and shareable text receipt after save; signed Release build passed (`47482690315`). Barcode camera scan, pending-sale sync remains pending; barcode camera scan by matching product SKU and recent counter bill history have been added; signed Release build passed (`47483182257`), real-device scan verification pending.
 - [x] Configurable low-stock threshold stored in existing `store_inventory_settings` and applied to the inventory alert list; signed Release build passed (`47482815206`). Complete sales/profit report and barcode scan still pending.
 - [x] Admin product-review moderation (list, approve/reject; signed Release build passed).
-- Website theme editor controls (primary/accent/background colours and light/dark mode) added to Admin Settings; signed Release build pending.
+- [x] Website theme editor controls (primary/accent/background colours and light/dark mode) in Admin Settings; signed Release build passed (`47483199234`).
 - Full settings parity: temporary pause, holiday schedule, scheduled opening, extra prep time, delivery/pickup toggles and customer notices.
 
 ## Backend and reliability checks
