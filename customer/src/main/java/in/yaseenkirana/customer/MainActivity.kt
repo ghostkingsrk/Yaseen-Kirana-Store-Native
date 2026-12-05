@@ -675,6 +675,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val weightStep = weightRule?.stepGrams ?: 50
                             val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            if (p.stockQty <= 0) {
+                                Text("Stock khatam hai", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(enabled = customerMobile.length >= 10, onClick = {
+                                    scope.launch {
+                                        try {
+                                            val result = withContext(Dispatchers.IO) { api.subscribeRestockAlert(p.id, customerMobile) }
+                                            info = if (result.optBoolean("already_available")) "Product abhi available hai. Refresh karein." else "Stock alert set ho gaya. Stock aate hi notification bhejne ki koshish hogi."
+                                        } catch (e: Exception) { info = e.message ?: "Stock alert set nahi hua." }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (customerMobile.length >= 10) "Notify me when back in stock" else "Stock alert ke liye My Orders mein mobile save karein") }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 OutlinedButton(onClick = {
                                     wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
