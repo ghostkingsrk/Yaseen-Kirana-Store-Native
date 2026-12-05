@@ -789,7 +789,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val bundleQty = pricing.bundleQuantity
                                 val singlePrice = pricing.singleUnitPrice
                                 val bundlePrice = pricing.bundlePrice
-                                if ((pricing.mode == "quantity" || pricing.mode == "bundle") && bundleQty != null && bundleQty > 1 && singlePrice != null && bundlePrice != null && bundlePrice < singlePrice * bundleQty) {
+                                if ((pricing.mode == "quantity" || pricing.mode == "bundle") && selectedOptions[p.id] == null && bundleQty != null && bundleQty > 1 && singlePrice != null && bundlePrice != null && bundlePrice < singlePrice * bundleQty) {
                                     val saving = singlePrice * bundleQty - bundlePrice
                                     val percent = (saving / (singlePrice * bundleQty) * 100).toInt()
                                     Text("Bundle offer: ${bundleQty} pieces • Save ${money.format(saving)} (${percent}% off)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
