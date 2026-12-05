@@ -86,3 +86,5 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 
 
 - [x] Release version advanced to `versionCode 3` / `1.0.2` so the next signed APK can update the previously built `2` / `1.0.1` install; workflow package/version assertions updated together. Build verification pending.
+
+- [x] Admin initial refresh now fetches its 13 independent data sections concurrently with per-section failure isolation, reducing serial wait time while retaining partial data and retry behavior. Release build verification pending.
