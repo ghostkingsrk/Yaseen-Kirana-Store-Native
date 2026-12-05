@@ -11,7 +11,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 data class StoreSession(val accessToken:String,val refreshToken:String,val userId:String)
-data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean)
+data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean,val stockQty:Int=0)
 data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?)
 data class StoreBanner(val id:String,val title:String?,val subtitle:String?,val imageUrl:String,val mobileImageUrl:String?,val linkUrl:String?)
 data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double)
@@ -33,8 +33,8 @@ class StoreApi {
   return JSONObject().put("shop",shop).put("delivery",delivery).put("payment",payment)
  }
  fun products():List<StoreProduct> {
-  val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available&is_available=eq.true&order=sort_order.asc,name_en.asc"))
-  return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true)) } }
+  val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available,stock_qty&is_available=eq.true&order=sort_order.asc,name_en.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true),o.optInt("stock_qty",0)) } }
  }
  fun categories():List<StoreCategory> {
   val a=JSONArray(call("rest/v1/store_categories?select=id,name_en,name_hi,image_url&is_active=eq.true&order=sort_order.asc"))
