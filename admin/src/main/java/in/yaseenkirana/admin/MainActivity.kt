@@ -91,13 +91,13 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    data.first.optJSONObject(0)?.let{o->pricingMode=o.optString("pricing_mode","weight");pricingCustomEnabled=o.optBoolean("custom_weight_enabled");pricingRateKg=o.optString("custom_weight_rate_per_kg","");pricingMinGrams=o.optString("custom_weight_min_grams","100");pricingMaxGrams=o.optString("custom_weight_max_grams","1000");pricingStepGrams=o.optString("custom_weight_step_grams","50");pricingSinglePrice=o.optString("single_unit_price",product.optString("price"));pricingBundleQty=o.optString("bundle_quantity","2");pricingBundlePrice=o.optString("bundle_price","")}
    val rows=(0 until data.second.length()).mapNotNull{data.second.optJSONObject(it)}
    pricingOptionsText=rows.joinToString(","){o->"${o.optString("label")}:${o.optString("price")}"}
-   if(pricingOptionsText.isBlank())pricingOptionsText="100g:20,250g:45,500g:90,1kg:170"
+   if(pricingOptionsText.isBlank()&&pricingMode=="weight")pricingOptionsText="100g:20,250g:45,500g:90,1kg:170"
   }catch(e:Exception){message=e.message?: "Pricing details load nahi hue"}}
  }
  fun savePricingEditor(){
   val ss=session?:return;val product=pricingProduct?:return;val productId=product.optString("id")
   val parsed=pricingOptionsText.split(",").mapNotNull{part->val pair=part.trim().split(":");if(pair.size!=2)null else {val label=pair[0].trim();val price=pair[1].trim().toDoubleOrNull();if(label.isBlank()||price==null||price<0)null else {val clean=label.lowercase().replace(" ","");val grams=when{clean.endsWith("kg")->(clean.removeSuffix("kg").toDoubleOrNull()?.times(1000))?.toInt();clean.endsWith("g")->clean.removeSuffix("g").toIntOrNull();else->null};JSONObject().put("product_id",productId).put("option_kind",if(grams!=null)"weight" else if(pricingMode=="bundle")"bundle" else "unit").put("label",label).put("weight_grams",grams?:JSONObject.NULL).put("price",price).put("mrp",JSONObject.NULL).put("sort_order",0).put("is_active",true)}}}
-  if(pricingMode=="weight"&&parsed.isEmpty()){message="Weight options mein label:price format dein, jaise 100g:20, 500g:90";return}
+  if(pricingMode=="weight"&&(parsed.isEmpty()||parsed.any{it.isNull("weight_grams")})){message="Weight options mein valid gram labels dein, jaise 100g:20, 500g:90, 1kg:170";return}
   if(pricingMode=="bundle"&&(pricingBundleQty.toIntOrNull()==null||pricingBundleQty.toInt()<2||pricingBundlePrice.toDoubleOrNull()==null)){message="Bundle quantity aur price sahi bharein.";return}
   if(pricingCustomEnabled&&(pricingRateKg.toDoubleOrNull()==null||pricingMinGrams.toIntOrNull()==null||pricingStepGrams.toIntOrNull()==null)){message="Custom weight rate, minimum aur step sahi bharein.";return}
   scope.launch{pricingSaving=true;try{
