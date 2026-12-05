@@ -72,3 +72,5 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Preserve the existing new release keystore in GitHub Actions secrets; never generate or commit another key.
 - Before the next release, set versionCode above the most recently installed native-compatible release and verify signing-certificate continuity.
 - Never claim Play Protect approval; Google Play Protect makes that decision.
+
+- [x] Customer notifications inbox (list/unread count, refresh, mark-read, delete, jump to My Orders; build/backend verification pending).
