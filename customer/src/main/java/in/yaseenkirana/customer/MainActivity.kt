@@ -309,6 +309,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var customerNotifications by remember { mutableStateOf(emptyList<JSONObject>()) }
     var notificationsUnread by remember { mutableIntStateOf(0) }
     var notificationsLoading by remember { mutableStateOf(false) }
+    var notificationsError by remember { mutableStateOf(false) }
+    var notificationsRetry by remember { mutableIntStateOf(0) }
     var notificationsMessage by remember { mutableStateOf("Notifications dekhne ke liye registered mobile number zaroori hai.") }
     var reviewOrderId by remember { mutableStateOf("") }
     var reviewProductId by remember { mutableStateOf("") }
@@ -322,16 +324,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintHistoryError by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersError = false; ordersMessage = "Orders updated automatically." } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders refresh nahi ho paye. Retry karein." }; delay(15000) } } }
-    LaunchedEffect(activeTab, customerMobile) {
+    LaunchedEffect(activeTab, customerMobile, notificationsRetry) {
         if (activeTab == 5 && customerMobile.length >= 10) {
             while (true) {
+                notificationsLoading = true
                 try {
                     val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile) }
                     val rows = result.optJSONArray("notifications") ?: JSONArray()
                     customerNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                     notificationsUnread = result.optInt("unread", customerNotifications.count { !it.optBoolean("is_read") })
+                    notificationsError = false
                     notificationsMessage = if (customerNotifications.isEmpty()) "Abhi koi notification nahi hai." else customerNotifications.size.toString() + " notifications"
-                } catch (e: Exception) { notificationsMessage = e.message ?: "Notifications load nahi hui." }
+                } catch (e: Exception) {
+                    notificationsError = true
+                    notificationsMessage = e.message ?: "Notifications load nahi hui. Retry karein."
+                } finally { notificationsLoading = false }
                 delay(30000)
             }
         }
@@ -425,12 +432,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         val rows = result.optJSONArray("notifications") ?: JSONArray()
                                         customerNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                                         notificationsUnread = result.optInt("unread", customerNotifications.count { !it.optBoolean("is_read") })
+                                        notificationsError = false
                                         notificationsMessage = if (customerNotifications.isEmpty()) "Abhi koi notification nahi hai." else "Notifications updated."
-                                    } catch (e: Exception) { notificationsMessage = e.message ?: "Refresh nahi ho paya." }
+                                    } catch (e: Exception) { notificationsError = true; notificationsMessage = e.message ?: "Refresh nahi ho paya." }
                                     finally { notificationsLoading = false }
                                 }
                             }
-                        }) { Text(if (notificationsLoading) "Loading…" else "Refresh") }
+                        }) { Text(if (notificationsLoading) "Loading…" else if (notificationsError) "Retry" else "Refresh") }
                     }
                 }
                 item { Text(notificationsMessage, style = MaterialTheme.typography.bodySmall) }
