@@ -870,7 +870,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text("Price: " + money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), fontWeight = FontWeight.Bold)
                     if (detailOptions.isNotEmpty()) {
                         Text("Available packs & rates", fontWeight = FontWeight.SemiBold)
-                        detailOptions.forEach { option -> Text("• " + option.label + ": " + money.format(option.price) + if (option.mrp != null && option.mrp > option.price) " (MRP " + money.format(option.mrp) + ")" else "") }
+                        detailOptions.forEach { option -> val mrp = option.mrp; Text("• " + option.label + ": " + money.format(option.price) + if (mrp != null && mrp > option.price) " (MRP " + money.format(mrp) + ")" else "") }
                     }
                     productPricing[detail.id]?.takeIf { it.customWeightEnabled && it.ratePerKg != null }?.let { pricing -> Text("Custom weight: " + money.format(pricing.ratePerKg!!) + " per kg • Min " + pricing.minGrams + " g" + (pricing.maxGrams?.let { " • Max " + it + " g" } ?: "")) }
                     if (detailReviews.isNotEmpty()) {
