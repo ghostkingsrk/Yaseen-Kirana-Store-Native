@@ -45,7 +45,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 
 ### Website parity still to implement or verify in native UI
 - [x] Admin dashboard with loaded order/product/complaint metrics, order-status breakdown and quick navigation (website-wide metrics still pending).
-- Customer directory and customer/order lookup.
+- [x] Customer directory from order history (search by name/mobile, order count, spend summary and jump to filtered orders); customers without orders are not included.
 - [x] Order filters by status and live search by order number, customer name or mobile (bulk status actions still pending).
 - Bulk category product availability/price/stock editor.
 - Complete product editor: SKU/barcode, photo picker/upload, purchase cost, expiry, Hindi description generator, search keywords, weight/pack/bundle pricing builder.
