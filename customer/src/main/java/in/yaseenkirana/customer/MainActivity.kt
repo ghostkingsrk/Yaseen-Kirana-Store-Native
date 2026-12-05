@@ -90,7 +90,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var activeTab by remember { mutableIntStateOf(0) }
+    var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else 0) }
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
     var loading by remember { mutableStateOf(true) }
     val cart = remember { mutableStateMapOf<String, Int>() }
