@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -776,9 +777,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 items(filtered, key = { it.id }) { p ->
                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp).clickable { selectedProductDetail = p }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, modifier = Modifier.clickable { selectedProductDetail = p }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             val productReviews = approvedReviews.filter { it.optString("product_id") == p.id }
                             if (productReviews.isNotEmpty()) {
                                 val averageRating = productReviews.map { it.optInt("rating", 0) }.average()
