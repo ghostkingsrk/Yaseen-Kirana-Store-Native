@@ -17,9 +17,9 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Customer FCM token registration.
 
 ### Website parity still to implement or verify in native UI
-- Saved delivery addresses with add/remove/select and map-pin selection.
+- [x] Saved delivery addresses (local save + select in checkout; removal and map-pin selection still pending).
 - Current-location capture and customer/shop map experience.
-- Wishlist/favourites.
+- [x] Wishlist/favourites (local persistence + saved-product filter; sync and richer wishlist management still pending).
 - Monthly ration list with saved month, pack selection and add-entire-list-to-cart.
 - Customer notifications inbox and unread count.
 - Product reviews and rating submission tied to eligible orders.
