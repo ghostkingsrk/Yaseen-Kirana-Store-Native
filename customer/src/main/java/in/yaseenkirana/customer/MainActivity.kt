@@ -5,9 +5,11 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
 import android.net.Uri
+import android.speech.RecognizerIntent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -64,6 +66,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CustomerScreen(initialOrderId: String? = null) {
     val context = LocalContext.current
+    val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            query = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        }
+    }
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
     val customerAccessKey = remember { (prefs.getString("order_access_key", null) ?: java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")).also { prefs.edit().putString("order_access_key", it).apply() } }
     val api = remember { StoreApi() }
@@ -319,6 +326,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             TextButton(onClick = { activeTab = 4 }) { Text("🧺 Ration") }
             TextButton(onClick = { activeTab = 5 }) { Text("🔔 " + notificationsUnread) }
             TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") }
+            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." } }) { Text("WhatsApp") }
         }) },
         bottomBar = {
             NavigationBar {
@@ -646,7 +654,19 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     } else Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Ghar ki shopping ab aur aasaan", style = MaterialTheme.typography.bodyMedium)
                 }
-                item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true) }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedTextField(query, { query = it }, Modifier.weight(1f), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true)
+                        OutlinedButton(onClick = {
+                            val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Product ka naam boliye")
+                            }
+                            runCatching { voiceSearchLauncher.launch(speech) }.onFailure { info = "Voice search is not available on this device." }
+                        }) { Text("🎙") }
+                    }
+                }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if (banners.isNotEmpty()) item {
