@@ -88,19 +88,41 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  val money=remember{NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}}
  fun loadAll(s:StoreSession){
   scope.launch{busy=true;try{
-   val result=withContext(Dispatchers.IO){
-    listOf(api.adminOrders(s),api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",s),api.adminTable("store_categories","id,name_en,name_hi,description_hi,image_url,is_active,sort_order",s),api.adminTable("store_banners","id,title,subtitle,image_url,mobile_image_url,link_url,placement,is_active,sort_order",s),api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only,reward_product_id,code,starts_at,ends_at",s),api.adminComplaints(s),api.adminTable("store_shop_control","*",s,"&id=eq.1"),api.adminTable("store_delivery_settings","*",s,"&id=eq.1"),api.adminTable("store_payment_settings","*",s,"&id=eq.1"),api.adminTable("store_product_reviews","id,product_id,order_id,customer_mobile,customer_name,rating,review_text,status,created_at",s,"&order=created_at.desc&limit=100"),api.adminTable("store_inventory_settings","low_stock_threshold",s,"&id=eq.1"),api.adminTable("store_counter_sales","id,counter_number,customer_name,customer_mobile,payment_method,payment_status,total,created_at",s,"&order=created_at.desc&limit=30"),api.adminTable("store_site_theme","theme",s,"&id=eq.1"))
+   val loaded=withContext(Dispatchers.IO){
+    listOf(
+     runCatching{api.adminOrders(s)},
+     runCatching{api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",s)},
+     runCatching{api.adminTable("store_categories","id,name_en,name_hi,description_hi,image_url,is_active,sort_order",s)},
+     runCatching{api.adminTable("store_banners","id,title,subtitle,image_url,mobile_image_url,link_url,placement,is_active,sort_order",s)},
+     runCatching{api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only,reward_product_id,code,starts_at,ends_at",s)},
+     runCatching{api.adminComplaints(s)},
+     runCatching{api.adminTable("store_shop_control","*",s,"&id=eq.1")},
+     runCatching{api.adminTable("store_delivery_settings","*",s,"&id=eq.1")},
+     runCatching{api.adminTable("store_payment_settings","*",s,"&id=eq.1")},
+     runCatching{api.adminTable("store_product_reviews","id,product_id,order_id,customer_mobile,customer_name,rating,review_text,status,created_at",s,"&order=created_at.desc&limit=100")},
+     runCatching{api.adminTable("store_inventory_settings","low_stock_threshold",s,"&id=eq.1")},
+     runCatching{api.adminTable("store_counter_sales","id,counter_number,customer_name,customer_mobile,payment_method,payment_status,total,created_at",s,"&order=created_at.desc&limit=30")},
+     runCatching{api.adminTable("store_site_theme","theme",s,"&id=eq.1")}
+    )
    }
-   orders=(0 until result[0].length()).mapNotNull{result[0].optJSONObject(it)}
-   products=(0 until result[1].length()).mapNotNull{result[1].optJSONObject(it)}
-   categories=(0 until result[2].length()).mapNotNull{result[2].optJSONObject(it)}
-   banners=(0 until result[3].length()).mapNotNull{result[3].optJSONObject(it)}
-   offers=(0 until result[4].length()).mapNotNull{result[4].optJSONObject(it)}
-   complaints=(0 until result[5].length()).mapNotNull{result[5].optJSONObject(it)}
-   shopControl=result[6].optJSONObject(0)?:JSONObject();deliverySettings=result[7].optJSONObject(0)?:JSONObject();paymentSettings=result[8].optJSONObject(0)?:JSONObject();reviews=(0 until result[9].length()).mapNotNull{result[9].optJSONObject(it)};lowStockThreshold=result[10].optJSONObject(0)?.optString("low_stock_threshold","5")?:"5";counterSales=(0 until result[11].length()).mapNotNull{result[11].optJSONObject(it)};val loadedTheme=result[12].optJSONObject(0)?.optJSONObject("theme")?:JSONObject();themePrimary=loadedTheme.optString("primary","#173d32");themeAccent=loadedTheme.optString("accent","#c9a96e");themeBackground=loadedTheme.optString("background","#f5f3ed");themeMode=loadedTheme.optString("mode","light")
+   val failedSections=loaded.mapIndexedNotNull{index,item->if(item.isFailure)listOf("Orders","Products","Categories","Banners","Offers","Complaints","Shop settings","Delivery settings","Payment settings","Reviews","Inventory settings","Counter history","Theme")[index] else null}
+   fun data(index:Int):JSONArray=loaded[index].getOrElse{JSONArray()}
+   orders=if(loaded[0].isSuccess)(0 until data(0).length()).mapNotNull{data(0).optJSONObject(it)}else orders
+   products=if(loaded[1].isSuccess)(0 until data(1).length()).mapNotNull{data(1).optJSONObject(it)}else products
+   categories=if(loaded[2].isSuccess)(0 until data(2).length()).mapNotNull{data(2).optJSONObject(it)}else categories
+   banners=if(loaded[3].isSuccess)(0 until data(3).length()).mapNotNull{data(3).optJSONObject(it)}else banners
+   offers=if(loaded[4].isSuccess)(0 until data(4).length()).mapNotNull{data(4).optJSONObject(it)}else offers
+   complaints=if(loaded[5].isSuccess)(0 until data(5).length()).mapNotNull{data(5).optJSONObject(it)}else complaints
+   if(loaded[6].isSuccess)shopControl=data(6).optJSONObject(0)?:JSONObject()
+   if(loaded[7].isSuccess)deliverySettings=data(7).optJSONObject(0)?:JSONObject()
+   if(loaded[8].isSuccess)paymentSettings=data(8).optJSONObject(0)?:JSONObject()
+   if(loaded[9].isSuccess)reviews=(0 until data(9).length()).mapNotNull{data(9).optJSONObject(it)}
+   if(loaded[10].isSuccess)lowStockThreshold=data(10).optJSONObject(0)?.optString("low_stock_threshold","5")?:"5"
+   if(loaded[11].isSuccess)counterSales=(0 until data(11).length()).mapNotNull{data(11).optJSONObject(it)}
+   if(loaded[12].isSuccess){val loadedTheme=data(12).optJSONObject(0)?.optJSONObject("theme")?:JSONObject();themePrimary=loadedTheme.optString("primary","#173d32");themeAccent=loadedTheme.optString("accent","#c9a96e");themeBackground=loadedTheme.optString("background","#f5f3ed");themeMode=loadedTheme.optString("mode","light")}
    shopOpen=shopControl.optBoolean("shop_open",true);deliveryOrdersEnabled=shopControl.optBoolean("delivery_orders_enabled",true);pickupOrdersEnabled=shopControl.optBoolean("pickup_orders_enabled",true);scheduleEnabled=shopControl.optBoolean("schedule_enabled",false);busyMode=shopControl.optBoolean("busy_mode",false);openingTime=shopControl.optString("opening_time","09:00").take(5);closingTime=shopControl.optString("closing_time","21:00").take(5);extraPrep=shopControl.optString("extra_prep_minutes","0");customerNotice=shopControl.optString("customer_notice","");closedMessage=shopControl.optString("closed_message","");pauseUntil=shopControl.optString("pause_until","");holidayStart=shopControl.optString("holiday_start","").take(10);holidayEnd=shopControl.optString("holiday_end","").take(10);deliveryEnabled=deliverySettings.optBoolean("delivery_enabled",true);deliveryCharge=deliverySettings.optString("delivery_charge","20");freeDeliveryMinimum=deliverySettings.optString("free_delivery_minimum","800");minimumDeliveryOrder=deliverySettings.optString("minimum_order_amount","");upiEnabled=paymentSettings.optBoolean("upi_enabled",true);upiId=paymentSettings.optString("upi_id","");payeeName=paymentSettings.optString("payee_name","Yaseen Kirana Store")
    if(!initialOrderId.isNullOrBlank()){selectedOrder=orders.firstOrNull{it.optString("id")==initialOrderId};tab="Orders"}
-   message="Data refreshed • ${orders.size} orders • ${products.size} products";loadFailed=false
+   if(failedSections.isEmpty()){message="Data refreshed • ${orders.size} orders • ${products.size} products";loadFailed=false}else{message="Partial data loaded. Failed: ${failedSections.joinToString()} • Retry to refresh.";loadFailed=true}
   }catch(e:Exception){loadFailed=true;message="Data load nahi hua: ${e.message?: "Connection error"}"}finally{busy=false}}
  }
  fun openPricingEditor(product:JSONObject){
