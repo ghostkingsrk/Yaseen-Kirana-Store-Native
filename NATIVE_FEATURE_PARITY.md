@@ -8,7 +8,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 
 ### Already present in the native baseline
 - Product and category loading, product search, product images and stock availability.
-- Pack/weight pricing options and custom-weight validation.
+- Pack/weight pricing options and custom-weight validation; single-unit and bundle pricing mode support.
 - Store banners, active offer display and manual offer claim.
 - Cart quantity controls and totals.
 - Checkout for home delivery or pickup, cash/UPI, address/arrival-time fields, order notes.
@@ -26,7 +26,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Stock-alert subscription for zero-stock products (registered mobile required; actual restock notification delivery still needs verification).
 - [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). [x] Shareable text invoice from order history; PDF/print still pending.
 - [x] Customer complaint history per order (status, description and admin reply); optional complaint photo upload still pending.
-- [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending.
+- [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending. [x] Customer pricing now defaults to the first available pack, honors single-unit configured price and recognizes bundle pricing mode; signed build and checkout validation pending.
 - [x] Hindi voice search launcher and WhatsApp support shortcut (device availability/launch verification pending).
 - Robust empty, loading, offline, retry and validation states for every screen.
 
@@ -48,7 +48,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Customer directory from order history (search by name/mobile, order count, spend summary and jump to filtered orders); customers without orders are not included.
 - [x] Order filters by status and live search by order number, customer name or mobile. [x] Safe bulk acceptance and sequential bulk advancement (new → accepted → processing → delivery/pickup completion); delivery OTP remains individually verified.
 - [x] Bulk category product availability/price/stock editor (category selector, bulk price/stock/availability edits; signed build verification pending for latest change).
-- [x] Product editor includes SKU/barcode, purchase cost, expiry, search keywords, gallery photo picker and compressed authenticated upload to the existing public product-images bucket. [x] Pack/weight pricing builder supports fixed weight labels/prices, single-unit pricing, bundle pricing and optional custom-weight rate/min/max/step using the existing pricing tables; signed build and customer-side display verification pending. Hindi description generator pending.
+- [x] Product editor includes SKU/barcode, purchase cost, expiry, search keywords, gallery photo picker and compressed authenticated upload to the existing public product-images bucket. [x] Pack/weight pricing builder supports fixed weight labels/prices, single-unit pricing, bundle pricing and optional custom-weight rate/min/max/step using the existing pricing tables; Admin signed Release build passed; Customer single-unit/bundle integration added and signed build verification pending. Hindi description generator pending.
 - [x] Category sort-order controls (up/down) and active visibility; category photo and description controls pending.
 - [x] Banner creation and editing support title, subtitle, desktop/mobile image URLs, link, placement and sort order; gallery upload still pending (signed Release build passed).
 - [x] Offer code and start/end schedule controls; customer app filters offers by active schedule and Admin still enforces one active offer. Code validation and schedule editor usability/device verification pending.
