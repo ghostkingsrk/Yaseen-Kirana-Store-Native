@@ -1021,7 +1021,7 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String) {
     val maxWidth = pageWidth - margin * 2
     val text = rawText.replace("\\n", "\n")
     val lines = mutableListOf<String>()
-    text.split('\\n').forEach { raw ->
+    text.split('\n').forEach { raw ->
         if (raw.isEmpty()) { lines.add(""); return@forEach }
         var remaining = raw
         while (paint.measureText(remaining) > maxWidth && remaining.isNotEmpty()) {
