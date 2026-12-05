@@ -17,14 +17,14 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Customer FCM token registration.
 
 ### Website parity still to implement or verify in native UI
-- [x] Saved delivery addresses (local save + select in checkout; removal and map-pin selection still pending).
+- [x] Saved delivery addresses (local save, select and remove in checkout; edit/labels, map-pin selection and cloud sync still pending).
 - Current-location capture and customer/shop map experience.
 - [x] Wishlist/favourites (local persistence + saved-product filter; sync and richer wishlist management still pending).
-- [x] Monthly ration list (device persistence, month archive, pack selection, quantity editing/removal, estimated total and add-entire-list-to-cart; build/device verification pending).
-- [x] Customer notifications inbox and unread count (website Edge Function actions verified; native build/device verification pending).
-- Product reviews and rating submission tied to eligible orders.
-- Stock-alert / notify-me flow.
-- Reorder and customer invoice/print/share flow.
+- [x] Monthly ration list (device persistence, month archive, pack selection, quantity editing/removal, estimated total and add-entire-list-to-cart; build verification passed, device verification pending).
+- [x] Customer notifications inbox and unread count (website Edge Function actions verified; signed Release build passed, device verification pending).
+- [x] Product review submission from completed orders (server RPC validates eligibility; public review display still pending).
+- [x] Stock-alert subscription for zero-stock products (registered mobile required; actual restock notification delivery still needs verification).
+- [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). Invoice/print/share flow still pending.
 - Full complaint history and optional complaint photo upload.
 - Value comparison / best-pack savings presentation.
 - Voice search and WhatsApp support entry points.
@@ -46,16 +46,16 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 ### Website parity still to implement or verify in native UI
 - [x] Admin dashboard with loaded order/product/complaint metrics, order-status breakdown and quick navigation (website-wide metrics still pending).
 - [x] Customer directory from order history (search by name/mobile, order count, spend summary and jump to filtered orders); customers without orders are not included.
-- [x] Order filters by status and live search by order number, customer name or mobile (bulk status actions still pending).
+- [x] Order filters by status and live search by order number, customer name or mobile. [x] Safe bulk acceptance for selected new orders; other bulk transitions pending.
 - Bulk category product availability/price/stock editor.
 - Complete product editor: SKU/barcode, photo picker/upload, purchase cost, expiry, Hindi description generator, search keywords, weight/pack/bundle pricing builder.
 - Category photo, sort order and description controls.
 - Banner image and mobile-image upload, placement, link and sorting.
 - Offer code, reward-product selection, start/end schedule and single-active-offer enforcement.
-- [x] Admin notification history (list, refresh, mark-read and delete); delivery/recipient status still pending.
+- [x] Admin notification history (list, refresh, mark-read and delete; signed Release build passed); delivery/recipient status still pending.
 - Barcode camera scan and counter custom items, pending-sale sync, receipts and counter history.
 - Inventory threshold settings and complete sales/profit report.
-- [x] Admin product-review moderation (list, approve/reject); customer review submission and eligible-order selection still pending.
+- [x] Admin product-review moderation (list, approve/reject; signed Release build passed).
 - Website theme editor and presets (only if this remains an admin-controlled website feature).
 - Full settings parity: temporary pause, holiday schedule, scheduled opening, extra prep time, delivery/pickup toggles and customer notices.
 
