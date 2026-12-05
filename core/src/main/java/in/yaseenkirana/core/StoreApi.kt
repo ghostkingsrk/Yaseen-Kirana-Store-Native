@@ -36,6 +36,7 @@ class StoreApi {
   val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available,stock_qty&is_available=eq.true&order=sort_order.asc,name_en.asc"))
   return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true),o.optDouble("stock_qty",0.0)) } }
  }
+ fun approvedProductReviews():JSONArray = JSONArray(call("rest/v1/store_product_reviews?select=product_id,rating,customer_name,review_text,created_at&status=eq.approved&order=created_at.desc&limit=500"))
  fun categories():List<StoreCategory> {
   val a=JSONArray(call("rest/v1/store_categories?select=id,name_en,name_hi,image_url&is_active=eq.true&order=sort_order.asc"))
   return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreCategory(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("image_url").takeIf{v->v.isNotBlank()})} }
