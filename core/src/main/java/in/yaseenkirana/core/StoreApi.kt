@@ -130,7 +130,7 @@ class StoreApi {
   JSONArray(call("rest/v1/$table?select=$select$filter",session.accessToken))
  fun adminPatch(table:String,id:String,body:JSONObject,session:StoreSession):String =
   call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",body.toString())
- fun adminInsert(table:String,body:JSONObject,session:StoreSession):String =
+ fun adminPatchWhere(table:String,filter:String,body:JSONObject,session:StoreSession):String =\n  call("rest/v1/$table?$filter",session.accessToken,"PATCH",body.toString())\n fun adminInsert(table:String,body:JSONObject,session:StoreSession):String =
   call("rest/v1/$table",session.accessToken,"POST",body.toString())
 
  fun uploadProductImage(path:String,bytes:ByteArray,contentType:String,session:StoreSession):String {
