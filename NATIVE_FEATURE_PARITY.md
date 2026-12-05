@@ -53,10 +53,10 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Banner creation and editing support title, subtitle, desktop/mobile image URLs, link, placement and sort order; gallery upload still pending (signed Release build passed).
 - [x] Offer code and start/end schedule controls; customer app filters offers by active schedule and Admin still enforces one active offer. Code validation and schedule editor usability/device verification pending.
 - [x] Admin notification history (list, refresh, mark-read and delete; signed Release build passed); delivery/recipient status still pending.
-- [x] Counter custom items (manual name/price, persisted as custom sale lines), remove-before-save and shareable text receipt after save; signed Release build passed (`47482690315`). Barcode camera scan, pending-sale sync and counter history remain pending.
-- [x] Configurable low-stock threshold stored in existing `store_inventory_settings` and applied to the inventory alert list; signed Release build pending. Complete sales/profit report and barcode scan still pending.
+- [x] Counter custom items (manual name/price, persisted as custom sale lines), remove-before-save and shareable text receipt after save; signed Release build passed (`47482690315`). Barcode camera scan, pending-sale sync and barcode camera scan remain pending; recent counter bill history has now been added and awaits build verification.
+- [x] Configurable low-stock threshold stored in existing `store_inventory_settings` and applied to the inventory alert list; signed Release build passed (`47482815206`). Complete sales/profit report and barcode scan still pending.
 - [x] Admin product-review moderation (list, approve/reject; signed Release build passed).
-- Website theme editor and presets (only if this remains an admin-controlled website feature).
+- Website theme editor controls (primary/accent/background colours and light/dark mode) added to Admin Settings; signed Release build pending.
 - Full settings parity: temporary pause, holiday schedule, scheduled opening, extra prep time, delivery/pickup toggles and customer notices.
 
 ## Backend and reliability checks
