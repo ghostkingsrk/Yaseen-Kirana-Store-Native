@@ -26,7 +26,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Stock-alert subscription for zero-stock products (registered mobile required; actual restock notification delivery still needs verification).
 - [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). [x] Shareable text invoice from order history; PDF/print still pending.
 - [x] Customer complaint history per order (status, description and admin reply); optional complaint photo upload still pending.
-- [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending. [x] Customer pricing now defaults to the first available pack, honors single-unit configured price and recognizes bundle pricing mode; signed build and checkout validation pending.
+- [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle/piece comparisons and savings badges pending. [x] Customer pricing defaults to the first available pack, honors single-unit configured price and recognizes bundle pricing mode; signed Release build passed (`47483199234`), checkout validation still needs a real customer order.
 - [x] Hindi voice search launcher and WhatsApp support shortcut (device availability/launch verification pending).
 - Robust empty, loading, offline, retry and validation states for every screen (remaining screens still need a systematic pass).
 
@@ -47,24 +47,24 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Admin dashboard with loaded order/product/complaint metrics, order-status breakdown and quick navigation (website-wide metrics still pending).
 - [x] Customer directory from order history (search by name/mobile, order count, spend summary and jump to filtered orders); customers without orders are not included.
 - [x] Order filters by status and live search by order number, customer name or mobile. [x] Safe bulk acceptance and sequential bulk advancement (new → accepted → processing → delivery/pickup completion); delivery OTP remains individually verified.
-- [x] Bulk category product availability/price/stock editor (category selector, bulk price/stock/availability edits; signed build verification pending for latest change).
-- [x] Product editor includes SKU/barcode, purchase cost, expiry, search keywords, gallery photo picker and compressed authenticated upload to the existing public product-images bucket. [x] Pack/weight pricing builder supports fixed weight labels/prices, single-unit pricing, bundle pricing and optional custom-weight rate/min/max/step using the existing pricing tables; Admin signed Release build passed; Customer single-unit/bundle integration added and signed build verification pending. [x] Offline Hindi description helper in Add/Edit Product (template-based, editable; no paid AI/API dependency); signed build and wording review pending.
+- [x] Bulk category product availability/price/stock editor (category selector, bulk price/stock/availability edits; signed Release build passed).
+- [x] Product editor includes SKU/barcode, purchase cost, expiry, search keywords, gallery photo picker and compressed authenticated upload to the existing public product-images bucket. [x] Pack/weight pricing builder supports fixed weight labels/prices, single-unit pricing, bundle pricing and optional custom-weight rate/min/max/step using the existing pricing tables; Admin signed Release build passed; Customer single-unit/bundle integration signed Release build passed (`47483199234`). [x] Offline Hindi description helper in Add/Edit Product (template-based, editable; no paid AI/API dependency); signed Release build passed (`47483199234`), wording review remains.
 - [x] Category sort-order controls (up/down), active visibility, Hindi description editor and category photo upload to product-images storage; signed Release build passed (`47482743630`).
 - [x] Banner creation and editing support title, subtitle, desktop/mobile image URLs, link, placement and sort order; gallery upload still pending (signed Release build passed).
 - [x] Offer code and start/end schedule controls; customer app filters offers by active schedule and Admin still enforces one active offer. Code validation and schedule editor usability/device verification pending.
 - [x] Admin notification history (list, refresh, mark-read and delete; signed Release build passed); delivery/recipient status still pending.
-- [x] Counter custom items (manual name/price, persisted as custom sale lines), remove-before-save and shareable text receipt after save; signed Release build passed (`47482690315`). Barcode camera scan, pending-sale sync remains pending; barcode camera scan by matching product SKU and recent counter bill history have been added; signed Release build passed (`47483182257`), real-device scan verification pending.
-- [x] Configurable low-stock threshold stored in existing `store_inventory_settings` and applied to the inventory alert list; signed Release build passed (`47482815206`). Complete sales/profit report and barcode scan still pending.
+- [x] Counter custom items (manual name/price, persisted as custom sale lines), remove-before-save and shareable text receipt after save; signed Release build passed (`47482690315`). Barcode camera scan by matching product SKU and recent counter bill history added; signed Release build passed (`47483199234`), real-device scan verification pending. Offline pending-sale queue/sync remains pending.
+- [x] Configurable low-stock threshold stored in existing `store_inventory_settings` and applied to the inventory alert list; signed Release build passed (`47482815206`). Sales report includes revenue, known purchase cost, estimated gross profit, missing-cost count and top products from the existing RPC; richer daily/top-product presentation remains pending.
 - [x] Admin product-review moderation (list, approve/reject; signed Release build passed).
 - [x] Website theme editor controls (primary/accent/background colours and light/dark mode) in Admin Settings; signed Release build passed (`47483199234`).
-- Full settings parity: temporary pause, holiday schedule, scheduled opening, extra prep time, delivery/pickup toggles and customer notices.
+- [x] Holiday dates, scheduled opening hours, extra prep time, delivery/pickup toggles, customer notices, shop open/close and delivery/payment settings. Temporary pause-until control remains pending.
 
 ## Backend and reliability checks
 - Reuse existing Supabase tables, RPCs and Edge Functions; do not deploy replacement functions or alter working production schemas without an explicit migration review.
 - Preserve existing cancellation rules, pickup rules, free-delivery threshold, offer claim semantics, delivery OTP and live-location lifecycle.
 - Verify all API calls use correct auth/session handling and never expose service-role credentials in APKs.
 - [x] Corrected notification tap Activity class names for Customer and Admin packages; Admin launcher manifest now points to the actual Kotlin Activity class. Verify FCM foreground, background, exact-order tap routing, and Android 13+ notification permission on real devices.
-- Add automated validation for package IDs, version codes, release signing, APK signatures and artifact contents.
+- [x] GitHub Release workflow validates package IDs, version, release signatures and Firebase service before publishing artifacts (latest combined build `47483199234` passed).
 - Do not call an APK complete until critical customer and admin journeys are tested end-to-end against Supabase.
 
 ## Release guardrails
