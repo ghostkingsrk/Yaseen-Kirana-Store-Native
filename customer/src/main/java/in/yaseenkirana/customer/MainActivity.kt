@@ -785,6 +785,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
                                 Text(if (p.available) "Available" else "Out of stock", color = MaterialTheme.colorScheme.primary)
                             }
+                            productPricing[p.id]?.let { pricing ->
+                                val bundleQty = pricing.bundleQuantity
+                                val singlePrice = pricing.singleUnitPrice
+                                val bundlePrice = pricing.bundlePrice
+                                if ((pricing.mode == "quantity" || pricing.mode == "bundle") && bundleQty != null && bundleQty > 1 && singlePrice != null && bundlePrice != null && bundlePrice < singlePrice * bundleQty) {
+                                    val saving = singlePrice * bundleQty - bundlePrice
+                                    val percent = (saving / (singlePrice * bundleQty) * 100).toInt()
+                                    Text("Bundle offer: ${bundleQty} pieces • Save ${money.format(saving)} (${percent}% off)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                             if (productPricing[p.id]?.customWeightEnabled == true) {
                                 val pricing = productPricing[p.id]!!
                                 OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
