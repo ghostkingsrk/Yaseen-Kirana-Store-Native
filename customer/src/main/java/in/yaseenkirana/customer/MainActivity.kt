@@ -449,6 +449,22 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
+                            OutlinedButton(onClick = {
+                                val lines = order.optJSONArray("items") ?: JSONArray()
+                                var added = 0
+                                for (i in 0 until lines.length()) {
+                                    val line = lines.optJSONObject(i) ?: continue
+                                    val productId = line.optString("product_id")
+                                    val product = products.firstOrNull { it.id == productId && it.available } ?: continue
+                                    val quantity = line.optInt("quantity", 1).coerceAtLeast(1)
+                                    cart[productId] = (cart[productId] ?: 0) + quantity
+                                    val optionId = line.optString("option_id").takeIf { it.isNotBlank() && it != "null" }
+                                    if (optionId != null && priceOptions[productId].orEmpty().any { it.id == optionId }) selectedOptions[productId] = optionId
+                                    added += quantity
+                                }
+                                ordersMessage = if (added > 0) added.toString() + " items added to cart. Stock and prices will be checked at checkout." else "Is order ke products abhi available nahi hain."
+                                if (added > 0) activeTab = 3
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Reorder available items") }
                             val history = order.optJSONArray("status_history") ?: JSONArray()
                             if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
                             val delivery = order.optJSONObject("delivery_location")
