@@ -801,6 +801,25 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                     if (orderType == "home_delivery") {
                         OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
+                        OutlinedButton(
+                            onClick = {
+                                val coordinates = lastKnownCoordinates()
+                                val lat = coordinates.first
+                                val lng = coordinates.second
+                                if (lat != null && lng != null) {
+                                    val resolvedAddress = runCatching {
+                                        @Suppress("DEPRECATION")
+                                        android.location.Geocoder(context, Locale.getDefault()).getFromLocation(lat, lng, 1)?.firstOrNull()?.getAddressLine(0)
+                                    }.getOrNull().orEmpty()
+                                    val locationText = "GPS: %.6f, %.6f".format(Locale.US, lat, lng)
+                                    deliveryAddress = listOf(resolvedAddress, locationText).filter { it.isNotBlank() }.distinct().joinToString(", ")
+                                    checkoutMessage = "Current location added. House number or landmark bhi check kar lein."
+                                } else {
+                                    checkoutMessage = "Location nahi mili. GPS on karein aur permission allow karke dobara try karein; address manually bhi bhar sakte hain."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Use current location") }
                         if (savedAddresses.isNotEmpty()) {
                             Box {
                                 TextButton(onClick = { addressMenuExpanded = true }) { Text("Choose saved address (${savedAddresses.size})") }
