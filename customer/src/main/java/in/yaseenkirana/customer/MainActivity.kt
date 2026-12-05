@@ -148,7 +148,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(Unit) {
         try {
             val result = withContext(Dispatchers.IO) {
-                listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings(), api.approvedProductReviews())
+                listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings())
             }
             @Suppress("UNCHECKED_CAST")
             products = result[0] as List<StoreProduct>
@@ -161,12 +161,15 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 (starts == null || starts <= now) && (ends == null || ends >= now)
             }
             storeSettings = result[4] as JSONObject
-            val reviewArray = result[5] as JSONArray
-            approvedReviews = (0 until reviewArray.length()).mapNotNull { reviewArray.optJSONObject(it) }
             info = "${products.size} products • ${categories.size} categories"
         } catch (e: Exception) {
             info = "Store connection: ${e.message ?: "Please try again"}"
         } finally { loading = false }
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { withContext(Dispatchers.IO) { api.approvedProductReviews() } }
+            .onSuccess { reviewArray -> approvedReviews = (0 until reviewArray.length()).mapNotNull { reviewArray.optJSONObject(it) } }
     }
 
     val filtered = products.filter { p ->
