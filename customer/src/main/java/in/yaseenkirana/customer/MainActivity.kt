@@ -1043,9 +1043,15 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             },
             confirmButton = {
                 Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
-                    prefs.edit().putString("mobile", customerMobile).apply()
+                    val cleanName = customerName.trim()
+                    val cleanMobile = customerMobile.filter(Char::isDigit)
+                    if (cleanName.isBlank()) { checkoutMessage = "Customer name enter karein."; return@Button }
+                    if (cleanMobile.length != 10) { checkoutMessage = "Valid 10-digit mobile number enter karein."; return@Button }
+                    if (orderType == "home_delivery" && deliveryAddress.trim().isBlank()) { checkoutMessage = "Home delivery ke liye address zaroori hai."; return@Button }
+                    if (orderType == "pickup" && pickupTime.trim().isBlank()) { checkoutMessage = "Pickup ka expected time enter karein."; return@Button }
+                    prefs.edit().putString("mobile", cleanMobile).apply()
                     FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                        Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
+                        Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = cleanMobile) } }.start()
                     }
                     checkoutBusy = true
                     checkoutMessage = ""
