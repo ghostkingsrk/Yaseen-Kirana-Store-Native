@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CustomerScreen(initialOrderId: String? = null) {
     val context = LocalContext.current
+    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
     val customerAccessKey = remember { (prefs.getString("order_access_key", null) ?: java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")).also { prefs.edit().putString("order_access_key", it).apply() } }
@@ -803,10 +804,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
                         OutlinedButton(
                             onClick = {
-                                val coordinates = lastKnownCoordinates()
-                                val lat = coordinates.first
-                                val lng = coordinates.second
-                                if (lat != null && lng != null) {
+                                val hasLocationPermission =
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                if (!hasLocationPermission) {
+                                    locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    checkoutMessage = "Location permission allow karein, phir Use current location dobara dabayein."
+                                } else {
+                                    val coordinates = lastKnownCoordinates()
+                                    val lat = coordinates.first
+                                    val lng = coordinates.second
+                                    if (lat != null && lng != null) {
                                     val resolvedAddress = runCatching {
                                         @Suppress("DEPRECATION")
                                         android.location.Geocoder(context, Locale.getDefault()).getFromLocation(lat, lng, 1)?.firstOrNull()?.getAddressLine(0)
@@ -814,8 +822,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     val locationText = "GPS: %.6f, %.6f".format(Locale.US, lat, lng)
                                     deliveryAddress = listOf(resolvedAddress, locationText).filter { it.isNotBlank() }.distinct().joinToString(", ")
                                     checkoutMessage = "Current location added. House number or landmark bhi check kar lein."
-                                } else {
-                                    checkoutMessage = "Location nahi mili. GPS on karein aur permission allow karke dobara try karein; address manually bhi bhar sakte hain."
+                                    } else {
+                                        checkoutMessage = "Location nahi mili. GPS on karein aur dobara try karein; address manually bhi bhar sakte hain."
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
