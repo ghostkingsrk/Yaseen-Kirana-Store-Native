@@ -1,0 +1,74 @@
+# Yaseen Kirana Store — Native Kotlin Feature Parity
+
+Baseline: `main` branch of this native repository, compared against the current customer and admin website source.
+Working branch: `kotlin-feature-parity`.
+Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared Supabase backend, native Firebase Cloud Messaging. Delivery operations remain inside Admin.
+
+## Customer app
+
+### Already present in the native baseline
+- Product and category loading, product search, product images and stock availability.
+- Pack/weight pricing options and custom-weight validation.
+- Store banners, active offer display and manual offer claim.
+- Cart quantity controls and totals.
+- Checkout for home delivery or pickup, cash/UPI, address/arrival-time fields, order notes.
+- Secure My Orders lookup, order timeline, delivery location/OTP display.
+- Order cancellation and order issue/complaint submission.
+- Customer FCM token registration.
+
+### Website parity still to implement or verify in native UI
+- Saved delivery addresses with add/remove/select and map-pin selection.
+- Current-location capture and customer/shop map experience.
+- Wishlist/favourites.
+- Monthly ration list with saved month, pack selection and add-entire-list-to-cart.
+- Customer notifications inbox and unread count.
+- Product reviews and rating submission tied to eligible orders.
+- Stock-alert / notify-me flow.
+- Reorder and customer invoice/print/share flow.
+- Full complaint history and optional complaint photo upload.
+- Value comparison / best-pack savings presentation.
+- Voice search and WhatsApp support entry points.
+- Robust empty, loading, offline, retry and validation states for every screen.
+
+## Admin app
+
+### Already present in the native baseline
+- Admin authentication and FCM token registration.
+- Order list, order status actions, order detail/bill editing and payment status.
+- Delivery live-location sharing and OTP verification.
+- Product create/edit/availability/stock, category create, banner create, active offer setup.
+- Offline counter sale and sales report.
+- Low-stock/expiry alerts.
+- Complaints management.
+- Customer broadcast notification.
+- Shop hours/open-close/busy settings, delivery rules and UPI settings.
+
+### Website parity still to implement or verify in native UI
+- Admin dashboard with all website metrics and quick links.
+- Customer directory and customer/order lookup.
+- Bulk order status actions and order filters/search.
+- Bulk category product availability/price/stock editor.
+- Complete product editor: SKU/barcode, photo picker/upload, purchase cost, expiry, Hindi description generator, search keywords, weight/pack/bundle pricing builder.
+- Category photo, sort order and description controls.
+- Banner image and mobile-image upload, placement, link and sorting.
+- Offer code, reward-product selection, start/end schedule and single-active-offer enforcement.
+- Notification history and delivery/recipient status.
+- Barcode camera scan and counter custom items, pending-sale sync, receipts and counter history.
+- Inventory threshold settings and complete sales/profit report.
+- Customer product-review moderation.
+- Website theme editor and presets (only if this remains an admin-controlled website feature).
+- Full settings parity: temporary pause, holiday schedule, scheduled opening, extra prep time, delivery/pickup toggles and customer notices.
+
+## Backend and reliability checks
+- Reuse existing Supabase tables, RPCs and Edge Functions; do not deploy replacement functions or alter working production schemas without an explicit migration review.
+- Preserve existing cancellation rules, pickup rules, free-delivery threshold, offer claim semantics, delivery OTP and live-location lifecycle.
+- Verify all API calls use correct auth/session handling and never expose service-role credentials in APKs.
+- Verify FCM foreground, background, notification tap routing to the exact order, and Android 13+ notification permission.
+- Add automated validation for package IDs, version codes, release signing, APK signatures and artifact contents.
+- Do not call an APK complete until critical customer and admin journeys are tested end-to-end against Supabase.
+
+## Release guardrails
+- Keep application IDs stable: `in.yaseenkirana.customer` and `in.yaseenkirana.admin`.
+- Preserve the existing new release keystore in GitHub Actions secrets; never generate or commit another key.
+- Before the next release, set versionCode above the most recently installed native-compatible release and verify signing-certificate continuity.
+- Never claim Play Protect approval; Google Play Protect makes that decision.
