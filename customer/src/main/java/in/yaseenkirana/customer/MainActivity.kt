@@ -34,6 +34,8 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -158,8 +160,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         loading = true
         catalogError = false
         try {
-            val result = withContext(Dispatchers.IO) {
-                listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings())
+            val result = coroutineScope {
+                val productTask = async(Dispatchers.IO) { api.products() }
+                val categoryTask = async(Dispatchers.IO) { api.categories() }
+                val bannerTask = async(Dispatchers.IO) { api.banners() }
+                val offerTask = async(Dispatchers.IO) { api.offers() }
+                val settingsTask = async(Dispatchers.IO) { api.publicStoreSettings() }
+                listOf(productTask.await(), categoryTask.await(), bannerTask.await(), offerTask.await(), settingsTask.await())
             }
             @Suppress("UNCHECKED_CAST")
             products = result[0] as List<StoreProduct>
