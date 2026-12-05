@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(requested.toTypedArray())
         }
     }
-    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } } }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
