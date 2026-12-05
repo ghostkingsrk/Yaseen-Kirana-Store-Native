@@ -24,7 +24,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Customer notifications inbox and unread count (website Edge Function actions verified; signed Release build passed, device verification pending).
 - [x] Product review submission from completed orders (server RPC validates eligibility; public review display still pending).
 - [x] Stock-alert subscription for zero-stock products (registered mobile required; actual restock notification delivery still needs verification).
-- [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). Invoice/print/share flow still pending.
+- [x] One-tap reorder from order history (available products only; checkout rechecks stock and price). [x] Shareable text invoice from order history; PDF/print still pending.
 - [x] Customer complaint history per order (status, description and admin reply); optional complaint photo upload still pending.
 - Value comparison / best-pack savings presentation.
 - Voice search and WhatsApp support entry points.
