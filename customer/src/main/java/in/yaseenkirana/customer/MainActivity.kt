@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -1018,7 +1019,7 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String) {
     val margin = 42f
     val lineHeight = 17f
     val maxWidth = pageWidth - margin * 2
-    val text = rawText.replace("\\\\n", "\\n")
+    val text = rawText.replace("\\n", "\n")
     val lines = mutableListOf<String>()
     text.split('\\n').forEach { raw ->
         if (raw.isEmpty()) { lines.add(""); return@forEach }
