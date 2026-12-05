@@ -725,6 +725,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         DropdownMenuItem(text = { Text(address, maxLines = 2) }, onClick = {
                                             deliveryAddress = address
                                             addressMenuExpanded = false
+                                        }, trailingIcon = {
+                                            TextButton(onClick = {
+                                                savedAddresses = savedAddresses.filterNot { it == address }
+                                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                                if (deliveryAddress == address) deliveryAddress = ""
+                                            }) { Text("Remove") }
                                         })
                                     }
                                 }
