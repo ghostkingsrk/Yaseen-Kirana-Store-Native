@@ -29,8 +29,8 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Best-value comparison for weight packs (lowest comparable price per kg); bundle-mode price label and conditional bundle savings badge now shown on product cards (signed Customer/Admin Release builds passed `47488464987` and `47488642557`); broader piece-comparison UX and device verification pending. [x] Customer pricing defaults to the first available pack, honors single-unit configured price and recognizes bundle pricing mode; signed Release build passed (`47483199234`), checkout validation still needs a real customer order.
 - [x] Hindi voice search launcher and WhatsApp support shortcut (device availability/launch verification pending).
 - Customer home catalog now has explicit connection retry; My Orders refresh now exposes an error and retry state (signed Release build passed `47489044732`). Product pack/weight pricing fetch now tracks partial API failures and shows a dedicated retry action rather than silently hiding the failed price-option load (commit `f9b33bc6`; release build `47495563839` passed). Systematic loading/error/retry pass across all remaining screens is still pending.
-- [x] Product details now allow choosing a fixed pack or custom weight and adding directly to cart; product-card and detail actions both block unavailable/zero-stock items. Release build and on-device flow verification pending.
-- [x] Admin secondary navigation is horizontally scrollable, the data-load warning/retry is compact, and the selected section is measured in the remaining content area rather than competing with full-screen content. Release build and device layout verification pending.
+- [x] Product details now allow choosing a fixed pack or custom weight and adding directly to cart; product-card and detail actions both block unavailable/zero-stock items. Signed Release build `47524992230` passed; on-device flow verification pending.
+- [x] Admin secondary navigation is horizontally scrollable, the data-load warning/retry is compact, and the selected section is measured in the remaining content area rather than competing with full-screen content. Signed Release build `47524992230` passed; device layout verification pending.
 
 ## Admin app
 
@@ -85,6 +85,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 
 
 
-- [x] Release version advanced to `versionCode 3` / `1.0.2` so the next signed APK can update the previously built `2` / `1.0.1` install; workflow package/version assertions updated together. Build verification pending.
+- [x] Release version advanced to `versionCode 3` / `1.0.2`; workflow package/version assertions updated together. Signed Release build `47524992230` verified both APKs and uploaded artifact `15934508715`.
 
-- [x] Admin initial refresh now fetches its 13 independent data sections concurrently with per-section failure isolation, reducing serial wait time while retaining partial data and retry behavior. Release build verification pending.
+- [x] Admin initial refresh fetches its 13 independent data sections concurrently with per-section failure isolation. Signed Release build `47524992230` passed.
+- [x] Customer initial storefront refresh now fetches products, categories, banners, offers and public settings concurrently; a failure still surfaces through the existing catalog error/retry UI. Release build verification pending.
