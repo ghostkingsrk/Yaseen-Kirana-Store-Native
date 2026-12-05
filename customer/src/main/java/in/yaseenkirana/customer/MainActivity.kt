@@ -256,6 +256,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
     var deliveryAddress by remember { mutableStateOf("") }
     var savedAddresses by remember { mutableStateOf(emptyList<String>()) }
+    var selectedSavedAddress by remember { mutableStateOf<String?>(null) }
     var addressMenuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         savedAddresses = runCatching {
@@ -902,12 +903,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     savedAddresses.forEach { address ->
                                         DropdownMenuItem(text = { Text(address, maxLines = 2) }, onClick = {
                                             deliveryAddress = address
+                                            selectedSavedAddress = address
                                             addressMenuExpanded = false
                                         }, trailingIcon = {
                                             TextButton(onClick = {
                                                 savedAddresses = savedAddresses.filterNot { it == address }
                                                 prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
                                                 if (deliveryAddress == address) deliveryAddress = ""
+                                                if (selectedSavedAddress == address) selectedSavedAddress = null
                                             }) { Text("Remove") }
                                         })
                                     }
@@ -920,10 +923,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val address = deliveryAddress.trim()
                                 savedAddresses = (savedAddresses + address).takeLast(10)
                                 prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                selectedSavedAddress = null
                                 checkoutMessage = "Address is saved on this device."
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Save this address") }
+                        ) { Text("Save as new address") }
+                        if (selectedSavedAddress != null && deliveryAddress.trim().length >= 8 && deliveryAddress.trim() != selectedSavedAddress) {
+                            OutlinedButton(onClick = {
+                                val oldAddress = selectedSavedAddress
+                                val updatedAddress = deliveryAddress.trim()
+                                savedAddresses = savedAddresses.map { if (it == oldAddress) updatedAddress else it }.distinct().takeLast(10)
+                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                selectedSavedAddress = updatedAddress
+                                checkoutMessage = "Saved address updated on this device."
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Update selected saved address") }
+                        }
                     } else {
                         OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
                     }
