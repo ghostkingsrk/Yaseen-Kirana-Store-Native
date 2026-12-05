@@ -42,6 +42,8 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class MonthlyRationItem(val productId: String, val optionId: String?, val quantity: Int)
+
 class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +88,33 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
     var wishlistOnly by remember { mutableStateOf(false) }
+    var rationItems by remember { mutableStateOf(emptyList<MonthlyRationItem>()) }
+    var rationProductId by remember { mutableStateOf("") }
+    var rationOptionId by remember { mutableStateOf("") }
+    var rationQuantity by remember { mutableStateOf("1") }
+    val rationMonth = remember { java.text.SimpleDateFormat("yyyy-MM", Locale.US).format(java.util.Date()) }
+    LaunchedEffect(Unit) {
+        val savedMonth = prefs.getString("monthly_ration_month", rationMonth) ?: rationMonth
+        val saved = runCatching { JSONArray(prefs.getString("monthly_ration_items", "[]") ?: "[]") }.getOrDefault(JSONArray())
+        if (savedMonth != rationMonth) {
+            val archive = runCatching { JSONObject(prefs.getString("monthly_ration_archive", "{}") ?: "{}") }.getOrDefault(JSONObject())
+            archive.put(savedMonth, saved)
+            prefs.edit().putString("monthly_ration_archive", archive.toString()).putString("monthly_ration_month", rationMonth).putString("monthly_ration_items", "[]").apply()
+            rationItems = emptyList()
+        } else {
+            rationItems = (0 until saved.length()).mapNotNull { i ->
+                saved.optJSONObject(i)?.let { row ->
+                    val id = row.optString("product_id")
+                    if (id.isBlank()) null else MonthlyRationItem(id, row.optString("option_id").takeIf { it.isNotBlank() && it != "null" }, row.optInt("quantity", 1).coerceAtLeast(1))
+                }
+            }
+        }
+    }
+    LaunchedEffect(rationItems) {
+        val json = JSONArray()
+        rationItems.forEach { row -> json.put(JSONObject().put("product_id", row.productId).put("option_id", row.optionId ?: JSONObject.NULL).put("quantity", row.quantity)) }
+        prefs.edit().putString("monthly_ration_month", rationMonth).putString("monthly_ration_items", json.toString()).apply()
+    }
     LaunchedEffect(Unit) {
         wishlistIds = runCatching {
             val stored = JSONArray(prefs.getString("wishlist_ids", "[]") ?: "[]")
@@ -207,6 +236,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     Scaffold(
         topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = {
             TextButton(onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null }) { Text("♡ ${wishlistIds.size}") }
+            TextButton(onClick = { activeTab = 4 }) { Text("🧺 Ration") }
             TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") }
         }) },
         bottomBar = {
@@ -302,6 +332,89 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         }
                     }
                 }
+            }
+
+            4 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { Text("Meri Monthly Ration List", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                item { Text("Month: " + rationMonth + " • " + rationItems.size + " products", style = MaterialTheme.typography.bodySmall) }
+                item {
+                    val availableProducts = products.filter { it.available }
+                    val chosen = availableProducts.firstOrNull { it.id == rationProductId } ?: availableProducts.firstOrNull()
+                    LaunchedEffect(chosen?.id) { if (rationProductId.isBlank() && chosen != null) rationProductId = chosen.id }
+                    val options = chosen?.let { priceOptions[it.id].orEmpty() }.orEmpty()
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Product add karein", fontWeight = FontWeight.SemiBold)
+                        if (availableProducts.isEmpty()) Text(if (loading) "Products load ho rahe hain..." else "Abhi koi product available nahi hai.")
+                        else {
+                            var productMenu by remember { mutableStateOf(false) }
+                            var packMenu by remember { mutableStateOf(false) }
+                            Box {
+                                OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(chosen?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Select product") }
+                                DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
+                                    availableProducts.forEach { p -> DropdownMenuItem(text = { Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn) }, onClick = { rationProductId = p.id; rationOptionId = ""; productMenu = false }) }
+                                }
+                            }
+                            Box {
+                                OutlinedButton(onClick = { packMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (rationOptionId.isBlank()) "Regular • " + (chosen?.let { money.format(it.price) } ?: "—") else options.firstOrNull { it.id == rationOptionId }?.let { it.label + " • " + money.format(it.price) } ?: "Choose pack")
+                                }
+                                DropdownMenu(expanded = packMenu, onDismissRequest = { packMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Regular • " + (chosen?.let { money.format(it.price) } ?: "—")) }, onClick = { rationOptionId = ""; packMenu = false })
+                                    options.forEach { option -> DropdownMenuItem(text = { Text(option.label + " • " + money.format(option.price)) }, onClick = { rationOptionId = option.id; packMenu = false }) }
+                                }
+                            }
+                            OutlinedTextField(rationQuantity, { rationQuantity = it.filter(Char::isDigit).take(4) }, modifier = Modifier.fillMaxWidth(), label = { Text("Quantity") }, singleLine = true)
+                            Button(enabled = chosen != null && rationQuantity.toIntOrNull()?.let { it > 0 } == true, onClick = {
+                                val qty = rationQuantity.toIntOrNull() ?: 1
+                                val selectedProduct = chosen!!
+                                val old = rationItems.firstOrNull { it.productId == selectedProduct.id }
+                                rationItems = if (old == null) rationItems + MonthlyRationItem(selectedProduct.id, rationOptionId.ifBlank { null }, qty)
+                                else rationItems.map { if (it.productId == selectedProduct.id) MonthlyRationItem(it.productId, rationOptionId.ifBlank { null }, it.quantity + qty) else it }
+                                rationQuantity = "1"
+                                info = "Monthly ration list save ho gayi."
+                            }, modifier = Modifier.fillMaxWidth()) { Text("+ Add to Monthly List") }
+                        }
+                    }
+                }
+                if (rationItems.isEmpty()) item { Text("Abhi list khaali hai. Upar se products add karein.") }
+                items(rationItems, key = { it.productId }) { row ->
+                    val product = products.firstOrNull { it.id == row.productId }
+                    val option = priceOptions[row.productId].orEmpty().firstOrNull { it.id == row.optionId }
+                    val unitPrice = option?.price ?: product?.price ?: 0.0
+                    ElevatedCard(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(product?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Unavailable product", fontWeight = FontWeight.SemiBold)
+                                Text((option?.label ?: product?.unit ?: "Regular") + " • " + money.format(unitPrice) + " each", style = MaterialTheme.typography.bodySmall)
+                                Text("Subtotal: " + money.format(unitPrice * row.quantity), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                            IconButton(onClick = { rationItems = if (row.quantity <= 1) rationItems.filterNot { it.productId == row.productId } else rationItems.map { if (it.productId == row.productId) it.copy(quantity = it.quantity - 1) else it } }) { Text("−") }
+                            Text(row.quantity.toString(), fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { rationItems = rationItems.map { if (it.productId == row.productId) it.copy(quantity = it.quantity + 1) else it } }) { Text("+") }
+                            TextButton(onClick = { rationItems = rationItems.filterNot { it.productId == row.productId } }) { Text("✕") }
+                        }
+                    }
+                }
+                val rationTotal = rationItems.sumOf { row -> (priceOptions[row.productId].orEmpty().firstOrNull { it.id == row.optionId }?.price ?: products.firstOrNull { it.id == row.productId }?.price ?: 0.0) * row.quantity }
+                item { Text("Estimated Total: " + money.format(rationTotal), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                item {
+                    Button(enabled = rationItems.isNotEmpty(), onClick = {
+                        var skipped = 0
+                        rationItems.forEach { row ->
+                            val p = products.firstOrNull { it.id == row.productId && it.available }
+                            val option = if (row.optionId == null) null else priceOptions[row.productId].orEmpty().firstOrNull { it.id == row.optionId }
+                            if (p == null || (row.optionId != null && option == null)) skipped++
+                            else {
+                                if (option == null) selectedOptions.remove(p.id) else selectedOptions[p.id] = option.id
+                                cart[p.id] = (cart[p.id] ?: 0) + row.quantity
+                            }
+                        }
+                        info = if (skipped > 0) skipped.toString() + " product/pack unavailable tha; baaki cart mein add hue." else "Monthly ration ke products cart mein add ho gaye."
+                        activeTab = 3
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Add Full List to Cart →") }
+                }
+                item { OutlinedButton(onClick = { rationItems = emptyList() }, enabled = rationItems.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Clear Monthly List") } }
+                item { Text("List is device par save rahegi. Har naye mahine purani list archive hogi. Price aur stock order ke waqt dobara check honge; order automatic nahi hoga.", style = MaterialTheme.typography.bodySmall) }
             }
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
