@@ -970,10 +970,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             },
             confirmButton = {
                 val rule = productPricing[detail.id]
-                val grams = customWeights[detail.id]?.toIntOrNull() ?: rule?.minGrams ?: 100
+                val minimumGrams = rule?.minGrams ?: 100
+                val maximumGrams = rule?.maxGrams
+                val stepGrams = rule?.stepGrams ?: 1
+                val grams = customWeights[detail.id]?.toIntOrNull() ?: minimumGrams
                 val validWeight = rule?.customWeightEnabled != true ||
-                    (grams >= rule.minGrams && (rule.maxGrams == null || grams <= rule.maxGrams) &&
-                        rule.stepGrams > 0 && (grams - rule.minGrams) % rule.stepGrams == 0)
+                    (grams >= minimumGrams && (maximumGrams == null || grams <= maximumGrams) &&
+                        stepGrams > 0 && (grams - minimumGrams) % stepGrams == 0)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     TextButton(onClick = { selectedProductDetail = null }) { Text("Close") }
                     Button(
