@@ -66,11 +66,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CustomerScreen(initialOrderId: String? = null) {
     val context = LocalContext.current
-    val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            query = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-        }
-    }
+
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
     val customerAccessKey = remember { (prefs.getString("order_access_key", null) ?: java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")).also { prefs.edit().putString("order_access_key", it).apply() } }
     val api = remember { StoreApi() }
@@ -88,6 +84,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val selectedOptions = remember { mutableStateMapOf<String, String>() }
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            query = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        }
+    }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(0) }
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
