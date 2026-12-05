@@ -50,7 +50,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Bulk category product availability/price/stock editor.
 - Product editor now includes SKU/barcode, purchase cost, expiry and search keywords; photo picker/upload, Hindi description generator and weight/pack/bundle pricing builder still pending.
 - [x] Category sort-order controls (up/down) and active visibility; category photo and description controls pending.
-- Banner creation now supports desktop/mobile image URLs, link, placement and sort order; gallery upload and editing existing banner details still pending.
+- [x] Banner creation and editing support title, subtitle, desktop/mobile image URLs, link, placement and sort order; gallery upload still pending (signed Release build passed).
 - [x] Offer code and start/end schedule controls; customer app filters offers by active schedule and Admin still enforces one active offer. Code validation and schedule editor usability/device verification pending.
 - [x] Admin notification history (list, refresh, mark-read and delete; signed Release build passed); delivery/recipient status still pending.
 - Barcode camera scan and counter custom items, pending-sale sync, receipts and counter history.
