@@ -44,7 +44,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Shop hours/open-close/busy settings, delivery rules and UPI settings.
 
 ### Website parity still to implement or verify in native UI
-- Admin dashboard with all website metrics and quick links.
+- [x] Admin dashboard with loaded order/product/complaint metrics, order-status breakdown and quick navigation (website-wide metrics still pending).
 - Customer directory and customer/order lookup.
 - [x] Order filters by status and live search by order number, customer name or mobile (bulk status actions still pending).
 - Bulk category product availability/price/stock editor.
