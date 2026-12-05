@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -193,9 +194,12 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  }else{
   Scaffold(topBar={TopAppBar(title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!busy){Text("Refresh")};TextButton(onClick={session=null;password=""}){Text("Logout")}})},bottomBar={NavigationBar{adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t},icon={Text(when(t){"Dashboard"->"⌂";"Orders"->"▣";"Products"->"▤";"Categories"->"▦";else->"★"})},label={Text(t)})}}}){pad->
    Column(Modifier.fillMaxSize().padding(pad)){
-    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){adminTabs.drop(5).forEach{t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(t)})}}
-    Text(message,Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=5.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-    if(loadFailed&&session!=null){Button(onClick={loadAll(session!!)},enabled=!busy,modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp)){Text(if(busy)"Loading..." else "Retry loading Admin data")}}
+    LazyRow(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(adminTabs.drop(5)){t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(t)})}}
+    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=2.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+     Text(message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary,maxLines=2)
+     if(loadFailed)TextButton(onClick={loadAll(session!!)},enabled=!busy){Text(if(busy)"Loading…" else "Retry")}
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()){
     when(tab){
      "Dashboard"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
       item{Text("Store overview",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Live snapshot from the latest loaded store data.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
@@ -451,6 +455,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Text(if(n.optBoolean("is_read"))"Read" else "Unread",style=MaterialTheme.typography.labelSmall);if(!n.optBoolean("is_read"))TextButton(onClick={updateAdminNotification("mark-read",n.optString("id"))}){Text("Mark read")};TextButton(onClick={updateAdminNotification("delete",n.optString("id"))}){Text("Delete")}}
       }}}
      }
+    }
     }
    }
   }
