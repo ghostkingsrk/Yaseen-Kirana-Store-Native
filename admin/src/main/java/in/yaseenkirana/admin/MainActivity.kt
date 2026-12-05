@@ -280,7 +280,79 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        counterSales.take(5).forEach{sale->ElevatedCard(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text("Bill #${sale.optString("counter_number")}",fontWeight=FontWeight.Bold);Text(sale.optString("customer_name").ifBlank{"Walk-in"}+" • "+sale.optString("payment_method").uppercase(Locale.US)+" • "+sale.optString("payment_status"),style=MaterialTheme.typography.bodySmall)};Text("₹${sale.optString("total")}",fontWeight=FontWeight.Bold)}}}
      }
       "Inventory"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("Inventory & Low Stock Alerts",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);OutlinedTextField(lowStockThreshold,{lowStockThreshold=it.filter(Char::isDigit).take(6)},label={Text("Low-stock threshold")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));Button(enabled=lowStockThreshold.toIntOrNull()!=null&&!busy,onClick={val ss=session!!;scope.launch{busy=true;try{withContext(Dispatchers.IO){api.adminPatch("store_inventory_settings","1",JSONObject().put("low_stock_threshold",lowStockThreshold.toInt()),ss)};message="Inventory threshold saved.";loadAll(ss)}catch(e:Exception){message=e.message?: "Threshold save failed"}finally{busy=false}}}){Text("Save threshold")}};items(products.filter{it.optDouble("stock_qty")<=(lowStockThreshold.toDoubleOrNull()?:5.0)||(!it.isNull("expires_on")&&it.optString("expires_on").isNotBlank())}){p->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(p.optString("name_hi").ifBlank{p.optString("name_en")},fontWeight=FontWeight.Bold);Text("Stock: ${p.optString("stock_qty")} • ${p.optString("unit")}");if(p.optString("expires_on").isNotBlank())Text("Expiry: ${p.optString("expires_on")}")}}}}
-     "Reports"->Column(Modifier.padding(16.dp)){val reportDateFormat=remember{java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US)};val reportMonthStart=remember{Calendar.getInstance().apply{set(Calendar.DAY_OF_MONTH,1)}};var from by remember{mutableStateOf(reportDateFormat.format(reportMonthStart.time))};var to by remember{mutableStateOf(reportDateFormat.format(Calendar.getInstance().time))};OutlinedTextField(from,{from=it},label={Text("From (YYYY-MM-DD)")});OutlinedTextField(to,{to=it},label={Text("To (YYYY-MM-DD)")});Button(onClick={scope.launch{try{report=withContext(Dispatchers.IO){api.adminSalesReport(from,to,session!!)};message="Sales report loaded"}catch(e:Exception){message=e.message?: "Report error"}}}){Text("Load Sales Report")};report?.let{data->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Sales Report Summary",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);data.keys().asSequence().toList().sorted().forEach{key->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.Top){Text(key.replace('_',' ').uppercase(Locale.US),modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium);Text(data.opt(key)?.toString()?: "—",modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold)}}}}}}
+     "Reports"->LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+      item{
+       val reportDateFormat=remember{java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US)}
+       val reportMonthStart=remember{Calendar.getInstance().apply{set(Calendar.DAY_OF_MONTH,1)}}
+       var from by remember{mutableStateOf(reportDateFormat.format(reportMonthStart.time))}
+       var to by remember{mutableStateOf(reportDateFormat.format(Calendar.getInstance().time))}
+       Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("Sales & Profit Report",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        Text("Paid online orders aur counter sales ka date-wise summary.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+         OutlinedTextField(from,{from=it},modifier=Modifier.weight(1f),label={Text("From date")},singleLine=true)
+         OutlinedTextField(to,{to=it},modifier=Modifier.weight(1f),label={Text("To date")},singleLine=true)
+        }
+        Button(enabled=!busy&&from.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))&&to.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),onClick={scope.launch{busy=true;try{report=withContext(Dispatchers.IO){api.adminSalesReport(from,to,session!!)};message="Sales report loaded"}catch(e:Exception){message=e.message?: "Report error"}finally{busy=false}}},modifier=Modifier.fillMaxWidth()){Text(if(busy)"Loading report…" else "Load Sales Report")}
+       }
+      }
+      report?.let{data->
+       item{
+        val revenue=data.optDouble("revenue",0.0)
+        val orderCount=data.optInt("order_count",0)
+        val average=data.optDouble("average_order",0.0)
+        val gross=data.optDouble("gross_profit_estimate",0.0)
+        val missing=data.optInt("missing_cost_lines",0)
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+         Text("Report: ${data.optString("from")} to ${data.optString("to")}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
+          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Paid revenue",style=MaterialTheme.typography.labelMedium);Text(money.format(revenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Paid orders",style=MaterialTheme.typography.labelMedium);Text(orderCount.toString(),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+         }
+         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
+          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Average order",style=MaterialTheme.typography.labelMedium);Text(money.format(average),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Estimated gross profit",style=MaterialTheme.typography.labelMedium);Text(money.format(gross),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=if(gross>=0)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)}}
+         }
+         ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+          Text("Revenue breakdown",fontWeight=FontWeight.Bold)
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Item revenue");Text(money.format(data.optDouble("item_revenue",0.0)))}
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Delivery revenue");Text(money.format(data.optDouble("delivery_revenue",0.0)))}
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Known product cost");Text(money.format(data.optDouble("known_cost",0.0)))}
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Lines missing purchase cost");Text(missing.toString())}
+          if(missing>0)Text("Profit estimate incomplete hai: kuch products ka purchase cost record nahi hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
+         }}
+        }
+       }
+       item{
+        val top=data.optJSONArray("top_products")?:JSONArray()
+        ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+         Text("Top products",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+         if(top.length()==0)Text("Is date range mein product sales nahi mili.",style=MaterialTheme.typography.bodySmall)
+         for(i in 0 until top.length()){
+          val p=top.optJSONObject(i)?:continue
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+           Column(Modifier.weight(1f)){Text("${i+1}. ${p.optString("product_name")}",fontWeight=FontWeight.Medium);Text("Qty: ${p.optString("quantity")}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+           Text(money.format(p.optDouble("revenue",0.0)),fontWeight=FontWeight.SemiBold)
+          }
+         }
+        }}
+       }
+       item{
+        val daily=data.optJSONArray("daily")?:JSONArray()
+        ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+         Text("Daily sales",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+         if(daily.length()==0)Text("Daily data available nahi hai.",style=MaterialTheme.typography.bodySmall)
+         for(i in 0 until daily.length()){
+          val d=daily.optJSONObject(i)?:continue
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+           Text(d.optString("report_date")+" • "+d.optString("orders")+" orders",style=MaterialTheme.typography.bodySmall)
+           Text(money.format(d.optDouble("revenue",0.0)),fontWeight=FontWeight.Medium)
+          }
+         }
+        }}
+       }
+      }
+     }
      "Reviews"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
       item{Text("Product Reviews Approval",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Completed-order customers ke reviews approve ya reject karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       item{TextButton(onClick={loadAll(session!!)}){Text("Refresh Reviews")}}
