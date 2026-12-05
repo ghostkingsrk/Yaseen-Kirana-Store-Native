@@ -747,7 +747,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val weightStep = weightRule?.stepGrams ?: 50
                             val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            if (p.stockQty <= 0) {
+                            if (p.stockQty <= 0.0) {
                                 Text("Stock khatam hai", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(enabled = customerMobile.length >= 10, onClick = {
                                     scope.launch {
