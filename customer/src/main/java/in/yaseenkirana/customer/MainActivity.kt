@@ -897,13 +897,22 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 }, modifier = Modifier.fillMaxWidth()) { Text(if (stockAlertBusyProductId == p.id) "Setting stock alert…" else if (customerMobile.length >= 10) "Notify me when back in stock" else "Stock alert ke liye My Orders mein mobile save karein") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                OutlinedButton(onClick = { selectedProductDetail = p }) { Text("View details") }
+                                OutlinedButton(onClick = { selectedProductDetail = p }, modifier = Modifier.weight(1f)) { Text("View details") }
                                 OutlinedButton(onClick = {
                                     wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
-                                }) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save") }
-                                Button(onClick = { if (p.available && p.stockQty > 0.0 && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && p.stockQty > 0.0 && weightValid) {
-                                    Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
-                                }
+                                }, modifier = Modifier.weight(1f)) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save") }
+                            }
+                            Button(
+                                onClick = {
+                                    if (p.available && p.stockQty > 0.0 && weightValid) {
+                                        cart[p.id] = (cart[p.id] ?: 0) + 1
+                                        info = "${p.nameEn} cart mein add ho gaya."
+                                    }
+                                },
+                                enabled = p.available && p.stockQty > 0.0 && weightValid,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
                             }
                             }
                         }
