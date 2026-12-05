@@ -221,6 +221,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var checkoutMessage by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
     var customerMobile by remember { mutableStateOf(prefs.getString("mobile", "") ?: "") }
+    LaunchedEffect(customerMobile) {
+        val mobile = customerMobile.filter(Char::isDigit)
+        if (mobile.length in 10..15) {
+            prefs.edit().putString("mobile", mobile).apply()
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                Thread {
+                    runCatching { api.registerFcmToken(token, role = "customer", customerMobile = mobile) }
+                }.start()
+            }
+        }
+    }
     var deliveryAddress by remember { mutableStateOf("") }
     var savedAddresses by remember { mutableStateOf(emptyList<String>()) }
     var addressMenuExpanded by remember { mutableStateOf(false) }
