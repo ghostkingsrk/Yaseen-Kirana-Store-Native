@@ -14,7 +14,7 @@ data class StoreSession(val accessToken:String,val refreshToken:String,val userI
 data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean,val stockQty:Int=0)
 data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?)
 data class StoreBanner(val id:String,val title:String?,val subtitle:String?,val imageUrl:String,val mobileImageUrl:String?,val linkUrl:String?)
-data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double)
+data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double,val code:String?=null,val startsAt:String?=null,val endsAt:String?=null)
 data class StorePriceOption(val id:String,val productId:String,val kind:String,val label:String,val weightGrams:Int?,val price:Double,val mrp:Double?)
 data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,val ratePerKg:Double?,val minGrams:Int,val maxGrams:Int?,val stepGrams:Int,val singleUnitPrice:Double?,val bundleQuantity:Int?,val bundlePrice:Double?)
 
@@ -45,8 +45,8 @@ class StoreApi {
   return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreBanner(o.getString("id"),o.optString("title").takeIf{v->v.isNotBlank()},o.optString("subtitle").takeIf{v->v.isNotBlank()},o.optString("image_url"),o.optString("mobile_image_url").takeIf{v->v.isNotBlank()},o.optString("link_url").takeIf{v->v.isNotBlank()})} }
  }
  fun offers():List<StoreOffer> {
-  val a=JSONArray(call("rest/v1/store_offers?select=id,title,description,minimum_order,is_first_order_only,offer_kind,reward_product_id,reward_price&is_active=eq.true&order=sort_order.asc"))
-  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreOffer(o.getString("id"),o.optString("title"),o.optString("description").takeIf{v->v.isNotBlank()},o.optDouble("minimum_order"),o.optBoolean("is_first_order_only"),o.optString("offer_kind"),o.optString("reward_product_id").takeIf{v->v.isNotBlank()},o.optDouble("reward_price"))} }
+  val a=JSONArray(call("rest/v1/store_offers?select=id,title,description,minimum_order,is_first_order_only,offer_kind,reward_product_id,reward_price,code,starts_at,ends_at&is_active=eq.true&order=sort_order.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreOffer(o.getString("id"),o.optString("title"),o.optString("description").takeIf{v->v.isNotBlank()},o.optDouble("minimum_order"),o.optBoolean("is_first_order_only"),o.optString("offer_kind"),o.optString("reward_product_id").takeIf{v->v.isNotBlank()},o.optDouble("reward_price"),o.optString("code").takeIf{v->v.isNotBlank()},o.optString("starts_at").takeIf{v->v.isNotBlank()},o.optString("ends_at").takeIf{v->v.isNotBlank()})} }
  }
  fun priceOptions(productId:String):List<StorePriceOption> {
   val a=JSONArray(call("rest/v1/store_product_price_options?select=id,product_id,option_kind,label,weight_grams,price,mrp&product_id=eq.$productId&is_active=eq.true&order=sort_order.asc"))
