@@ -943,6 +943,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             )
                         }
                     }
+                    if (productPricing[detail.id]?.customWeightEnabled == true) {
+                        FilterChip(
+                            selected = selectedOptions[detail.id].isNullOrBlank(),
+                            onClick = { selectedOptions.remove(detail.id) },
+                            label = { Text("Custom weight") }
+                        )
+                    }
                     productPricing[detail.id]?.takeIf { it.customWeightEnabled && it.ratePerKg != null }?.let { pricing ->
                         Text("Custom weight: " + money.format(pricing.ratePerKg!!) + " per kg • Min " + pricing.minGrams + " g" + (pricing.maxGrams?.let { " • Max " + it + " g" } ?: ""))
                         OutlinedTextField(
