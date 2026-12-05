@@ -139,7 +139,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             products = result[0] as List<StoreProduct>
             categories = result[1] as List<StoreCategory>
             banners = result[2] as List<StoreBanner>
-            offers = result[3] as List<StoreOffer>
+            val now = System.currentTimeMillis()
+            offers = (result[3] as List<StoreOffer>).filter { offer ->
+                val starts = offer.startsAt?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+                val ends = offer.endsAt?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+                (starts == null || starts <= now) && (ends == null || ends >= now)
+            }
             storeSettings = result[4] as JSONObject
             info = "${products.size} products • ${categories.size} categories"
         } catch (e: Exception) {
