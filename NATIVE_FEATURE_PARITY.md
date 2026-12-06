@@ -138,6 +138,10 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [ ] Secure saved-address/Wishlist cloud sync requires a customer identity/auth design review; recipient-level FCM delivery receipts require a server-side per-recipient logging design. Neither is represented as complete.
 
 
+## Admin notification history auto-load — 2026-12-06
+- [x] Opening the Admin Notifications tab now automatically fetches notification history instead of showing an empty state until the user manually presses Refresh. Existing loading, failure, and retry states are reused; no backend changes.
+- [ ] Signed Release build and real-device tab-entry/refresh verification pending.
+
 ## Admin pricing safety — 2026-12-06
 - [x] Pack/weight pricing editor now tracks whether existing pricing rules loaded successfully. Save Pricing remains disabled until the existing configuration fetch succeeds; a failed load shows an explicit retry action. This prevents an intermittent API failure from allowing default/empty editor values to overwrite a product's real pricing rules.
 - [ ] Signed Release build and real-device retry/save behavior verification pending.
