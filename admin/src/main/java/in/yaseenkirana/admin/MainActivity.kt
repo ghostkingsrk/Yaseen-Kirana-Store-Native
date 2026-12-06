@@ -196,9 +196,19 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
   val ss=session?:return
   scope.launch{val sorted=categories.sortedBy{it.optInt("sort_order")};val index=sorted.indexOfFirst{it.optString("id")==row.optString("id")};val target=index+direction;if(index<0||target !in sorted.indices)return@launch;val other=sorted[target];try{withContext(Dispatchers.IO){api.adminPatch("store_categories",row.optString("id"),JSONObject().put("sort_order",other.optInt("sort_order")),ss);api.adminPatch("store_categories",other.optString("id"),JSONObject().put("sort_order",row.optInt("sort_order")),ss)};loadAll(ss)}catch(e:Exception){message=e.message?: "Category order update failed"}}
  }
+ fun shouldNotifyCustomerForStatus(status:String)=status in setOf("accepted","revised","cancelled","rejected")
+ suspend fun notifyCustomerForStatus(id:String,status:String,s:StoreSession):Boolean {
+  if(!shouldNotifyCustomerForStatus(status))return true
+  return runCatching{withContext(Dispatchers.IO){api.sendOrderStatusNotification(id,s)}}.isSuccess
+ }
  fun runOrderAction(order:JSONObject,status:String){
   val s=session?:return;val id=order.optString("id")
-  scope.launch{busy=true;try{withContext(Dispatchers.IO){api.adminUpdateOrderStatus(id,status,s);api.sendOrderStatusNotification(id,s)};message="Order #${order.optString("order_number")} updated: $status";loadAll(s)}catch(e:Exception){message=e.message?: "Order update nahi hua";busy=false}}
+  scope.launch{busy=true;try{
+   withContext(Dispatchers.IO){api.adminUpdateOrderStatus(id,status,s)}
+   val notified=notifyCustomerForStatus(id,status,s)
+   message=if(shouldNotifyCustomerForStatus(status)&&!notified) "Order #${order.optString("order_number")} updated, but customer notification could not be sent." else "Order #${order.optString("order_number")} updated: $status"
+   loadAll(s)
+  }catch(e:Exception){message=e.message?: "Order update nahi hua"}finally{busy=false}}
  }
  LaunchedEffect(sessionRestoreAttempt){
   val savedRefreshToken=secureSessionPrefs.getString("refresh_token",null)
@@ -310,19 +320,19 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        Button(enabled=!busy&&selectedOrderIds.isNotEmpty()&&orders.any{it.optString("id") in selectedOrderIds&&it.optString("order_status")=="new"},onClick={
         val s=session?:return@Button
         val targets=orders.filter{it.optString("id") in selectedOrderIds&&it.optString("order_status")=="new"}
-        scope.launch{busy=true;try{withContext(Dispatchers.IO){targets.forEach{o->api.adminUpdateOrderStatus(o.optString("id"),"accepted",s);api.sendOrderStatusNotification(o.optString("id"),s)}};selectedOrderIds=emptySet();message=targets.size.toString()+" new orders accepted.";loadAll(s)}catch(e:Exception){message=e.message?: "Bulk accept failed";busy=false}}
+        scope.launch{busy=true;var notificationFailures=0;try{targets.forEach{o->withContext(Dispatchers.IO){api.adminUpdateOrderStatus(o.optString("id"),"accepted",s)};if(!notifyCustomerForStatus(o.optString("id"),"accepted",s))notificationFailures++};selectedOrderIds=emptySet();message=targets.size.toString()+" new orders accepted."+(if(notificationFailures>0)" $notificationFailures customer notifications failed." else "");loadAll(s)}catch(e:Exception){message=e.message?: "Bulk accept failed";loadAll(s)}finally{busy=false}}
        },modifier=Modifier.fillMaxWidth()){Text("Accept selected new orders")}
        val advanceTargets=orders.filter{o->o.optString("id") in selectedOrderIds&&when(o.optString("order_status")){"new","accepted","processing"->true;else->false}}
        val deliveryCount=advanceTargets.count{it.optString("order_status")=="processing"&&it.optString("order_type")=="home_delivery"}
        val pickupCount=advanceTargets.count{it.optString("order_status")=="processing"&&it.optString("order_type")=="pickup"}
        OutlinedButton(enabled=!busy&&advanceTargets.isNotEmpty(),onClick={
         val s=session?:return@OutlinedButton
-        scope.launch{busy=true;var changed=0;try{
-         withContext(Dispatchers.IO){advanceTargets.forEach{o->
+        scope.launch{busy=true;var changed=0;var notificationFailures=0;try{
+         advanceTargets.forEach{o->
           val next=when(o.optString("order_status")){"new"->"accepted";"accepted"->"processing";"processing"->if(o.optString("order_type")=="home_delivery")"out_for_delivery" else "completed";else->null}
-          if(next!=null){api.adminUpdateOrderStatus(o.optString("id"),next,s);api.sendOrderStatusNotification(o.optString("id"),s);changed++}
-         }}
-         selectedOrderIds=emptySet();message="${changed} selected orders advanced. Delivery: ${deliveryCount} sent out, pickup: ${pickupCount} completed.";loadAll(s)
+          if(next!=null){withContext(Dispatchers.IO){api.adminUpdateOrderStatus(o.optString("id"),next,s)};if(!notifyCustomerForStatus(o.optString("id"),next,s))notificationFailures++;changed++}
+         }
+         selectedOrderIds=emptySet();message="${changed} selected orders advanced. Delivery: ${deliveryCount} sent out, pickup: ${pickupCount} completed."+(if(notificationFailures>0)" $notificationFailures customer notifications failed." else "");loadAll(s)
         }catch(e:Exception){message="${changed} orders updated before error: ${e.message?: "Bulk advance failed"}";loadAll(s)}
         finally{busy=false}
        }
