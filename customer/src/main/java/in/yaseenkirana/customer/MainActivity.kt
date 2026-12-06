@@ -291,14 +291,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var customerMobile by remember { mutableStateOf(prefs.getString("mobile", "") ?: "") }
     LaunchedEffect(customerMobile) {
         val mobile = customerMobile.filter(Char::isDigit)
-        if (mobile.length in 10..15) {
-            prefs.edit().putString("mobile", mobile).apply()
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                Thread {
-                    runCatching { api.registerFcmToken(token, role = "customer", customerMobile = mobile) }
-                }.start()
-            }
-        }
+        if (mobile.length in 10..15) prefs.edit().putString("mobile", mobile).apply()
     }
     var deliveryAddress by remember { mutableStateOf("") }
     var savedAddresses by remember { mutableStateOf(emptyList<String>()) }
@@ -1236,9 +1229,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     if (orderType == "home_delivery" && deliveryAddress.trim().isBlank()) { checkoutMessage = "Home delivery ke liye address zaroori hai."; return@Button }
                     if (orderType == "pickup" && pickupTime.trim().isBlank()) { checkoutMessage = "Pickup ka expected time enter karein."; return@Button }
                     prefs.edit().putString("mobile", cleanMobile).apply()
-                    FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                        Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = cleanMobile) } }.start()
-                    }
                     checkoutBusy = true
                     checkoutMessage = ""
                     scope.launch {
@@ -1266,8 +1256,22 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val result = withContext(Dispatchers.IO) {
                                 val placed = api.placeOrder(payload)
                                 val orderId = placed.optString("order_id")
-                                if (orderId.isNotBlank()) api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                if (orderId.isNotBlank()) {
+                                    api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                    prefs.edit().putString("last_order_id", orderId).apply()
+                                }
                                 placed
+                            }
+                            val registeredOrderId = result.optString("order_id")
+                            if (registeredOrderId.isNotBlank()) {
+                                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                                    Thread {
+                                        runCatching {
+                                            api.registerFcmToken(token, role = "customer", customerMobile = cleanMobile,
+                                                orderId = registeredOrderId, accessKey = customerAccessKey)
+                                        }.onSuccess { prefs.edit().remove("pending_fcm_token").apply() }
+                                    }.start()
+                                }
                             }
                             if (paymentMethod == "upi") {
                                 val upiUri = Uri.Builder().scheme("upi").authority("pay")
