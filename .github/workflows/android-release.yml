@@ -59,7 +59,7 @@ jobs:
           AAPT=$ANDROID_HOME/build-tools/35.0.0/aapt
           $APKSIGNER verify --verbose "$CUSTOMER_APK"
           $APKSIGNER verify --verbose "$ADMIN_APK"
-          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='12' versionName='1.1.1'"
+          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='13' versionName='1.1.2'"
           $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='12' versionName='1.1.1'"
           CUSTOMER_CERT=$($APKSIGNER verify --print-certs "$CUSTOMER_APK" | grep 'Signer #1 certificate SHA-256 digest')
           ADMIN_CERT=$($APKSIGNER verify --print-certs "$ADMIN_APK" | grep 'Signer #1 certificate SHA-256 digest')
