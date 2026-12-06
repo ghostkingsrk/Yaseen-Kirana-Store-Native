@@ -124,11 +124,30 @@ class StoreApi {
   call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()); return JSONObject().put("ok",true)
  }
  fun adminUpdateOrderStatus(id:String,status:String,session:StoreSession):JSONObject {
-  val body=JSONObject().put("order_status",status)
-  call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()); return JSONObject().put("ok",true)
+  require(status in setOf("new","accepted","processing","out_for_delivery","completed","cancelled")) { "Invalid order status." }
+  val request=Request.Builder()
+   .url("${StoreConfig.SUPABASE_URL}/rest/v1/store_orders?id=eq.$id")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer ${session.accessToken}")
+   .addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
+   .addHeader("Prefer","return=representation")
+   .patch(JSONObject().put("order_status",status).toString().toRequestBody(jsonType))
+   .build()
+  http.newCall(request).execute().use { response ->
+   val raw=response.body?.string().orEmpty()
+   if(!response.isSuccessful) throw IOException("Order status API ${response.code}: $raw")
+   val rows=runCatching { JSONArray(raw) }.getOrElse { throw IOException("Order status response invalid: $raw") }
+   val updated=rows.optJSONObject(0) ?: throw IOException("Order status save nahi hua: server ne koi matching order update nahi kiya. Please refresh and retry.")
+   val saved=updated.optString("order_status")
+   if(saved!=status) throw IOException("Order status mismatch: expected $status but server returned $saved.")
+   return JSONObject().put("ok",true).put("order_status",saved).put("order",updated)
+  }
  }
- fun adminEditBill(id:String,items:JSONArray,reason:String,session:StoreSession)=
-  adminRpc("admin_edit_store_order_bill",session,JSONObject().put("p_order_id",id).put("p_items",items).put("p_reason",reason))
+ fun adminEditBill(id:String,items:JSONArray,reason:String,session:StoreSession):JSONObject {
+  val result=adminRpc("admin_edit_store_order_bill",session,JSONObject().put("p_order_id",id).put("p_items",items).put("p_reason",reason))
+  if(!result.optBoolean("ok")) throw IOException(result.optString("error").ifBlank { "Server ne bill update confirm nahi kiya." })
+  return result
+ }
  fun sendCampaign(title:String,body:String,session:StoreSession)=
   JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","campaign").put("title",title).put("body",body).toString()))
  fun sendOrderCreatedNotification(id:String):JSONObject =
