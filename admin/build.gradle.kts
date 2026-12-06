@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 val ks=System.getenv("ANDROID_KEYSTORE_PATH")
 android {
  namespace="com.yaseen.kirana.admin"; compileSdk=35
- defaultConfig { applicationId="in.yaseenkirana.admin"; minSdk=24; targetSdk=35; versionCode=12; versionName="1.1.1" }
+ defaultConfig { applicationId="in.yaseenkirana.admin"; minSdk=24; targetSdk=35; versionCode=13; versionName="1.1.2" }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget="17" }; buildFeatures { compose=true }
  if(!ks.isNullOrBlank()) signingConfigs.create("release") { storeFile=file(ks); storePassword=System.getenv("ANDROID_KEYSTORE_PASSWORD"); keyAlias=System.getenv("ANDROID_KEY_ALIAS"); keyPassword=System.getenv("ANDROID_KEY_PASSWORD") }
  buildTypes { getByName("release") { isMinifyEnabled=false; if(!ks.isNullOrBlank()) signingConfig=signingConfigs.getByName("release") } }
