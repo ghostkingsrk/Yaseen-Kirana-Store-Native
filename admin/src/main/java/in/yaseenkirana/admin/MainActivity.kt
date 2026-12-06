@@ -163,14 +163,14 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  }
  fun loadAdminNotifications(s:StoreSession){
   if(adminNotificationsLoading)return
+  adminNotificationsLoading=true
+  adminNotificationsError=false
   scope.launch{
-   adminNotificationsLoading=true;adminNotificationsError=false
    try{
     val response=withContext(Dispatchers.IO){api.adminNotifications(s)}
     val rows=response.optJSONArray("notifications")?:JSONArray()
     adminNotifications=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
-    message=if(adminNotifications.isEmpty())"Abhi notification history khaali hai." else "Notification history updated."
-   }catch(e:Exception){adminNotificationsError=true;message=e.message?: "Notification history load nahi hui"}
+   }catch(e:Exception){adminNotificationsError=true}
    finally{adminNotificationsLoading=false}
   }
  }
