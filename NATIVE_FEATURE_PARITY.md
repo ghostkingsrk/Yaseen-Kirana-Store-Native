@@ -116,3 +116,12 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [ ] Admin recipient-by-recipient FCM delivery status still requires a reviewed per-recipient delivery-log schema and matching Edge Function changes. Existing `store_fcm_events` records aggregate sent/failed counts only; they cannot truthfully identify which customer received a message.
 - [ ] Systematic per-section loading/error/retry states across every remaining Customer and Admin screen are still pending; current global/per-feature retry handling remains as implemented.
 - [ ] Release build for this coordinated source update and on-device testing are pending.
+
+## Follow-up implementation — 2026-12-06
+- [x] Customer checkout now offers an OpenStreetMap pin picker for home delivery. The selected map center is attached to the order's customer latitude/longitude fields; manually editing the address clears stale coordinates.
+- [x] Saved delivery addresses now retain their map latitude/longitude locally on the device. Selecting a saved address restores its saved pin; removing or updating an address also updates its coordinate record.
+- [x] Admin offer creation editor now includes India-time ISO date/time examples and Start now / End in 24 hours / Clear dates shortcuts. Start/end parsing and chronological validation run before save.
+- [x] Release compile diagnostics were inspected and the nullable bundle/expiry smart-cast and Admin counter-pricing expression errors were patched. The next Actions run must confirm compilation.
+- [ ] Saved-address cloud sync and Wishlist cloud sync remain blocked on a secure customer identity and authorization design; local-only storage must not be presented as cross-device sync.
+- [ ] Recipient-level FCM delivery status remains blocked on a reviewed per-recipient delivery log and server-side sender changes.
+- [ ] Latest signed release build and real-device verification remain pending.
