@@ -981,7 +981,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("View Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (detail.descriptionHi.isNotBlank()) Text(detail.descriptionHi)
-                            if (!detail.expiresOn.isNullOrBlank()) {
+                            detail.expiresOn?.takeIf { it.isNotBlank() }?.let { expiryDate ->
                                 HorizontalDivider()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("Expiry date", color = MaterialTheme.colorScheme.onSurfaceVariant)
