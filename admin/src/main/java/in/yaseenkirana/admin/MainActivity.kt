@@ -100,6 +100,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AdminScreen(initialOrderId:String?=null){
  val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri}
+ val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
  val secureSessionPrefs=remember(context){
   val masterKey=MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
   EncryptedSharedPreferences.create(context,"admin_secure_session",masterKey,
@@ -228,6 +229,18 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    message=if(shouldNotifyCustomerForStatus(status)&&!notified) "Order #${order.optString("order_number")} updated, but customer notification could not be sent." else "Order #${order.optString("order_number")} updated: $status"
    loadAll(s)
   }catch(e:Exception){message=e.message?: "Order update nahi hua"}finally{busy=false}}
+ }
+ DisposableEffect(lifecycleOwner,session?.userId,session?.accessToken){
+  val activeSession=session
+  val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+   if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME&&activeSession!=null){
+    FirebaseMessaging.getInstance().token.addOnSuccessListener{token->
+     scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(token,role="admin",session=activeSession)}}}
+    }
+   }
+  }
+  lifecycleOwner.lifecycle.addObserver(observer)
+  onDispose{lifecycleOwner.lifecycle.removeObserver(observer)}
  }
  LaunchedEffect(sessionRestoreAttempt){
   val savedRefreshToken=secureSessionPrefs.getString("refresh_token",null)
