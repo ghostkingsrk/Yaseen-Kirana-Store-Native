@@ -1,6 +1,6 @@
 # Yaseen Kirana Store Native — Project Handover
 
-Last verified: 2026-12-06
+Last updated: 2026-12-06
 Active repository: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native
 Active branch: `kotlin-feature-parity`
 
@@ -23,10 +23,11 @@ Active branch: `kotlin-feature-parity`
 - Customer and Admin release APKs are built by GitHub Actions. Keep both APKs signed with the existing configured release key.
 
 ## Latest verified repository/build state
-- Branch HEAD at handover creation: `5c7285524cd4c934f9f4f5c596e2aa88fdc6c0c2` — “Verify native release 1.1.1”.
+- Previous baseline: `5c7285524cd4c934f9f4f5c596e2aa88fdc6c0c2` — “Verify native release 1.1.1”.
+- Step 6 changes now committed: `00331f784539dc07e98f9f3cc439a83759d437a3` (customer pack/custom-weight selector UI), `308f23da41a2076cf8af6be75af318664339421e` (customer version bump), `bee4c2a9ff6216efcd3bc97623a1de5136fbcac8` (admin version bump).
 - GitHub Actions run: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/actions/runs/47653315329
 - Run status: completed, conclusion: success.
-- Release version: `versionCode=12`, `versionName=1.1.1` for both apps.
+- Latest source release target: `versionCode=13`, `versionName=1.1.2` for both apps. The previous 1.1.1 CI run remains successful; the 1.1.2 build must be checked after the latest push.
 - CI verified APK signatures, package IDs, and version metadata. This does not replace installing/testing both APKs on a physical phone.
 - APK artifacts are associated with the run above; check the run's current artifact availability before sharing links.
 
@@ -40,7 +41,7 @@ Active branch: `kotlin-feature-parity`
 - Customer map pin selection at checkout and local saved-address coordinate persistence. Cloud saved-address sync is not implemented.
 - Monthly ration local persistence guard/archive behavior.
 - Customer pricing load uses bounded concurrency batches.
-- Customer product list/detail source includes View details, wishlist, Add to Cart/Add more count, pack options, custom weight, and reviews. Prior phone reports said Add to Cart/details/options were missing or incomplete; source presence is not proof the UI works on device.
+- Customer product list/detail source includes View details, wishlist, Add to Cart/Add more count, pack options, custom weight, and reviews. Step 6 made pack choices visible as horizontal selectable chips on product cards, added a clearly visible Custom weight chip, and shows the grams input only when custom weight is selected. Physical-device confirmation is still pending.
 - Admin refresh isolates multiple data sections and uses a separate loading state; previous phone report described Retry loading admin data and half-screen layout. Device verification is still pending.
 
 ## Known device-test status / unresolved reports
@@ -63,7 +64,7 @@ The user installed earlier APKs and reported:
 
 ## Step tracking
 - Steps 1–5: reported completed in the ongoing project conversation; retain their implementation history in Git.
-- Step 6: active/in progress at the time this handover was created. The 1.1.1 release CI build is successful, but known customer/admin issues and physical-device checks remain. Do not declare Step 6 fully complete until its agreed implementation scope is actually closed.
+- Step 6: active/in progress. Customer pack/custom-weight selector visibility was improved in source; both apps were bumped to 1.1.2. Wait for and inspect the latest CI build. Admin half-screen/retry report and all physical-device checks remain unresolved; do not declare Step 6 complete yet.
 - Next step: continue Step 6 from the remaining engineering list above; only move to Step 7 after Step 6 completion is supported by code review, successful build, and the relevant device-test results.
 
 ## New-chat starter
