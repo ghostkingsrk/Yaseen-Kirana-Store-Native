@@ -875,7 +875,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     Text("Bundle offer: ${bundleQty} pieces • Save ${money.format(saving)} (${percent}% off)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                 }
                             }
-                            productPricing[p.id]?.takeIf { (it.mode == "quantity" || it.mode == "bundle") && it.singleUnitPrice != null && it.bundleQuantity != null && it.bundleQuantity > 1 && it.bundlePrice != null }?.let { pricing ->
+                            productPricing[p.id]?.takeIf { (it.mode == "quantity" || it.mode == "bundle") && it.singleUnitPrice != null && it.bundleQuantity != null && it.bundleQuantity!! > 1 && it.bundlePrice != null }?.let { pricing ->
                                 val single = pricing.singleUnitPrice!!
                                 val count = pricing.bundleQuantity!!
                                 val bundle = pricing.bundlePrice!!
