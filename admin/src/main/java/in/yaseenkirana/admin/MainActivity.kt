@@ -488,6 +488,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    }
   }
  }
+ LaunchedEffect(tab,session?.userId){if(tab=="Notifications")session?.let{loadAdminNotifications(it)}}
  LaunchedEffect(selectedOrder?.optString("id")){val arr=selectedOrder?.optJSONArray("items")?:JSONArray();billDraft=(0 until arr.length()).mapNotNull{arr.optJSONObject(it)?.let{v->JSONObject(v.toString())}}}
  LaunchedEffect(trackingOrderId,orders){if(trackingOrderId!=null&&orders.none{it.optString("id")==trackingOrderId&&it.optString("order_status")=="out_for_delivery"})trackingOrderId=null}
  DisposableEffect(trackingOrderId,session){val id=trackingOrderId;val s=session;var listener:LocationListener?=null;val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager;if(id!=null&&s!=null&&ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){listener=object:LocationListener{override fun onLocationChanged(location:Location){scope.launch{runCatching{withContext(Dispatchers.IO){api.adminUpdateDeliveryLocation(id,location.latitude,location.longitude,s)}}}}};runCatching{lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,15000L,15f,listener!!)} };onDispose{listener?.let{runCatching{lm.removeUpdates(it)}}}}
