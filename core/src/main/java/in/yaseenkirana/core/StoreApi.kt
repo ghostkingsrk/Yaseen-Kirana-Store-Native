@@ -19,7 +19,7 @@ data class StorePriceOption(val id:String,val productId:String,val kind:String,v
 data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,val ratePerKg:Double?,val minGrams:Int,val maxGrams:Int?,val stepGrams:Int,val singleUnitPrice:Double?,val bundleQuantity:Int?,val bundlePrice:Double?)
 
 class StoreApi {
- private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
+ private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(45,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
  private val jsonType="application/json; charset=utf-8".toMediaType()
  private fun call(path:String,token:String?=null,method:String="GET",body:String?=null):String {
   val b=Request.Builder().url("${StoreConfig.SUPABASE_URL}/$path").addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY).addHeader("Authorization","Bearer ${token?:StoreConfig.SUPABASE_PUBLISHABLE_KEY}").addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
