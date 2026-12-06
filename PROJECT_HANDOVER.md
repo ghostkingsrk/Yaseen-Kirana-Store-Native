@@ -25,11 +25,10 @@ Active branch: `kotlin-feature-parity`
 ## Latest verified repository/build state
 - Previous baseline: `5c7285524cd4c934f9f4f5c596e2aa88fdc6c0c2` — “Verify native release 1.1.1”.
 - Step 6 changes now committed: `00331f784539dc07e98f9f3cc439a83759d437a3` (customer pack/custom-weight selector UI), `308f23da41a2076cf8af6be75af318664339421e` (customer version bump), `bee4c2a9ff6216efcd3bc97623a1de5136fbcac8` (admin version bump).
-- GitHub Actions run: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/actions/runs/47653315329
-- Run status: completed, conclusion: success.
-- Latest source release target: `versionCode=13`, `versionName=1.1.2` for both apps. The previous 1.1.1 CI run remains successful; the 1.1.2 build must be checked after the latest push.
-- CI verified APK signatures, package IDs, and version metadata. This does not replace installing/testing both APKs on a physical phone.
-- APK artifacts are associated with the run above; check the run's current artifact availability before sharing links.
+- Previous 1.1.1 baseline run: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/actions/runs/47653315329 (success).
+- 1.1.2 run `47655936148` completed with failure at the APK metadata verification step, not compilation or signing. Logs confirm both release APKs compiled and signed; customer metadata matched 1.1.2, but the workflow still expected Admin 1.1.1/versionCode 12, so artifact upload was skipped.
+- Fixed the stale Admin metadata assertion in `.github/workflows/android-release.yml` in commit `793f2e24700040f68a2215deae92d8fe6b6bba9c`. Both modules are configured for versionCode 13/versionName 1.1.2.
+- A fresh workflow run from this fix must complete before distributing APKs. CI verification does not replace installing/testing both APKs on a physical phone.
 
 ## Implemented work already present (re-check latest source before changing)
 - Supabase session refresh support in Core.
@@ -64,7 +63,7 @@ The user installed earlier APKs and reported:
 
 ## Step tracking
 - Steps 1–5: reported completed in the ongoing project conversation; retain their implementation history in Git.
-- Step 6: active/in progress. Customer pack/custom-weight selector visibility was improved in source; both apps were bumped to 1.1.2, and the workflow's APK metadata assertions were updated from 1.1.1 to 1.1.2. The latest CI run must pass before distributing APKs. Admin half-screen/retry report and all physical-device checks remain unresolved; do not declare Step 6 complete yet.
+- Step 6: active/in progress. Customer pack/custom-weight selector visibility was improved in source. Both apps are 1.1.2 (versionCode 13). The latest failed CI run exposed a stale Admin version assertion; this was corrected in commit `793f2e24700040f68a2215deae92d8fe6b6bba9c`, and its new workflow run must be checked. Admin half-screen/retry report remains unresolved: current source uses a Scaffold with a weighted content Box and no obvious fixed half-height constraint; do not apply a speculative layout patch. Continue tracing window insets/theme/layout and the failed-section UI. User has confirmed they tested and ticked off the checks that passed; do not ask them to repeat passed checks. All physical-device checks not marked passed by the user remain open.
 - Next step: continue Step 6 from the remaining engineering list above; only move to Step 7 after Step 6 completion is supported by code review, successful build, and the relevant device-test results.
 
 ## New-chat starter
