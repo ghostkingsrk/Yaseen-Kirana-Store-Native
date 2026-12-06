@@ -204,17 +204,26 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
     LaunchedEffect(products, pricingRetry) {
         if (products.isNotEmpty()) {
-            val optionResults = withContext(Dispatchers.IO) {
-                products.map { product -> product.id to runCatching { api.priceOptions(product.id) } }
-            }
+            // Fetch pricing in small concurrent batches: much faster than one request per
+            // product in sequence, without flooding Supabase when the catalog is large.
             val pricingResults = withContext(Dispatchers.IO) {
-                products.map { product -> product.id to runCatching { api.productPricing(product.id) } }
+                products.chunked(6).flatMap { batch ->
+                    coroutineScope {
+                        batch.map { product ->
+                            async(Dispatchers.IO) {
+                                val options = runCatching { api.priceOptions(product.id) }
+                                val pricing = runCatching { api.productPricing(product.id) }
+                                Triple(product.id, options, pricing)
+                            }
+                        }.awaitAll()
+                    }
+                }
             }
-            val loaded = optionResults.associate { (id, result) -> id to result.getOrDefault(emptyList()) }
-            val pricing = pricingResults.mapNotNull { (id, result) -> result.getOrNull()?.let { id to it } }.toMap()
+            val loaded = pricingResults.associate { (id, options, _) -> id to options.getOrDefault(emptyList()) }
+            val pricing = pricingResults.mapNotNull { (id, _, result) -> result.getOrNull()?.let { id to it } }.toMap()
             priceOptions = loaded
             productPricing = pricing
-            pricingLoadError = optionResults.any { it.second.isFailure } || pricingResults.any { it.second.isFailure }
+            pricingLoadError = pricingResults.any { it.second.isFailure || it.third.isFailure }
             loaded.forEach { (productId, options) ->
                 if (selectedOptions[productId].isNullOrBlank() && options.isNotEmpty()) selectedOptions[productId] = options.first().id
             }
