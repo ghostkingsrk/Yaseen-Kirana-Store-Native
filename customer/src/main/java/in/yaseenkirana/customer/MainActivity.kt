@@ -282,6 +282,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
     var deliveryAddress by remember { mutableStateOf("") }
     var savedAddresses by remember { mutableStateOf(emptyList<String>()) }
+    var savedAddressLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var newAddressLabel by remember { mutableStateOf("Home") }
     var selectedSavedAddress by remember { mutableStateOf<String?>(null) }
     var addressMenuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -289,6 +291,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             val stored = JSONArray(prefs.getString("saved_addresses", "[]") ?: "[]")
             (0 until stored.length()).mapNotNull { stored.optString(it).takeIf(String::isNotBlank) }
         }.getOrDefault(emptyList())
+        savedAddressLabels = runCatching {
+            val stored = JSONObject(prefs.getString("saved_address_labels", "{}") ?: "{}")
+            buildMap { stored.keys().forEach { key -> put(key, stored.optString(key).ifBlank { "Other" }) } }
+        }.getOrDefault(emptyMap())
     }
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
@@ -1041,12 +1047,19 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Use current location") }
+                        Text("Address label")
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Home", "Work", "Other").forEach { label ->
+                                FilterChip(selected = newAddressLabel == label, onClick = { newAddressLabel = label }, label = { Text(label) })
+                            }
+                        }
                         if (savedAddresses.isNotEmpty()) {
                             Box {
                                 TextButton(onClick = { addressMenuExpanded = true }) { Text("Choose saved address (${savedAddresses.size})") }
                                 DropdownMenu(expanded = addressMenuExpanded, onDismissRequest = { addressMenuExpanded = false }) {
                                     savedAddresses.forEach { address ->
-                                        DropdownMenuItem(text = { Text(address, maxLines = 2) }, onClick = {
+                                        DropdownMenuItem(text = { Column { Text(savedAddressLabels[address] ?: "Other", fontWeight = FontWeight.SemiBold); Text(address, maxLines = 2, style = MaterialTheme.typography.bodySmall) } }, onClick = {
+                                            newAddressLabel = savedAddressLabels[address] ?: "Other"
                                             deliveryAddress = address
                                             selectedSavedAddress = address
                                             addressMenuExpanded = false
@@ -1054,6 +1067,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                             TextButton(onClick = {
                                                 savedAddresses = savedAddresses.filterNot { it == address }
                                                 prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                                savedAddressLabels = savedAddressLabels - address
+                                                prefs.edit().putString("saved_address_labels", JSONObject(savedAddressLabels).toString()).apply()
                                                 if (deliveryAddress == address) deliveryAddress = ""
                                                 if (selectedSavedAddress == address) selectedSavedAddress = null
                                             }) { Text("Remove") }
@@ -1067,7 +1082,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             onClick = {
                                 val address = deliveryAddress.trim()
                                 savedAddresses = (savedAddresses + address).takeLast(10)
-                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                savedAddressLabels = (savedAddressLabels + (address to newAddressLabel)).filterKeys { it in savedAddresses }
+                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).putString("saved_address_labels", JSONObject(savedAddressLabels).toString()).apply()
                                 selectedSavedAddress = null
                                 checkoutMessage = "Address is saved on this device."
                             },
@@ -1078,7 +1094,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val oldAddress = selectedSavedAddress
                                 val updatedAddress = deliveryAddress.trim()
                                 savedAddresses = savedAddresses.map { if (it == oldAddress) updatedAddress else it }.distinct().takeLast(10)
-                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                savedAddressLabels = (savedAddressLabels - (oldAddress ?: "") + (updatedAddress to newAddressLabel)).filterKeys { it in savedAddresses }
+                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).putString("saved_address_labels", JSONObject(savedAddressLabels).toString()).apply()
                                 selectedSavedAddress = updatedAddress
                                 checkoutMessage = "Saved address updated on this device."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Update selected saved address") }
