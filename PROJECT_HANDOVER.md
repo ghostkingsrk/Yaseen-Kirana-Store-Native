@@ -64,7 +64,7 @@ The user installed earlier APKs and reported:
 
 ## Step tracking
 - Steps 1–5: reported completed in the ongoing project conversation; retain their implementation history in Git.
-- Step 6: active/in progress. Customer pack/custom-weight selector visibility was improved in source; both apps were bumped to 1.1.2. Wait for and inspect the latest CI build. Admin half-screen/retry report and all physical-device checks remain unresolved; do not declare Step 6 complete yet.
+- Step 6: active/in progress. Customer pack/custom-weight selector visibility was improved in source; both apps were bumped to 1.1.2, and the workflow's APK metadata assertions were updated from 1.1.1 to 1.1.2. The latest CI run must pass before distributing APKs. Admin half-screen/retry report and all physical-device checks remain unresolved; do not declare Step 6 complete yet.
 - Next step: continue Step 6 from the remaining engineering list above; only move to Step 7 after Step 6 completion is supported by code review, successful build, and the relevant device-test results.
 
 ## New-chat starter
