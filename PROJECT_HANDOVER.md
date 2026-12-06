@@ -26,14 +26,17 @@ Active branch: `kotlin-feature-parity`
 - Previous baseline: `5c7285524cd4c934f9f4f5c596e2aa88fdc6c0c2` — “Verify native release 1.1.1”.
 - Step 6 changes now committed: `00331f784539dc07e98f9f3cc439a83759d437a3` (customer pack/custom-weight selector UI), `308f23da41a2076cf8af6be75af318664339421e` (customer version bump), `bee4c2a9ff6216efcd3bc97623a1de5136fbcac8` (admin version bump).
 - Previous 1.1.1 baseline run: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/actions/runs/47653315329 (success).
-- 1.1.2 run `47655936148` completed with failure at the APK metadata verification step, not compilation or signing. Logs confirm both release APKs compiled and signed; customer metadata matched 1.1.2, but the workflow still expected Admin 1.1.1/versionCode 12, so artifact upload was skipped.
-- Fixed the stale Admin metadata assertion in `.github/workflows/android-release.yml` in commit `793f2e24700040f68a2215deae92d8fe6b6bba9c`. Both modules are configured for versionCode 13/versionName 1.1.2.
-- A fresh workflow run from this fix must complete before distributing APKs. CI verification does not replace installing/testing both APKs on a physical phone.
+- Step 6 release run `47657104455` completed successfully: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/actions/runs/47657104455
+- The successful run includes the stale Admin metadata assertion fix, Customer/Admin versionCode 13 and versionName 1.1.2, Admin dashboard request concurrency limit, order-status notification gating, removal of delivery-completion push, and coarse/network delivery location support.
+- CI completed Customer and Admin release compilation, decoded the configured existing signing key, built both signed APKs, verified APK signatures/package IDs/version/Firebase service configuration, and uploaded artifacts.
+- CI success does not replace installing/testing both APKs on a physical phone. Do not claim FCM delivery, Play Protect, or UI behavior is device-verified.
 
 ## Implemented work already present (re-check latest source before changing)
 - Supabase session refresh support in Core.
 - Admin encrypted refresh-token persistence, session restoration on launch, token rotation, logout clearing, and retry behavior for transient restore failures.
 - Customer FCM token registration is gated by secure order-access proof; the `yaseen-fcm` Edge Function verifies the order/mobile/access-key hash before accepting Android customer token registration. No schema change was made for this gate.
+- Admin order status pushes are now sent only after successful transitions to accepted, revised, cancelled, or rejected; push failure is isolated from the successful order update. Bulk actions follow the same rule. OTP completion no longer sends a redundant completion push.
+- Admin delivery tracking accepts either fine or coarse permission and listens to enabled GPS and network location providers.
 - Admin dashboard metrics: today's orders, unique customers represented by loaded orders, completed-order sales, counter sales separately, and average completed order value.
 - Admin offer code normalization/validation and schedule editing shortcuts/validation.
 - Customer wishlist local persistence, item count, clear confirmation, and Android share chooser. Cloud wishlist sync is not implemented.
