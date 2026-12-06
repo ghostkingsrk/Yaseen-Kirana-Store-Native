@@ -120,6 +120,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var rationOptionId by remember { mutableStateOf("") }
     var rationQuantity by remember { mutableStateOf("1") }
     val rationMonth = remember { java.text.SimpleDateFormat("yyyy-MM", Locale.US).format(java.util.Date()) }
+    var rationLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val savedMonth = prefs.getString("monthly_ration_month", rationMonth) ?: rationMonth
         val saved = runCatching { JSONArray(prefs.getString("monthly_ration_items", "[]") ?: "[]") }.getOrDefault(JSONArray())
@@ -136,11 +137,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             }
         }
+        rationLoaded = true
     }
-    LaunchedEffect(rationItems) {
-        val json = JSONArray()
-        rationItems.forEach { row -> json.put(JSONObject().put("product_id", row.productId).put("option_id", row.optionId ?: JSONObject.NULL).put("quantity", row.quantity)) }
-        prefs.edit().putString("monthly_ration_month", rationMonth).putString("monthly_ration_items", json.toString()).apply()
+    LaunchedEffect(rationItems, rationLoaded) {
+        if (rationLoaded) {
+            val json = JSONArray()
+            rationItems.forEach { row -> json.put(JSONObject().put("product_id", row.productId).put("option_id", row.optionId ?: JSONObject.NULL).put("quantity", row.quantity)) }
+            prefs.edit().putString("monthly_ration_month", rationMonth).putString("monthly_ration_items", json.toString()).apply()
+        }
     }
     var wishlistLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
