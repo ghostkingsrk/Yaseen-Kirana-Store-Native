@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 val ks=System.getenv("ANDROID_KEYSTORE_PATH")
 android {
  namespace="com.yaseen.kirana.customer"; compileSdk=35
- defaultConfig { applicationId="in.yaseenkirana.customer"; minSdk=24; targetSdk=35; versionCode=13; versionName="1.1.2" }
+ defaultConfig { applicationId="in.yaseenkirana.customer"; minSdk=24; targetSdk=35; versionCode=14; versionName="1.1.3" }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget="17" }; buildFeatures { compose=true }
  if(!ks.isNullOrBlank()) signingConfigs.create("release") { storeFile=file(ks); storePassword=System.getenv("ANDROID_KEYSTORE_PASSWORD"); keyAlias=System.getenv("ANDROID_KEY_ALIAS"); keyPassword=System.getenv("ANDROID_KEY_PASSWORD") }
  buildTypes { getByName("release") { isMinifyEnabled=false; if(!ks.isNullOrBlank()) signingConfig=signingConfigs.getByName("release") } }
@@ -11,6 +11,6 @@ dependencies {
  implementation(project(":core")); implementation(platform("androidx.compose:compose-bom:2025.03.00"))
  implementation("androidx.activity:activity-compose:1.10.1"); implementation("androidx.fragment:fragment-ktx:1.8.5")
  implementation("androidx.compose.ui:ui"); implementation("androidx.compose.ui:ui-tooling-preview")
- implementation("androidx.compose.material3:material3"); implementation("com.google.firebase:firebase-messaging:24.1.1"); implementation("androidx.navigation:navigation-compose:2.8.9"); implementation("io.coil-kt:coil-compose:2.7.0"); implementation("org.osmdroid:osmdroid-android:6.1.20")
+ implementation("androidx.compose.material3:material3"); implementation("com.google.firebase:firebase-messaging:24.1.1"); implementation("androidx.navigation:navigation-compose:2.8.9"); implementation("io.coil-kt:coil-compose:2.7.0"); implementation("org.osmdroid:osmdroid-android:6.1.20"); implementation("com.google.zxing:core:3.5.3")
  debugImplementation("androidx.compose.ui:ui-tooling")
 }

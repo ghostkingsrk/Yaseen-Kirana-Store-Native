@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -24,6 +25,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import android.location.LocationManager
@@ -52,6 +55,14 @@ import java.util.Locale
 import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
+
+
+private fun createOrderQrBitmap(payload: String): android.graphics.Bitmap? = runCatching {
+    val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 420, 420)
+    android.graphics.Bitmap.createBitmap(matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888).apply {
+        for (x in 0 until matrix.width) for (y in 0 until matrix.height) setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+    }
+}.getOrNull()
 
 data class MonthlyRationItem(val productId: String, val optionId: String?, val quantity: Int)
 
@@ -581,6 +592,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
+                            val orderQr = remember(order.optString("id"), order.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + order.optString("id") + "|" + order.optString("order_number")) }
+                            orderQr?.let { qr -> Image(bitmap = qr.asImageBitmap(), contentDescription = "Order QR code", modifier = Modifier.size(132.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)) }
+                            if (order.optString("payment_method") == "upi" && order.optString("payment_status") != "paid" && paymentSettings.optString("upi_id").isNotBlank()) {
+                                OutlinedButton(onClick = {
+                                    val uri = Uri.Builder().scheme("upi").authority("pay").appendQueryParameter("pa", paymentSettings.optString("upi_id")).appendQueryParameter("pn", paymentSettings.optString("payee_name", "Yaseen Kirana Store")).appendQueryParameter("am", order.optString("total")).appendQueryParameter("cu", "INR").appendQueryParameter("tn", "Yaseen order #" + order.optString("order_number")).build()
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { ordersMessage = "UPI app open nahi ho paya." }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Pay now with UPI") }
+                            }
+                            if (order.optString("order_status") == "completed" && (order.optJSONArray("items")?.length() ?: 0) > 0) {
+                                OutlinedButton(onClick = { reviewOrderId = order.optString("id"); reviewProductId = order.optJSONArray("items")?.optJSONObject(0)?.optString("product_id").orEmpty(); reviewRating = 5; reviewText = ""; reviewMessage = "" }, modifier = Modifier.fillMaxWidth()) { Text("Write a product review") }
+                            }
                             OutlinedButton(onClick = {
                                 val lines = order.optJSONArray("items") ?: JSONArray()
                                 var added = 0
@@ -1018,7 +1040,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             onDismissRequest = { selectedProductDetail = null },
             title = { Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn) },
             text = {
-                Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!detail.imageUrl.isNullOrBlank()) AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1281,16 +1303,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         }.onSuccess { prefs.edit().remove("pending_fcm_token").apply() }
                                     }.start()
                                 }
-                            }
-                            if (paymentMethod == "upi") {
-                                val upiUri = Uri.Builder().scheme("upi").authority("pay")
-                                    .appendQueryParameter("pa", paymentSettings.optString("upi_id"))
-                                    .appendQueryParameter("pn", paymentSettings.optString("payee_name", "Yaseen Kirana Store"))
-                                    .appendQueryParameter("am", result.optString("total"))
-                                    .appendQueryParameter("cu", "INR")
-                                    .appendQueryParameter("tn", "Yaseen order #${result.optString("order_number")}")
-                                    .build()
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, upiUri)) }
                             }
                             cart.clear()
                             selectedOptions.clear()

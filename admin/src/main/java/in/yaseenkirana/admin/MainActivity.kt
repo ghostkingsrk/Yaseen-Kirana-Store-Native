@@ -30,6 +30,7 @@ import androidx.compose.runtime.*
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import coil.compose.AsyncImage
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +53,14 @@ import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
+
+
+private fun createOrderQrBitmap(payload: String): android.graphics.Bitmap? = runCatching {
+    val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 420, 420)
+    android.graphics.Bitmap.createBitmap(matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888).apply {
+        for (x in 0 until matrix.width) for (y in 0 until matrix.height) setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+    }
+}.getOrNull()
 
 class MainActivity:ComponentActivity(){
  private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){}
@@ -122,6 +131,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
     ).awaitAll()
    }
    val failedSections=loaded.mapIndexedNotNull{index,item->if(item.isFailure)listOf("Orders","Products","Categories","Banners","Offers","Complaints","Shop settings","Delivery settings","Payment settings","Reviews","Inventory settings","Counter history","Theme")[index] else null}
+   val complaintLoadError=loaded.getOrNull(5)?.exceptionOrNull()?.message
    fun data(index:Int):JSONArray=loaded[index].getOrElse{JSONArray()}
    orders=if(loaded[0].isSuccess)(0 until data(0).length()).mapNotNull{data(0).optJSONObject(it)}else orders
    products=if(loaded[1].isSuccess)(0 until data(1).length()).mapNotNull{data(1).optJSONObject(it)}else products
@@ -138,7 +148,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    if(loaded[12].isSuccess){val loadedTheme=data(12).optJSONObject(0)?.optJSONObject("theme")?:JSONObject();themePrimary=loadedTheme.optString("primary","#173d32");themeAccent=loadedTheme.optString("accent","#c9a96e");themeBackground=loadedTheme.optString("background","#f5f3ed");themeMode=loadedTheme.optString("mode","light")}
    shopOpen=shopControl.optBoolean("shop_open",true);deliveryOrdersEnabled=shopControl.optBoolean("delivery_orders_enabled",true);pickupOrdersEnabled=shopControl.optBoolean("pickup_orders_enabled",true);scheduleEnabled=shopControl.optBoolean("schedule_enabled",false);busyMode=shopControl.optBoolean("busy_mode",false);openingTime=shopControl.optString("opening_time","09:00").take(5);closingTime=shopControl.optString("closing_time","21:00").take(5);extraPrep=shopControl.optString("extra_prep_minutes","0");customerNotice=shopControl.optString("customer_notice","");closedMessage=shopControl.optString("closed_message","");pauseUntil=shopControl.optString("pause_until","");holidayStart=shopControl.optString("holiday_start","").take(10);holidayEnd=shopControl.optString("holiday_end","").take(10);deliveryEnabled=deliverySettings.optBoolean("delivery_enabled",true);deliveryCharge=deliverySettings.optString("delivery_charge","20");freeDeliveryMinimum=deliverySettings.optString("free_delivery_minimum","800");minimumDeliveryOrder=deliverySettings.optString("minimum_order_amount","");upiEnabled=paymentSettings.optBoolean("upi_enabled",true);upiId=paymentSettings.optString("upi_id","");payeeName=paymentSettings.optString("payee_name","Yaseen Kirana Store")
    if(!initialOrderId.isNullOrBlank()){selectedOrder=orders.firstOrNull{it.optString("id")==initialOrderId};tab="Orders"}
-   if(failedSections.isEmpty()){message="Data refreshed • ${orders.size} orders • ${products.size} products";loadFailed=false}else{message="Partial data loaded. Failed: ${failedSections.joinToString()} • Retry to refresh.";loadFailed=true}
+   if(failedSections.isEmpty()){message="Data refreshed • ${orders.size} orders • ${products.size} products";loadFailed=false}else{message="Partial data loaded. Failed: ${failedSections.joinToString()}" + (if(loaded[5].isFailure) " • Complaints: ${complaintLoadError ?: "request failed"}" else "") + " • Retry to refresh.";loadFailed=true}
   }catch(e:Exception){loadFailed=true;message="Data load nahi hua: ${e.message?: "Connection error"}"}finally{adminDataLoading=false}}
  }
  fun openPricingEditor(product:JSONObject){
@@ -340,6 +350,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
       }
       items(orders.filter{o->(orderStatusFilter=="all"||o.optString("order_status")==orderStatusFilter)&&(orderSearch.isBlank()||o.optString("order_number").contains(orderSearch,true)||o.optString("customer_name").contains(orderSearch,true)||o.optString("customer_mobile").contains(orderSearch,true))}){o->val st=o.optString("order_status");ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(checked=o.optString("id") in selectedOrderIds,onCheckedChange={checked->selectedOrderIds=if(checked)selectedOrderIds+o.optString("id") else selectedOrderIds-o.optString("id")});Text("Order #${o.optString("order_number")}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)};AssistChip(onClick={selectedOrder=o},label={Text(st.replace('_',' '))})}
+       val orderQr = remember(o.optString("id"), o.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + o.optString("id") + "|" + o.optString("order_number")) }
+       orderQr?.let { qr -> Image(bitmap=qr.asImageBitmap(),contentDescription="Order QR code",modifier=Modifier.size(112.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)) }
        Text("${o.optString("customer_name")} • ${o.optString("customer_mobile")}")
        Text(if(o.optString("order_type")=="pickup")"Pickup • ${o.optString("pickup_time")}" else o.optString("delivery_address"),style=MaterialTheme.typography.bodySmall)
        Text("Total: ${money.format(o.optDouble("total"))} • ${o.optString("payment_method")} / ${o.optString("payment_status")}",fontWeight=FontWeight.SemiBold)
@@ -485,7 +497,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
       }}}
       if(reviews.isEmpty())item{Text("Abhi koi product review nahi hai.",color=MaterialTheme.colorScheme.secondary)}
      }
-     "Complaints"->LazyColumn(Modifier.padding(12.dp)){items(complaints){c->ElevatedCard(Modifier.fillMaxWidth().padding(bottom=8.dp)){Column(Modifier.padding(12.dp)){Text("Complaint #${c.optString("complaint_number")} • ${c.optString("status")}",fontWeight=FontWeight.Bold);Text("${c.optString("customer_name")} • ${c.optString("customer_mobile")}");Text(c.optString("item_name"));Text(c.optString("description"));c.optString("photo_url").takeIf{it.startsWith("http")}?.let{photo->AsyncImage(model=photo,contentDescription="Customer complaint photo",modifier=Modifier.fillMaxWidth().height(180.dp))};Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("received","under_review","resolved","rejected").forEach{status->TextButton(onClick={val ss=session!!;scope.launch{try{withContext(Dispatchers.IO){api.adminUpdateComplaint(c.optString("id"),status,c.optString("admin_note"),ss)};message="Complaint #${c.optString("complaint_number")} updated.";loadAll(ss)}catch(ex:Exception){message=ex.message?: "Complaint update failed"}}}){Text(status.replace("_"," "))}}}}}}}
+     "Complaints"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Complaints • ${complaints.size}",fontWeight=FontWeight.Bold);TextButton(enabled=!adminDataLoading,onClick={val ss=session?:return@TextButton;scope.launch{adminDataLoading=true;try{complaints=withContext(Dispatchers.IO){api.adminComplaints(ss)};message="Complaints refreshed • ${complaints.size} records";loadFailed=false}catch(e:Exception){message="Complaints refresh failed: ${e.message?: "Please retry"}";loadFailed=true}finally{adminDataLoading=false}}}){Text("Refresh complaints")}}};if(complaints.isEmpty())item{Text("Abhi koi complaint record nahi hai.")};items(complaints){c->ElevatedCard(Modifier.fillMaxWidth().padding(bottom=8.dp)){Column(Modifier.padding(12.dp)){Text("Complaint #${c.optString("complaint_number")} • ${c.optString("status")}",fontWeight=FontWeight.Bold);Text("${c.optString("customer_name")} • ${c.optString("customer_mobile")}");Text(c.optString("item_name"));Text(c.optString("description"));c.optString("photo_url").takeIf{it.startsWith("http")}?.let{photo->AsyncImage(model=photo,contentDescription="Customer complaint photo",modifier=Modifier.fillMaxWidth().height(180.dp))};Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("received","under_review","resolved","rejected").forEach{status->TextButton(onClick={val ss=session!!;scope.launch{try{withContext(Dispatchers.IO){api.adminUpdateComplaint(c.optString("id"),status,c.optString("admin_note"),ss)};message="Complaint #${c.optString("complaint_number")} updated.";loadAll(ss)}catch(ex:Exception){message=ex.message?: "Complaint update failed"}}}){Text(status.replace("_"," "))}}}}}}}
      "Settings"->LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
       item{Text("Shop & Store Settings",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
       item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Shop open");Switch(shopOpen,{shopOpen=it})}}
