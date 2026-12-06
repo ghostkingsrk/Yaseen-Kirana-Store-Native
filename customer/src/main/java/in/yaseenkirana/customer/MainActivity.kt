@@ -1089,7 +1089,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Save as new address") }
-                        if (selectedSavedAddress != null && deliveryAddress.trim().length >= 8 && deliveryAddress.trim() != selectedSavedAddress) {
+                        if (selectedSavedAddress != null && deliveryAddress.trim().length >= 8 && (deliveryAddress.trim() != selectedSavedAddress || savedAddressLabels[selectedSavedAddress] != newAddressLabel)) {
                             OutlinedButton(onClick = {
                                 val oldAddress = selectedSavedAddress
                                 val updatedAddress = deliveryAddress.trim()
@@ -1097,7 +1097,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 savedAddressLabels = (savedAddressLabels - (oldAddress ?: "") + (updatedAddress to newAddressLabel)).filterKeys { it in savedAddresses }
                                 prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).putString("saved_address_labels", JSONObject(savedAddressLabels).toString()).apply()
                                 selectedSavedAddress = updatedAddress
-                                checkoutMessage = "Saved address updated on this device."
+                                checkoutMessage = "Saved address and label updated on this device."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Update selected saved address") }
                         }
                     } else {
