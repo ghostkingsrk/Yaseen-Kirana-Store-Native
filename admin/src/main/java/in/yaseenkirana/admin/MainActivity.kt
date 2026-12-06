@@ -88,7 +88,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
  }
- var sessionRestoring by remember{mutableStateOf(true)}
+ var sessionRestoring by remember{mutableStateOf(true)};var sessionRestoreAttempt by remember{mutableStateOf(0)};var canRetrySessionRestore by remember{mutableStateOf(false)}
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
  var adminDataLoading by remember{mutableStateOf(false)};var tab by remember{mutableStateOf("Dashboard")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var selectedOrderIds by remember{mutableStateOf(setOf<String>())};var busy by remember{mutableStateOf(false)};var loadFailed by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
  var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var reviews by remember{mutableStateOf(emptyList<JSONObject>())}
@@ -196,10 +196,11 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
   val s=session?:return;val id=order.optString("id")
   scope.launch{busy=true;try{withContext(Dispatchers.IO){api.adminUpdateOrderStatus(id,status,s);api.sendOrderStatusNotification(id,s)};message="Order #${order.optString("order_number")} updated: $status";loadAll(s)}catch(e:Exception){message=e.message?: "Order update nahi hua";busy=false}}
  }
- LaunchedEffect(Unit){
+ LaunchedEffect(sessionRestoreAttempt){
   val savedRefreshToken=secureSessionPrefs.getString("refresh_token",null)
   try{
    if(!savedRefreshToken.isNullOrBlank()){
+    canRetrySessionRestore=true
     val restored=withContext(Dispatchers.IO){api.refreshSession(savedRefreshToken)}
     secureSessionPrefs.edit().putString("refresh_token",restored.refreshToken).apply()
     session=restored
@@ -209,8 +210,10 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
     loadAll(restored)
    }
   }catch(e:Exception){
-   secureSessionPrefs.edit().clear().apply()
-   message="Saved admin session expired. Please login again."
+   val failure=e.message.orEmpty()
+   val refreshRejected=Regex("Store API (400|401|403):").containsMatchIn(failure)||failure.contains("invalid_grant",ignoreCase=true)||failure.contains("refresh token",ignoreCase=true)
+   if(refreshRejected){secureSessionPrefs.edit().clear().apply();canRetrySessionRestore=false;message="Saved admin session expired. Please login again."}
+   else{canRetrySessionRestore=!secureSessionPrefs.getString("refresh_token",null).isNullOrBlank();message="Internet/server connection se session restore nahi hua. Internet check karke Retry karein; saved login safe hai."}
   }finally{sessionRestoring=false}
  }
  if(sessionRestoring){
@@ -229,6 +232,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true)
    Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};secureSessionPrefs.edit().putString("refresh_token",s.refreshToken).apply();session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth().padding(top=14.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
    Text(message,Modifier.padding(top=12.dp),color=MaterialTheme.colorScheme.error)
+   if(canRetrySessionRestore)TextButton(onClick={sessionRestoring=true;sessionRestoreAttempt++},enabled=!busy){Text("Retry saved admin login")}
   }
  }else{
   Scaffold(topBar={TopAppBar(title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Refresh")};TextButton(onClick={secureSessionPrefs.edit().clear().apply();session=null;password=""}){Text("Logout")}})},bottomBar={NavigationBar{adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t},icon={Text(when(t){"Dashboard"->"⌂";"Orders"->"▣";"Products"->"▤";"Categories"->"▦";else->"★"})},label={Text(t)})}}}){pad->
