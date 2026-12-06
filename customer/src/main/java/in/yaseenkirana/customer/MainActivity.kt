@@ -1291,6 +1291,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 if (orderId.isNotBlank()) {
                                     api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
                                     prefs.edit().putString("last_order_id", orderId).apply()
+                                    // Best-effort push: do not undo a successful order if FCM is temporarily unavailable.
+                                    runCatching { api.sendOrderCreatedNotification(orderId) }.onFailure { placed.put("admin_push_warning", true) }
                                 }
                                 placed
                             }
