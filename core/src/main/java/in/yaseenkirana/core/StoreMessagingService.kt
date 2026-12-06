@@ -14,17 +14,22 @@ import com.google.firebase.messaging.RemoteMessage
 class StoreMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        // Customer registration is public-token based. Admin registration is completed after secure login.
         if (!packageName.endsWith(".admin")) {
-            Thread {
-                runCatching {
-                    val mobile = getSharedPreferences("yaseen_customer", Context.MODE_PRIVATE)
-                        .getString("mobile", null)
-                        ?.filter(Char::isDigit)
-                        ?.takeIf { it.length in 10..15 }
-                    StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile)
-                }
-            }.start()
+            val prefs = getSharedPreferences("yaseen_customer", Context.MODE_PRIVATE)
+            // A customer token is linked only after the device has a valid order-access proof.
+            // Keep rotated tokens pending until that proof is available.
+            prefs.edit().putString("pending_fcm_token", token).apply()
+            val mobile = prefs.getString("mobile", null)?.filter(Char::isDigit)
+            val orderId = prefs.getString("last_order_id", null)
+            val accessKey = prefs.getString("order_access_key", null)
+            if (!mobile.isNullOrBlank() && !orderId.isNullOrBlank() && !accessKey.isNullOrBlank()) {
+                Thread {
+                    runCatching {
+                        StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile,
+                            orderId = orderId, accessKey = accessKey)
+                    }.onSuccess { prefs.edit().remove("pending_fcm_token").apply() }
+                }.start()
+            }
         } else {
             getSharedPreferences("store_fcm", Context.MODE_PRIVATE).edit().putString("pending_token", token).apply()
         }
