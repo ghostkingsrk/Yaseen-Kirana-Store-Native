@@ -1258,6 +1258,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 MapView(mapContext).apply {
                                     setTileSource(TileSourceFactory.MAPNIK)
                                     setMultiTouchControls(true)
+                                    onResume()
                                     controller.setZoom(17.0)
                                     controller.setCenter(addressMapCenter)
                                     addressMapView = this
