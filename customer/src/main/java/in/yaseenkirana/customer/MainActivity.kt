@@ -142,14 +142,19 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         rationItems.forEach { row -> json.put(JSONObject().put("product_id", row.productId).put("option_id", row.optionId ?: JSONObject.NULL).put("quantity", row.quantity)) }
         prefs.edit().putString("monthly_ration_month", rationMonth).putString("monthly_ration_items", json.toString()).apply()
     }
+    var wishlistLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         wishlistIds = runCatching {
             val stored = JSONArray(prefs.getString("wishlist_ids", "[]") ?: "[]")
             (0 until stored.length()).mapNotNull { stored.optString(it).takeIf(String::isNotBlank) }.toSet()
         }.getOrDefault(emptySet())
+        wishlistLoaded = true
     }
-    LaunchedEffect(wishlistIds) {
-        prefs.edit().putString("wishlist_ids", JSONArray(wishlistIds.toList()).toString()).apply()
+    LaunchedEffect(wishlistIds, wishlistLoaded) {
+        // Do not persist the initial empty Compose state before saved IDs are restored.
+        if (wishlistLoaded) {
+            prefs.edit().putString("wishlist_ids", JSONArray(wishlistIds.toList()).toString()).apply()
+        }
     }
     var cartLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> cart[key] = obj.optInt(key).coerceAtLeast(0) } }; runCatching { val options = JSONObject(prefs.getString("cart_options", "{}") ?: "{}"); options.keys().forEach { selectedOptions[it] = options.optString(it) } }; runCatching { val weights = JSONObject(prefs.getString("cart_weights", "{}") ?: "{}"); weights.keys().forEach { customWeights[it] = weights.optString(it) } }; cartLoaded = true; if (!initialOrderId.isNullOrBlank()) activeTab = 2 }
