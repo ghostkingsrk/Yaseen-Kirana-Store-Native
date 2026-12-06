@@ -866,6 +866,20 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     Text("Bundle offer: ${bundleQty} pieces • Save ${money.format(saving)} (${percent}% off)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                 }
                             }
+                            productPricing[p.id]?.takeIf { (it.mode == "quantity" || it.mode == "bundle") && it.singleUnitPrice != null && it.bundleQuantity != null && it.bundleQuantity > 1 && it.bundlePrice != null }?.let { pricing ->
+                                val single = pricing.singleUnitPrice!!
+                                val count = pricing.bundleQuantity!!
+                                val bundle = pricing.bundlePrice!!
+                                val perPiece = bundle / count
+                                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("Piece-wise price comparison", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                                        Text("1 piece: ${money.format(single)}  •  ${count} pieces: ${money.format(bundle)}")
+                                        Text("Bundle rate: ${money.format(perPiece)} per piece", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                        if (bundle < single * count) Text("Bundle lene par ${money.format(single * count - bundle)} ki bachat", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
                             if (productPricing[p.id]?.customWeightEnabled == true) {
                                 val pricing = productPricing[p.id]!!
                                 OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5); selectedOptions.remove(p.id) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
