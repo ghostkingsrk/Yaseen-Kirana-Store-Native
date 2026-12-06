@@ -287,6 +287,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var newAddressLabel by remember { mutableStateOf("Home") }
     var selectedSavedAddress by remember { mutableStateOf<String?>(null) }
     var addressMenuExpanded by remember { mutableStateOf(false) }
+    var showAddressMapPicker by remember { mutableStateOf(false) }
+    var addressMapView by remember { mutableStateOf<MapView?>(null) }
+    var selectedAddressLatitude by remember { mutableStateOf<Double?>(null) }
+    var selectedAddressLongitude by remember { mutableStateOf<Double?>(null) }
+    var addressMapCenter by remember { mutableStateOf(GeoPoint(25.777084, 73.318581)) }
     LaunchedEffect(Unit) {
         savedAddresses = runCatching {
             val stored = JSONArray(prefs.getString("saved_addresses", "[]") ?: "[]")
@@ -1065,7 +1070,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         if (pickupAvailable) FilterChip(selected = orderType == "pickup", onClick = { orderType = "pickup" }, label = { Text("Pickup") })
                     }
                     if (orderType == "home_delivery") {
-                        OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
+                        OutlinedTextField(deliveryAddress, { deliveryAddress = it; selectedAddressLatitude = null; selectedAddressLongitude = null }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
                         OutlinedButton(
                             onClick = {
                                 val hasLocationPermission =
@@ -1084,6 +1089,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         android.location.Geocoder(context, Locale.getDefault()).getFromLocation(lat, lng, 1)?.firstOrNull()?.getAddressLine(0)
                                     }.getOrNull().orEmpty()
                                     val locationText = "GPS: %.6f, %.6f".format(Locale.US, lat, lng)
+                                    selectedAddressLatitude = lat; selectedAddressLongitude = lng
                                     deliveryAddress = listOf(resolvedAddress, locationText).filter { it.isNotBlank() }.distinct().joinToString(", ")
                                     selectedSavedAddress = null
                                     checkoutMessage = "Current location added. House number or landmark bhi check kar lein."
@@ -1094,6 +1100,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Use current location") }
+                        OutlinedButton(onClick = {
+                            val current = lastKnownCoordinates()
+                            addressMapCenter = if (current.first != null && current.second != null) GeoPoint(current.first!!, current.second!!) else GeoPoint(25.777084, 73.318581)
+                            showAddressMapPicker = true
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Choose location on map") }
                         Text("Address label")
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("Home", "Work", "Other").forEach { label ->
@@ -1108,6 +1119,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         DropdownMenuItem(text = { Column { Text(savedAddressLabels[address] ?: "Other", fontWeight = FontWeight.SemiBold); Text(address, maxLines = 2, style = MaterialTheme.typography.bodySmall) } }, onClick = {
                                             newAddressLabel = savedAddressLabels[address] ?: "Other"
                                             deliveryAddress = address
+                                            selectedAddressLatitude = null; selectedAddressLongitude = null
                                             selectedSavedAddress = address
                                             addressMenuExpanded = false
                                         }, trailingIcon = {
@@ -1197,8 +1209,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_items", itemsJson)
                                 .put("p_claim_offer", claimedOfferId != null)
                                 .put("p_offer_id", claimedOfferId ?: JSONObject.NULL)
-                                .put("p_customer_latitude", lastKnownCoordinates().first?.let{it} ?: JSONObject.NULL)
-                                .put("p_customer_longitude", lastKnownCoordinates().second?.let{it} ?: JSONObject.NULL)
+                                .put("p_customer_latitude", (selectedAddressLatitude ?: lastKnownCoordinates().first)?.let{it} ?: JSONObject.NULL)
+                                .put("p_customer_longitude", (selectedAddressLongitude ?: lastKnownCoordinates().second)?.let{it} ?: JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
                                 val placed = api.placeOrder(payload)
                                 val orderId = placed.optString("order_id")
@@ -1230,6 +1242,57 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }) { Text(if (checkoutBusy) "Please wait..." else "Confirm order") }
             },
             dismissButton = { TextButton(onClick = { showCheckout = false }, enabled = !checkoutBusy) { Text("Cancel") } }
+        )
+    }
+    if (showAddressMapPicker) {
+        AlertDialog(
+            onDismissRequest = { showAddressMapPicker = false },
+            title = { Text("Pin your delivery location") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Map ko move karke crosshair ko apne ghar ya delivery gate par rakhein. Confirm karne se pehle landmark/address check karein.", style = MaterialTheme.typography.bodySmall)
+                    Box(Modifier.fillMaxWidth().height(330.dp)) {
+                        AndroidView(
+                            factory = { mapContext ->
+                                Configuration.getInstance().userAgentValue = mapContext.packageName
+                                MapView(mapContext).apply {
+                                    setTileSource(TileSourceFactory.MAPNIK)
+                                    setMultiTouchControls(true)
+                                    controller.setZoom(17.0)
+                                    controller.setCenter(addressMapCenter)
+                                    addressMapView = this
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Text("＋", modifier = Modifier.align(androidx.compose.ui.Alignment.Center), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Text("Map center is your selected pin.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val center = addressMapView?.mapCenter
+                    if (center != null) {
+                        val lat = center.latitude
+                        val lng = center.longitude
+                        selectedAddressLatitude = lat
+                        selectedAddressLongitude = lng
+                        val resolved = runCatching {
+                            @Suppress("DEPRECATION")
+                            android.location.Geocoder(context, Locale.getDefault()).getFromLocation(lat, lng, 1)?.firstOrNull()?.getAddressLine(0)
+                        }.getOrNull().orEmpty()
+                        val pinText = "GPS: %.6f, %.6f".format(Locale.US, lat, lng)
+                        deliveryAddress = listOf(resolved, pinText).filter { it.isNotBlank() }.distinct().joinToString(", ")
+                        selectedSavedAddress = null
+                        checkoutMessage = "Map pin added. House number/landmark verify kar lein."
+                    } else {
+                        checkoutMessage = "Map location load nahi hui. Dobara try karein."
+                    }
+                    showAddressMapPicker = false
+                }) { Text("Use this pin") }
+            },
+            dismissButton = { TextButton(onClick = { showAddressMapPicker = false }) { Text("Cancel") } }
         )
     }
     if (complaintOrder != null) {
