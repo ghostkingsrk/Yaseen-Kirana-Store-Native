@@ -114,6 +114,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
     var wishlistOnly by remember { mutableStateOf(false) }
+    var showClearWishlistConfirm by remember { mutableStateOf(false) }
     var rationItems by remember { mutableStateOf(emptyList<MonthlyRationItem>()) }
     var rationProductId by remember { mutableStateOf("") }
     var rationOptionId by remember { mutableStateOf("") }
@@ -765,8 +766,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Spacer(Modifier.height(8.dp))
                     if (wishlistOnly) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("My Wishlist", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { wishlistOnly = false }) { Text("Show all products") }
+                            Text("My Wishlist • ${wishlistIds.size}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = { showClearWishlistConfirm = true }, enabled = wishlistIds.isNotEmpty()) { Text("Clear saved") }
+                                TextButton(onClick = { wishlistOnly = false }) { Text("Show all") }
+                            }
                         }
                     } else Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Ghar ki shopping ab aur aasaan", style = MaterialTheme.typography.bodyMedium)
@@ -947,6 +951,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 if (!loading && filtered.isEmpty()) item { Text("Koi product nahi mila. Search badal kar dekhein.") }
             }
         }
+    }
+    if (showClearWishlistConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearWishlistConfirm = false },
+            title = { Text("Clear wishlist?") },
+            text = { Text("Saved products is device ki wishlist se remove ho jayenge. Cart ya orders par koi asar nahi padega.") },
+            confirmButton = {
+                TextButton(onClick = { wishlistIds = emptySet(); showClearWishlistConfirm = false }) { Text("Clear wishlist") }
+            },
+            dismissButton = { TextButton(onClick = { showClearWishlistConfirm = false }) { Text("Cancel") } }
+        )
     }
     selectedProductDetail?.let { detail ->
         val detailOptions = priceOptions[detail.id].orEmpty()
