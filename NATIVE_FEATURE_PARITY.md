@@ -136,3 +136,8 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [ ] Confirm the new signed Release build succeeds before distributing version 1.0.6.
 - [ ] Continue systematic screen-level loading/error/retry audit and real-device Customer/Admin end-to-end tests.
 - [ ] Secure saved-address/Wishlist cloud sync requires a customer identity/auth design review; recipient-level FCM delivery receipts require a server-side per-recipient logging design. Neither is represented as complete.
+
+
+## Admin pricing safety — 2026-12-06
+- [x] Pack/weight pricing editor now tracks whether existing pricing rules loaded successfully. Save Pricing remains disabled until the existing configuration fetch succeeds; a failed load shows an explicit retry action. This prevents an intermittent API failure from allowing default/empty editor values to overwrite a product's real pricing rules.
+- [ ] Signed Release build and real-device retry/save behavior verification pending.
