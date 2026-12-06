@@ -217,6 +217,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
   val s=session?:return;val id=order.optString("id")
   scope.launch{busy=true;try{
    withContext(Dispatchers.IO){api.adminUpdateOrderStatus(id,status,s)}
+   orders=orders.map{row->if(row.optString("id")==id)JSONObject(row.toString()).put("order_status",status) else row}
+   selectedOrder?.takeIf{it.optString("id")==id}?.let{selectedOrder=JSONObject(it.toString()).put("order_status",status)}
    val notified=notifyCustomerForStatus(id,status,s)
    message=if(shouldNotifyCustomerForStatus(status)&&!notified) "Order #${order.optString("order_number")} updated, but customer notification could not be sent." else "Order #${order.optString("order_number")} updated: $status"
    loadAll(s)
@@ -359,7 +361,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        Text(if(o.optString("order_type")=="pickup")"Pickup • ${o.optString("pickup_time")}" else o.optString("delivery_address"),style=MaterialTheme.typography.bodySmall)
        Text("Total: ${money.format(o.optDouble("total"))} • ${o.optString("payment_method")} / ${o.optString("payment_status")}",fontWeight=FontWeight.SemiBold)
        val lines=o.optJSONArray("items")?:JSONArray();for(i in 0 until minOf(lines.length(),4)){val x=lines.optJSONObject(i)?:JSONObject();Text("• ${x.optString("product_name")} × ${x.optString("quantity")}",style=MaterialTheme.typography.bodySmall)}
-       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){TextButton(onClick={selectedOrder=o}){Text("Details / Bill")};when(st){"new"->Button(enabled=!busy,onClick={runOrderAction(o,"accepted")}){Text("Accept")};"accepted"->Button(enabled=!busy,onClick={runOrderAction(o,"processing")}){Text("Processing")};"processing"->{Button(enabled=!busy,onClick={if(o.optString("order_type")=="home_delivery")runOrderAction(o,"out_for_delivery")else runOrderAction(o,"completed")}){Text(if(o.optString("order_type")=="home_delivery")"Out for Delivery" else "Complete Pickup")}};"out_for_delivery"->OutlinedButton(onClick={selectedOrder=o;otp=""}){Text("Verify OTP")}}
+       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){TextButton(onClick={selectedOrder=o}){Text("Details / Bill")};when(st){"new"->Button(enabled=!busy,onClick={runOrderAction(o,"accepted")}){Text("Accept")};"accepted"->Button(enabled=!busy,onClick={runOrderAction(o,"processing")}){Text("Mark Prepared")};"processing"->{Button(enabled=!busy,onClick={if(o.optString("order_type")=="home_delivery")runOrderAction(o,"out_for_delivery")else runOrderAction(o,"completed")}){Text(if(o.optString("order_type")=="home_delivery")"Out for Delivery" else "Complete Pickup")}};"out_for_delivery"->OutlinedButton(onClick={selectedOrder=o;otp=""}){Text("Verify OTP")}}
        }
       }}}
      }
