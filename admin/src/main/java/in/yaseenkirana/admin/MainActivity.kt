@@ -95,7 +95,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    val loaded=coroutineScope{
     listOf(
      async(Dispatchers.IO){runCatching{api.adminOrders(s)}},
-     async(Dispatchers.IO){runCatching{api.adminTable("store_products","id,name_en,name_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",s)}},
+     async(Dispatchers.IO){runCatching{api.adminTable("store_products","id,name_en,name_hi,description_hi,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",s)}},
      async(Dispatchers.IO){runCatching{api.adminTable("store_categories","id,name_en,name_hi,description_hi,image_url,is_active,sort_order",s)}},
      async(Dispatchers.IO){runCatching{api.adminTable("store_banners","id,title,subtitle,image_url,mobile_image_url,link_url,placement,is_active,sort_order",s)}},
      async(Dispatchers.IO){runCatching{api.adminTable("store_offers","id,title,description,minimum_order,offer_kind,reward_price,is_active,is_first_order_only,reward_product_id,code,starts_at,ends_at",s)}},
