@@ -35,6 +35,7 @@ import org.osmdroid.views.overlay.Marker
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
