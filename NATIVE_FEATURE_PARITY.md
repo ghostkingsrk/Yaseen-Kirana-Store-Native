@@ -98,3 +98,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Native Customer StoreApi now selects `expires_on` and maps it to the product model. Product cards hide the description; product detail dialog contains a View Information panel showing description, expiry date when present, and pack/unit.
 - [ ] Release build and real-device verification of the product-information flow pending.
 - [x] Release version advanced to `versionCode 5` / `1.0.4`; workflow package/version assertions updated together.
+
+
+## Offline counter single/bundle pricing — 2026-12-06
+- [x] Website Admin offline billing now loads existing `store_product_pricing` quantity rules and applies configured single-piece and bundle rates to selected product quantities. Example: 1 = ₹20, 6 = ₹110, 7 = ₹130, 12 = ₹220. Cart quantity edits recalculate bundle totals; manual rate edits switch that line to manual pricing.
+- [x] Website caches quantity pricing rules locally alongside cached products so the same configured bundle rates remain available for offline counter billing.
+- [x] Native Admin Counter fetches the selected product's existing quantity-pricing row and shows the single/bundle rate and current quantity total. Bill line stores the effective average unit price so saved bill and receipt totals remain accurate.
+- [ ] Release build and device verification pending.
+- [x] Release version advanced to `versionCode 6` / `1.0.5`; workflow assertions updated.
