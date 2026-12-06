@@ -85,8 +85,8 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 
 
 
-- [x] Release version advanced to `versionCode 3` / `1.0.2`; workflow package/version assertions updated together. Signed Release build `47524992230` verified both APKs and uploaded artifact `15934508715`.
+- [x] Release version advanced to `versionCode 4` / `1.0.3`; workflow package/version assertions updated together. Signed Release build `47524992230` verified both APKs and uploaded artifact `15934508715`.
 
 - [x] Admin initial refresh fetches its 13 independent data sections concurrently with per-section failure isolation. Signed Release build `47524992230` passed.
 - [x] Customer initial storefront refresh now fetches products, categories, banners, offers and public settings concurrently; a failure still surfaces through the existing catalog error/retry UI. Signed Release build `47526736774` passed.
-- [x] Saved delivery addresses now support Home/Work/Other labels and label editing while retaining backward compatibility with previously saved plain-text addresses. Build verification pending.
+- [x] Saved delivery addresses now support Home/Work/Other labels and label editing while retaining backward compatibility with previously saved plain-text addresses. Signed Release build verification pending.
