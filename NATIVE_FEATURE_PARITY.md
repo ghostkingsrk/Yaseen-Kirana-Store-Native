@@ -17,7 +17,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Customer FCM token registration.
 
 ### Website parity still to implement or verify in native UI
-- [x] Saved delivery addresses (local save, select and remove in checkout; edit/labels, map-pin selection and cloud sync still pending).
+- [x] Saved delivery addresses (local save, select, edit, remove, and Home/Work/Other labels in checkout; label feature build verification pending). Map-pin selection and cloud sync still pending.
 - [x] Checkout current-location capture button with reverse-geocoded address plus GPS coordinates; permission/GPS-denied manual-address fallback. Customer/shop/delivery map still requires live-device verification.
 - [x] Wishlist/favourites (local persistence + saved-product filter; sync and richer wishlist management still pending).
 - [x] Monthly ration list (device persistence, month archive, pack selection, quantity editing/removal, estimated total and add-entire-list-to-cart; build verification passed, device verification pending).
@@ -88,4 +88,5 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Release version advanced to `versionCode 3` / `1.0.2`; workflow package/version assertions updated together. Signed Release build `47524992230` verified both APKs and uploaded artifact `15934508715`.
 
 - [x] Admin initial refresh fetches its 13 independent data sections concurrently with per-section failure isolation. Signed Release build `47524992230` passed.
-- [x] Customer initial storefront refresh now fetches products, categories, banners, offers and public settings concurrently; a failure still surfaces through the existing catalog error/retry UI. Release build verification pending.
+- [x] Customer initial storefront refresh now fetches products, categories, banners, offers and public settings concurrently; a failure still surfaces through the existing catalog error/retry UI. Signed Release build `47526736774` passed.
+- [x] Saved delivery addresses now support Home/Work/Other labels and label editing while retaining backward compatibility with previously saved plain-text addresses. Build verification pending.
