@@ -106,3 +106,13 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Native Admin Counter fetches the selected product's existing quantity-pricing row and shows the single/bundle rate and current quantity total. Bill line stores the effective average unit price so saved bill and receipt totals remain accurate.
 - [ ] Release build and device verification pending.
 - [x] Release version advanced to `versionCode 6` / `1.0.5`; workflow assertions updated.
+
+## Coordinated remaining-feature implementation — 2026-12-06
+- [x] Customer product cards now show a piece-wise comparison when single-unit and bundle pricing are configured: single-piece rate, bundle total, effective per-piece rate and savings. Existing pack/weight comparison remains intact.
+- [x] Customer Wishlist now shows its saved-item count and provides a confirmation-protected Clear Saved action. Clearing the wishlist does not affect cart items or orders.
+- [x] Admin Dashboard now includes today's orders, unique customers represented in the loaded order history, completed-order sales, counter sales and average completed-order value. Counter sales are shown separately to avoid silently combining unlike sales sources.
+- [x] Admin offer creation validates code format (3–20 uppercase letters/digits/hyphens) and rejects duplicate codes already present in the loaded offer list. Existing timezone-aware start/end validation and single-active-offer behavior remain in place.
+- [ ] Customer saved-address cloud sync and saved-address map-pin selection still require a reviewed backend identity/access design. The current customer app uses mobile + per-device order access key rather than a signed-in customer account; the production schema has no saved-address table/RPC. Do not store customer addresses in an unprotected table or infer identity from mobile number alone.
+- [ ] Admin recipient-by-recipient FCM delivery status still requires a reviewed per-recipient delivery-log schema and matching Edge Function changes. Existing `store_fcm_events` records aggregate sent/failed counts only; they cannot truthfully identify which customer received a message.
+- [ ] Systematic per-section loading/error/retry states across every remaining Customer and Admin screen are still pending; current global/per-feature retry handling remains as implemented.
+- [ ] Release build for this coordinated source update and on-device testing are pending.
