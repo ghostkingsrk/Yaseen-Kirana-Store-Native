@@ -90,3 +90,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Admin initial refresh fetches its 13 independent data sections concurrently with per-section failure isolation. Signed Release build `47524992230` passed.
 - [x] Customer initial storefront refresh now fetches products, categories, banners, offers and public settings concurrently; a failure still surfaces through the existing catalog error/retry UI. Signed Release build `47526736774` passed.
 - [x] Saved delivery addresses now support Home/Work/Other labels and label editing while retaining backward compatibility with previously saved plain-text addresses. Signed Release build verification pending.
+
+
+## Product information presentation — 2026-12-06
+- [x] Website customer product cards no longer repeat the full product description below the product name; product detail view now has a dedicated View Information section with Admin-managed Hindi description, expiry date when available, and pack/unit. Existing website Admin product form already writes `description_hi` and `expires_on` to `store_products`.
+- [x] Native Admin Add Product and Edit Product already write `description_hi` and `expires_on` to the same existing `store_products` table; no schema migration or Edge Function change required.
+- [x] Native Customer StoreApi now selects `expires_on` and maps it to the product model. Product cards hide the description; product detail dialog contains a View Information panel showing description, expiry date when present, and pack/unit.
+- [ ] Release build and real-device verification of the product-information flow pending.
+- [x] Release version advanced to `versionCode 5` / `1.0.4`; workflow package/version assertions updated together.
