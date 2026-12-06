@@ -124,4 +124,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Release compile diagnostics were inspected and the nullable bundle/expiry smart-cast and Admin counter-pricing expression errors were patched. The next Actions run must confirm compilation.
 - [ ] Saved-address cloud sync and Wishlist cloud sync remain blocked on a secure customer identity and authorization design; local-only storage must not be presented as cross-device sync.
 - [ ] Recipient-level FCM delivery status remains blocked on a reviewed per-recipient delivery log and server-side sender changes.
+- [x] Customer wishlist restore now waits for saved IDs before writing local preferences, preventing the initial empty Compose state from erasing an existing wishlist.
+- [x] Monthly ration restore now waits for saved items/month archive processing before persisting, preventing the initial empty state from overwriting a saved list.
+- [x] Customer pack/weight pricing now loads in bounded batches of six products concurrently, reducing sequential catalog wait while limiting backend request bursts.
 - [ ] Latest signed release build and real-device verification remain pending.
