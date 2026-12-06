@@ -148,7 +148,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
   if(pricingMode=="weight"&&(parsed.isEmpty()||parsed.size!=optionParts.size||parsed.any{it.isNull("weight_grams")})){message="Har weight option sahi bharein; format: 100g:20, 500g:90, 1kg:170. Koi entry skip nahi hogi.";return}
   if(pricingMode=="bundle"&&(parsed.size!=optionParts.size||pricingBundleQty.toIntOrNull()==null||pricingBundleQty.toInt()<2||pricingBundlePrice.toDoubleOrNull()==null||pricingBundlePrice.toDouble()<0)){message="Bundle quantity, price aur har optional pack entry sahi bharein.";return}
   if(pricingMode=="single_unit"&&(pricingSinglePrice.toDoubleOrNull()==null||pricingSinglePrice.toDouble()<0)){message="Single unit price zero ya positive number hona chahiye.";return}
-  if(pricingCustomEnabled){val rate=pricingRateKg.toDoubleOrNull();val min=pricingMinGrams.toIntOrNull();val max=pricingMaxGrams.toIntOrNull();val step=pricingStepGrams.toIntOrNull();if(rate==null||rate<=0||min==null||min<=0||step==null||step<=0||(max!=null&&max<min)){message="Custom weight mein positive rate, minimum, step aur minimum se bada maximum dein.";return}}
+  if(pricingCustomEnabled){val rate=pricingRateKg.toDoubleOrNull();val min=pricingMinGrams.toIntOrNull();val max=pricingMaxGrams.toIntOrNull();val step=pricingStepGrams.toIntOrNull();if(rate==null||rate<=0||min==null||min<=0||step==null||step<=0||(pricingMaxGrams.isNotBlank()&&max==null)||(max!=null&&max<min)){message="Custom weight mein positive rate, minimum, step aur minimum se bada maximum dein.";return}}
   scope.launch{pricingSaving=true;try{
    withContext(Dispatchers.IO){
     val existing=api.adminTable("store_product_pricing","product_id",ss,"&product_id=eq.$productId&limit=1")
