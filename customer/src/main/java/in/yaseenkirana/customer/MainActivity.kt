@@ -923,19 +923,28 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     }
                                 }
                             }
-                            if (productPricing[p.id]?.customWeightEnabled == true) {
+                            if (productPricing[p.id]?.customWeightEnabled == true && selectedOptions[p.id].isNullOrBlank()) {
                                 val pricing = productPricing[p.id]!!
                                 OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5); selectedOptions.remove(p.id) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Text("₹${money.format(effectivePrice(p))} for ${effectiveLabel(p)}", style = MaterialTheme.typography.bodySmall)
                             }
-                            if (priceOptions[p.id].orEmpty().isNotEmpty()) {
-                                Box {
-                                    OutlinedButton(onClick = { expandedOptionsFor = p.id }) {
-                                        Text("Choose pack: " + (priceOptions[p.id].orEmpty().firstOrNull { it.id == selectedOptions[p.id] }?.label ?: "Select"))
+                            if (priceOptions[p.id].orEmpty().isNotEmpty() || productPricing[p.id]?.customWeightEnabled == true) {
+                                Text("Choose pack / weight", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(priceOptions[p.id].orEmpty(), key = { it.id }) { option ->
+                                        FilterChip(
+                                            selected = selectedOptions[p.id] == option.id,
+                                            onClick = { selectedOptions[p.id] = option.id },
+                                            label = { Text("${option.label} • ${money.format(option.price)}") }
+                                        )
                                     }
-                                    DropdownMenu(expanded = expandedOptionsFor == p.id, onDismissRequest = { expandedOptionsFor = null }) {
-                                        priceOptions[p.id].orEmpty().forEach { option ->
-                                            DropdownMenuItem(text = { Text("${option.label} • ${money.format(option.price)}") }, onClick = { selectedOptions[p.id] = option.id; expandedOptionsFor = null })
+                                    if (productPricing[p.id]?.customWeightEnabled == true) {
+                                        item {
+                                            FilterChip(
+                                                selected = selectedOptions[p.id].isNullOrBlank(),
+                                                onClick = { selectedOptions.remove(p.id) },
+                                                label = { Text("Custom weight") }
+                                            )
                                         }
                                     }
                                 }
