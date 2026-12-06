@@ -70,6 +70,13 @@ class StoreApi {
   val o=JSONObject(call("auth/v1/token?grant_type=password",method="POST",body=JSONObject().put("email",email).put("password",password).toString()))
   return StoreSession(o.getString("access_token"),o.optString("refresh_token"),o.getJSONObject("user").getString("id"))
  }
+ fun refreshSession(refreshToken:String):StoreSession {
+  require(refreshToken.isNotBlank()) { "Saved admin session is missing. Please login again." }
+  val o=JSONObject(call("auth/v1/token?grant_type=refresh_token",method="POST",body=JSONObject().put("refresh_token",refreshToken).toString()))
+  val userId=o.optJSONObject("user")?.optString("id").orEmpty()
+  if(userId.isBlank()) throw IOException("Admin session refresh did not return a valid user.")
+  return StoreSession(o.getString("access_token"),o.optString("refresh_token").ifBlank{refreshToken},userId)
+ }
  fun adminOrders(session:StoreSession):JSONArray {
   val raw=call("rest/v1/rpc/admin_list_store_orders",session.accessToken,"POST","{}")
   return if(raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("orders")?:JSONArray().put(JSONObject(raw))
