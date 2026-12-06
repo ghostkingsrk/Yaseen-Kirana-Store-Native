@@ -128,3 +128,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Monthly ration restore now waits for saved items/month archive processing before persisting, preventing the initial empty state from overwriting a saved list.
 - [x] Customer pack/weight pricing now loads in bounded batches of six products concurrently, reducing sequential catalog wait while limiting backend request bursts.
 - [ ] Latest signed release build and real-device verification remain pending.
+
+
+## Native reliability pass — 2026-12-06
+- [x] Shared OkHttp client now bounds API calls with a 45-second overall call timeout, 20-second connect timeout, and 30-second read/write timeouts; transient connection retry is explicitly enabled. This applies to normal REST/RPC and multipart complaint-photo uploads.
+- [x] Customer and Admin release versions advanced together to versionCode 7 / versionName 1.0.6; CI package/version assertions updated to match. The existing release signing key and Firebase secrets are unchanged.
+- [ ] Confirm the new signed Release build succeeds before distributing version 1.0.6.
+- [ ] Continue systematic screen-level loading/error/retry audit and real-device Customer/Admin end-to-end tests.
+- [ ] Secure saved-address/Wishlist cloud sync requires a customer identity/auth design review; recipient-level FCM delivery receipts require a server-side per-recipient logging design. Neither is represented as complete.
