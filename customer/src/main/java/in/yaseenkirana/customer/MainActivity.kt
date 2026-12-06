@@ -27,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import android.location.LocationManager
@@ -1126,7 +1127,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             onDismissRequest = { if (!checkoutBusy) showCheckout = false },
             title = { Text("Place your order") },
             text = {
-                Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(customerName, { customerName = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
                     OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
                     Text("Order type")
