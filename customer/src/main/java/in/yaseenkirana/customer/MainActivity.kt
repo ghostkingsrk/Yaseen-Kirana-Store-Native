@@ -985,7 +985,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 HorizontalDivider()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("Expiry date", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(detail.expiresOn, fontWeight = FontWeight.SemiBold)
+                                    Text(expiryDate, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
