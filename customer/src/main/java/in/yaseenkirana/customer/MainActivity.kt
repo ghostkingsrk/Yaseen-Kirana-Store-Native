@@ -783,6 +783,18 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text("My Wishlist • ${wishlistIds.size}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = {
+                                    val saved = products.filter { it.id in wishlistIds }
+                                    if (saved.isNotEmpty()) {
+                                        val shareText = buildString {
+                                            append("Yaseen Kirana Store • My Wishlist\\n")
+                                            saved.forEachIndexed { index, product -> append("${index + 1}. ${product.nameHi.ifBlank { product.nameEn }} — ${money.format(product.price)}\\n") }
+                                            append("\\nProducts and prices are subject to current stock and price at order time.")
+                                        }
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText) }
+                                        context.startActivity(Intent.createChooser(shareIntent, "Share wishlist"))
+                                    }
+                                }, enabled = wishlistIds.isNotEmpty()) { Text("Share") }
                                 TextButton(onClick = { showClearWishlistConfirm = true }, enabled = wishlistIds.isNotEmpty()) { Text("Clear saved") }
                                 TextButton(onClick = { wishlistOnly = false }) { Text("Show all") }
                             }
