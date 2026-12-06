@@ -852,7 +852,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val averageRating = productReviews.map { it.optInt("rating", 0) }.average()
                                 Text("★ ${"%.1f".format(Locale.US, averageRating)} • ${productReviews.size} customer review(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
-                            if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
                                 Text(if (p.available) "Available" else "Out of stock", color = MaterialTheme.colorScheme.primary)
@@ -944,7 +943,26 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             text = {
                 Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!detail.imageUrl.isNullOrBlank()) AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                    Text(detail.descriptionHi.ifBlank { "Is product ki poori jankari abhi uplabdh nahi hai." })
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("View Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            if (detail.descriptionHi.isNotBlank()) Text(detail.descriptionHi)
+                            if (!detail.expiresOn.isNullOrBlank()) {
+                                HorizontalDivider()
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Expiry date", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(detail.expiresOn, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Pack / Unit", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(detail.unit, fontWeight = FontWeight.SemiBold)
+                            }
+                            if (detail.descriptionHi.isBlank() && detail.expiresOn.isNullOrBlank()) {
+                                Text("Is product ki additional information abhi available nahi hai.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     Text("Price: " + money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), fontWeight = FontWeight.Bold)
                     if (detailOptions.isNotEmpty()) {
                         Text("Choose pack", fontWeight = FontWeight.SemiBold)
