@@ -83,3 +83,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Next engineering batch: continue the systematic screen-level loading/error/retry audit across existing Customer/Admin flows, prioritizing silent failures and actions that currently only write to a shared status message. Preserve current data and prevent failed loads from overwriting valid settings.
 - Do not implement saved-address/Wishlist cloud sync or recipient-level FCM receipts without first reviewing and approving a secure identity/authorization or per-recipient logging design.
 - Keep Step 6 device checks (FCM delivery, route/map, Admin layout) open until user reports results. Do not call all challenge steps complete based only on CI.
+
+
+## 2026-12-07 — Step 9–10 reliability continuation
+- Step 9 checkout resilience is implemented in Customer: normalized name/mobile are sent to the order RPC; successful order ID is persisted before best-effort follow-up calls; a failed secure My Orders access bind is queued locally and retried on My Orders refresh/poll. Device/network-interruption verification remains with the user.
+- Step 10 Admin category bulk inventory save now counts successful per-product updates, keeps the editor open after failure, and refreshes server state to reconcile partial or ambiguous outcomes. Price/stock inputs reject negative, NaN, infinite and invalid values before Save is enabled.
+- Initial signed Release workflow run 47750669939 passed on commit 4ae2ce5e632eb03f960234f3b87ea51b152db9b4; both package/signature/Firebase checks passed and artifact 16029948692 was uploaded. A follow-up Step 10 hardening commit f4ca65f163ce0d59081f49dd3cb4df6a3137fd47 plus documentation commits are now ahead of that build; wait for the newest workflow run before distributing APKs.
+- Do not mark Steps 9–10 fully complete until the latest signed build passes and user confirms checkout/My Orders recovery and bulk-save partial-network-failure tests on device.
