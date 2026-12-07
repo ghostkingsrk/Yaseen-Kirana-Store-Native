@@ -145,3 +145,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 ## Admin pricing safety — 2026-12-06
 - [x] Pack/weight pricing editor now tracks whether existing pricing rules loaded successfully. Save Pricing remains disabled until the existing configuration fetch succeeds; a failed load shows an explicit retry action. This prevents an intermittent API failure from allowing default/empty editor values to overwrite a product's real pricing rules.
 - [ ] Signed Release build and real-device retry/save behavior verification pending.
+
+
+## Multi-term product search — 2026-12-07
+- [x] Customer catalog search now tokenizes whitespace/comma/semicolon-separated queries and matches any term across English name, Hindi name, Hindi description and Admin-managed `search_keywords`.
+- [x] Customer product API now fetches `search_keywords` from the existing `store_products` column; no schema migration required.
+- [x] Admin Products inventory now searches product English/Hindi names, SKU/barcode field and `search_keywords`, with multi-term matching and result count.
+- [x] Combined Customer/Admin signed Release build passed in GitHub Actions run 47749784105. CI compiled both release variants, built signed APKs, verified package IDs/version/signatures/Firebase messaging service, and uploaded artifact 16029652057.
+- [ ] Real-device test remains: Customer search query `atta shakkar daal`; Admin search by product name, SKU/barcode and keyword. Do not mark the search flow device-verified until user confirms.
