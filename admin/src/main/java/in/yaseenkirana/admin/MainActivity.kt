@@ -38,6 +38,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import coil.compose.AsyncImage
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -304,8 +305,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
     when(tab){
      "Dashboard"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
       item{ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),elevation=CardDefaults.elevatedCardElevation(defaultElevation=3.dp)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("YASEEN KIRANA STORE",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Store overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Live snapshot from the latest loaded store data.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onPrimaryContainer)}}}
-      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(14.dp)){Text("Total Orders");Text(orders.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}};ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(14.dp)){Text("Products");Text(products.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}}}}
-      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(14.dp)){Text("Pending Orders");Text(orders.count{it.optString("order_status") in listOf("new","accepted","processing")}.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}};ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(14.dp)){Text("Complaints");Text(complaints.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}}}}
+      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ElevatedCard(Modifier.weight(1f).clickable{tab="Orders"}){Column(Modifier.padding(14.dp)){Text("Total Orders");Text(orders.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}};ElevatedCard(Modifier.weight(1f).clickable{tab="Products"}){Column(Modifier.padding(14.dp)){Text("Products");Text(products.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}}}}
+      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ElevatedCard(Modifier.weight(1f).clickable{tab="Orders";orderStatusFilter="new"}){Column(Modifier.padding(14.dp)){Text("Pending Orders");Text(orders.count{it.optString("order_status") in listOf("new","accepted","processing")}.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}};ElevatedCard(Modifier.weight(1f).clickable{tab="Complaints"}){Column(Modifier.padding(14.dp)){Text("Complaints");Text(complaints.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}}}}
       item{
        val today=java.time.LocalDate.now()
        val todayOrders=orders.filter{o->runCatching{java.time.Instant.parse(o.optString("created_at")).atZone(java.time.ZoneId.systemDefault()).toLocalDate()==today}.getOrDefault(false)}
@@ -322,7 +323,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
         }
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Completed order sales",style=MaterialTheme.typography.labelMedium);Text(money.format(completedRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
-         ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Counter sales",style=MaterialTheme.typography.labelMedium);Text(money.format(counterRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+         ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Recent counter sales (last 30 bills)",style=MaterialTheme.typography.labelMedium);Text(money.format(counterRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
         }
         ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text("Average completed order value",style=MaterialTheme.typography.labelMedium);Text(money.format(averageCompleted),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Based on ${completedOrders.size} completed orders. Counter sales shown separately.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
        }
