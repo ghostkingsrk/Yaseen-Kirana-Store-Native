@@ -100,3 +100,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Quick Edit fix commit: 19d12a660358a1580fca17ef3ccb6af98606c1e9. Step 12 editor scrolling commit: a3e746fe639507934d432143f89a7058db659724. Latest documentation commits follow these changes.
 - Latest signed Release workflow for the Quick Edit fix (run 47755912417) was in progress at handover time; subsequent editor-scroll/documentation commits supersede that source SHA. Check the newest workflow run for branch HEAD before distributing APKs.
 - Steps 11–12 are implementation-in-progress pending latest signed CI and real-device verification on the user's Android screen size.
+
+## 2026-12-07 — Customer load, banner image, Counter Bill and Quick Price editor fixes
+- User reported the Customer storefront appeared stuck loading, published banner title/details showed without the image, and Admin APK Counter Bill and Quick Price Editing screens were clipped/incomplete.
+- Website repo `ghostkingsrk/yaseen-kirana-store-website`, branch `main`: commit `ea8ae3526a37f5770ee08ad3465b6010822ba17f` fixes a malformed string concatenation in `productCard()` that prevented the customer module script from parsing, and adds banner image fallback from mobile image URL to the original image URL. The banner strip is also cleared when there are no active strip banners.
+- Native repo `ghostkingsrk/Yaseen-Kirana-Store-Native`, branch `kotlin-feature-parity`: commit `c1580304461689985d11f4883ed8f5aa6175fe52` makes Counter Billing content vertically scrollable and changes the bill-line list to a normal Column inside that scroll; makes Category-wise Quick Manager scroll as one container instead of nesting a LazyColumn; and makes Add Banner dialog scrollable.
+- Native signed Release workflow run `47769843767` was queued/in progress immediately after the source commit. Do not distribute its APKs until the run is completed successfully and artifacts/signatures are checked.
+- Website source commit is pushed to `main`; production Cloudflare deployment and live browser behavior still need confirmation.
+- Device verification remains pending for all four reported issues. Ask user to test only after the new native signed build is ready; do not claim these fixes are device-verified.
