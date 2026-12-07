@@ -430,7 +430,30 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintHistoryLoading by remember { mutableStateOf(false) }
     var complaintHistoryError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersError = false; ordersMessage = "Orders updated automatically." } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders refresh nahi ho paye. Retry karein." }; delay(15000) } } }
+    LaunchedEffect(activeTab, customerMobile) {
+        val cleanMobile = customerMobile.filter(Char::isDigit)
+        if (activeTab == 2 && cleanMobile.length == 10) {
+            while (true) {
+                try {
+                    val pendingId = prefs.getString("pending_order_access_binding", null).orEmpty()
+                    val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
+                    if (pendingId.isNotBlank() && pendingMobile == cleanMobile) {
+                        runCatching { withContext(Dispatchers.IO) { api.bindCustomerOrderAccess(pendingId, cleanMobile, customerAccessKey) } }
+                            .onSuccess { prefs.edit().remove("pending_order_access_binding").remove("pending_order_access_mobile").apply() }
+                    }
+                    val raw = withContext(Dispatchers.IO) { api.customerOrders(cleanMobile, customerAccessKey) }
+                    customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                        .sortedByDescending { it.optString("id") == initialOrderId }
+                    ordersError = false
+                    ordersMessage = "Orders updated automatically."
+                } catch (e: Exception) {
+                    ordersError = true
+                    ordersMessage = e.message ?: "Orders refresh nahi ho paye. Retry karein."
+                }
+                delay(15000)
+            }
+        }
+    }
     LaunchedEffect(activeTab, customerMobile, notificationsRetry) {
         if (activeTab == 5 && customerMobile.length >= 10) {
             while (true) {
@@ -627,12 +650,22 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 item { Text("My Orders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
                 item { OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Registered mobile number") }, singleLine = true) }
                 item {
-                    Button(enabled = !ordersLoading && customerMobile.length >= 10, onClick = {
+                    Button(enabled = !ordersLoading && customerMobile.filter(Char::isDigit).length == 10, onClick = {
                         ordersLoading = true
                         ordersError = false
                         scope.launch {
                             try {
-                                val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }
+                                val cleanMobile = customerMobile.filter(Char::isDigit)
+                                val pendingId = prefs.getString("pending_order_access_binding", null).orEmpty()
+                                val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
+                                if (pendingId.isNotBlank() && pendingMobile == cleanMobile) {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) { api.bindCustomerOrderAccess(pendingId, cleanMobile, customerAccessKey) }
+                                    }.onSuccess {
+                                        prefs.edit().remove("pending_order_access_binding").remove("pending_order_access_mobile").apply()
+                                    }
+                                }
+                                val raw = withContext(Dispatchers.IO) { api.customerOrders(cleanMobile, customerAccessKey) }
                                 customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
                                 ordersMessage = if (customerOrders.isEmpty()) "Is mobile number par koi order nahi mila." else customerOrders.size.toString() + " orders mile."
                             } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders load nahi ho paye. Retry karein." }
@@ -1352,8 +1385,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_items", itemsJson)
                                 .put("p_claim_offer", claimedOfferId != null)
                                 .put("p_offer_id", claimedOfferId ?: JSONObject.NULL)
-                                .put("p_customer_latitude", (selectedAddressLatitude ?: lastKnownCoordinates().first)?.let{it} ?: JSONObject.NULL)
-                                .put("p_customer_longitude", (selectedAddressLongitude ?: lastKnownCoordinates().second)?.let{it} ?: JSONObject.NULL)
+                                .put("p_customer_latitude", (selectedAddressLatitude ?: lastKnownCoordinates().first) ?: JSONObject.NULL)
+                                .put("p_customer_longitude", (selectedAddressLongitude ?: lastKnownCoordinates().second) ?: JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
                                 val placed = api.placeOrder(payload)
                                 val orderId = placed.optString("order_id")
