@@ -156,3 +156,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Added restrained size transitions to Customer product cards and Add-to-Cart controls so quantity/count label changes feel smoother; cart-line cards also animate height changes as quantities are adjusted or lines disappear.
 - Added a lightweight size transition to the Admin counter-bill line list when products are added or removed.
 - These are presentation-only Compose animations. Cart keys, product/option identity, quantity arithmetic, checkout, counter-bill calculations, and server calls are unchanged. The apps explicitly include the Compose animation dependency. Release CI and device testing are pending.
+
+
+## 2026-12-07 — Interaction motion release verification and icon follow-up
+- Latest polish branch head at verification: `bac45e1a0a0f757248fb05d179ef772c5129351d`.
+- Customer/Admin interaction motion workflow run `47780933130` completed successfully. The Release job passed and uploaded the signed APK artifact `yaseen-kirana-store-signed-apks` (artifact ID to be checked from Actions if needed). This is CI verification only; no device test is claimed.
+- User approved the first generated Yaseen Kirana Store icon concept (grocery basket, atta/rice/dal/sugar, green-gold, YASEEN KIRANA STORE). It is intended for both Android APK launcher icons only; do not change the website logo. The current launcher XML in both app modules references the shared `@drawable/yaseen_main_logo`; the existing shared drawable is still the previous artwork. Do not claim the new icon has been installed until a real binary icon asset has been added to the repository and both APKs have passed signed CI.
+- Next polish batch: add the approved artwork as a proper launcher asset, verify Android adaptive-icon safe-area and legacy fallback, then continue Customer/Admin screen-level visual polish and regression checks. Preserve all existing app behavior and release signing setup.
