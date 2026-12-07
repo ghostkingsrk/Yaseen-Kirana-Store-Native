@@ -1406,12 +1406,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     if (showCheckout) {
         AlertDialog(
             onDismissRequest = { if (!checkoutBusy) showCheckout = false },
-            title = { Text("Place your order") },
+            title = { Text("Complete your order", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(customerName, { customerName = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
-                    OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
-                    Text("Order type")
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Your details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            OutlinedTextField(customerName, { customerName = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
+                            OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
+                        }
+                    }
+                    Text("Choose fulfilment", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (homeDeliveryAvailable) FilterChip(selected = orderType == "home_delivery", onClick = { orderType = "home_delivery" }, label = { Text("Home delivery") })
                         if (pickupAvailable) FilterChip(selected = orderType == "pickup", onClick = { orderType = "pickup" }, label = { Text("Pickup") })
@@ -1520,21 +1529,56 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     } else {
                         OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
                     }
-                    Text("Payment")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, label = { Text("Cash") })
-                        if (upiAvailable) FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Payment method", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, label = { Text("Cash") })
+                                if (upiAvailable) FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
+                            }
+                            if (paymentMethod == "upi") Text(
+                                paymentSettings.optString("upi_id") + " • " + paymentSettings.optString("payee_name"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     OutlinedTextField(customerNote, { customerNote = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 1)
-                    Text("Items total: " + money.format(payableCartTotal))
-                    if (orderType == "home_delivery") Text("Delivery charge: " + money.format(deliveryFeeEstimate))
-                    Text("Estimated payable: " + money.format(payableCartTotal + deliveryFeeEstimate), fontWeight = FontWeight.Bold)
-                    if (paymentMethod == "upi") Text("UPI: " + paymentSettings.optString("upi_id") + " • " + paymentSettings.optString("payee_name"), style = MaterialTheme.typography.bodySmall)
-                    if (checkoutMessage.isNotBlank()) Text(checkoutMessage, color = MaterialTheme.colorScheme.error)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Order summary", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Items total", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(money.format(payableCartTotal), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                            if (orderType == "home_delivery") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Delivery charge", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(money.format(deliveryFeeEstimate), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Estimated payable", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                                Text(money.format(payableCartTotal + deliveryFeeEstimate), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                    if (checkoutMessage.isNotBlank()) Text(checkoutMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
-                Button(enabled = !checkoutBusy && cartLines.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    enabled = !checkoutBusy && cartLines.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())),
+                    onClick = {
                     val cleanName = customerName.trim()
                     val cleanMobile = customerMobile.filter(Char::isDigit)
                     if (cleanName.isBlank()) { checkoutMessage = "Customer name enter karein."; return@Button }
