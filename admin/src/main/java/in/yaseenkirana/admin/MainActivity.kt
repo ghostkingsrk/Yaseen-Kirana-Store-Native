@@ -217,7 +217,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  fun shouldNotifyCustomerForStatus(status:String)=status in setOf("accepted","revised","cancelled","rejected")
  suspend fun notifyCustomerForStatus(id:String,status:String,s:StoreSession):Boolean {
   if(!shouldNotifyCustomerForStatus(status))return true
-  return runCatching{withContext(Dispatchers.IO){api.sendOrderStatusNotification(id,s)}}.isSuccess
+  return runCatching{withContext(Dispatchers.IO){api.sendOrderStatusNotification(id,s)}.optInt("failed",0)==0}.getOrDefault(false)
  }
  fun runOrderAction(order:JSONObject,status:String){
   val s=session?:return;val id=order.optString("id")
