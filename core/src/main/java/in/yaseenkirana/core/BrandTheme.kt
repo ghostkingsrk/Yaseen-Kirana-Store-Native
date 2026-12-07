@@ -86,8 +86,8 @@ private val StoreTypography = Typography(
         fontWeight = FontWeight.SemiBold
     ),
     bodySmall = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 17.sp
+        fontSize = 13.sp,
+        lineHeight = 18.sp
     ),
     labelLarge = TextStyle(
         fontSize = 14.sp,
@@ -95,8 +95,8 @@ private val StoreTypography = Typography(
         fontWeight = FontWeight.SemiBold
     ),
     labelMedium = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
         fontWeight = FontWeight.Medium
     )
 )
