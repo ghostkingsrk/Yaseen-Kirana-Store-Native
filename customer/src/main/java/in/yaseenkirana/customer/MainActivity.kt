@@ -675,10 +675,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val history = order.optJSONArray("status_history") ?: JSONArray()
                             if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
                             val delivery = order.optJSONObject("delivery_location")
-                            if (order.optString("order_status") == "out_for_delivery" && delivery != null) { Text("Live delivery location • " + delivery.optString("updated_at"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold); DeliveryMiniMap(delivery.optDouble("latitude"), delivery.optDouble("longitude"), order.optDouble("customer_latitude"), order.optDouble("customer_longitude")) }
+                            if (order.optString("order_status") == "out_for_delivery" && order.optString("order_type") == "home_delivery") {
+                                Text("Live delivery tracking", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                if (delivery != null && delivery.has("latitude") && delivery.has("longitude")) {
+                                    Text("Last location update • " + delivery.optString("updated_at"), style = MaterialTheme.typography.bodySmall)
+                                    DeliveryMiniMap(delivery.optDouble("latitude"), delivery.optDouble("longitude"), order.optDouble("customer_latitude"), order.optDouble("customer_longitude"))
+                                } else {
+                                    Text("Delivery person ki live location abhi share nahi hui. Map par shop aur delivery address dikh rahe hain; location aate hi update hogi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                    DeliveryMiniMap(null, null, order.optDouble("customer_latitude"), order.optDouble("customer_longitude"))
+                                }
+                            }
                             Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
+                            val revisionNote = order.optString("bill_revision_note")
+                            if (revisionNote.isNotBlank() && revisionNote != "null") Text("Bill revision note: " + revisionNote, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                             val otp = order.optString("delivery_otp")
-                            if (otp.isNotBlank() && otp != "null") Text("Delivery OTP: " + otp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            if (order.optString("order_status") != "completed" && otp.isNotBlank() && otp != "null") Text("Delivery OTP: " + otp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             if (order.optString("order_status") == "completed") {
                                 OutlinedButton(onClick = {
                                     val firstItem = (order.optJSONArray("items") ?: JSONArray()).optJSONObject(0)
@@ -1432,16 +1443,22 @@ private fun CustomerScreen(initialOrderId: String? = null) {
 
 
 @Composable
-private fun DeliveryMiniMap(driverLat:Double,driverLng:Double,customerLat:Double,customerLng:Double){
+private fun DeliveryMiniMap(driverLat:Double?,driverLng:Double?,customerLat:Double,customerLng:Double){
  val context=LocalContext.current
  val map=remember(driverLat,driverLng,customerLat,customerLng){
   Configuration.getInstance().userAgentValue=context.packageName
   MapView(context).apply{
    setTileSource(TileSourceFactory.MAPNIK);setMultiTouchControls(true);controller.setZoom(12.5)
-   val driver=GeoPoint(driverLat,driverLng);controller.setCenter(driver)
-   overlays.add(Marker(this).apply{position=driver;title="Delivery partner"})
-   overlays.add(Marker(this).apply{position=GeoPoint(25.777084,73.318581);title="Yaseen Kirana Store"})
-   if(customerLat!=0.0&&customerLng!=0.0)overlays.add(Marker(this).apply{position=GeoPoint(customerLat,customerLng);title="Delivery address"})
+   val shop=GeoPoint(25.777084,73.318581)
+   val hasDriver=driverLat!=null&&driverLng!=null&&driverLat in -90.0..90.0&&driverLng in -180.0..180.0
+   val hasCustomer=customerLat!=0.0&&customerLng!=0.0&&customerLat in -90.0..90.0&&customerLng in -180.0..180.0
+   val center=if(hasDriver)GeoPoint(driverLat!!,driverLng!!) else if(hasCustomer)GeoPoint(customerLat,customerLng) else shop
+   controller.setCenter(center)
+   overlays.add(Marker(this).apply{position=shop;title="Yaseen Kirana Store"})
+   if(hasDriver)overlays.add(Marker(this).apply{position=GeoPoint(driverLat!!,driverLng!!);title="Delivery partner"})
+   if(hasCustomer)overlays.add(Marker(this).apply{position=GeoPoint(customerLat,customerLng);title="Delivery address"})
+   val points=buildList{add(shop);if(hasDriver)add(GeoPoint(driverLat!!,driverLng!!));if(hasCustomer)add(GeoPoint(customerLat,customerLng))}
+   if(points.size>1)zoomToBoundingBox(org.osmdroid.util.BoundingBox.fromGeoPoints(points),true,36)
   }
  }
  AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(190.dp))
