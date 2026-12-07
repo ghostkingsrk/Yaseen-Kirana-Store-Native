@@ -182,3 +182,8 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Commit `4ff2e30eff28b21570d91b8bfcd2e5b832f8b1fe` aligns the product-card availability label, restock-alert section, and Add to Cart enablement around one shared in-stock condition (`available && stockQty > 0`). Products marked unavailable now show the error color and cannot appear available merely because their stock quantity is positive.
 - Product price now receives the flexible row width and a clearer title-small treatment so the availability label is less likely to collide on compact screens.
 - Cart keys, price/pack selection, custom-weight validation, and add-to-cart quantity behavior remain unchanged. Release CI and physical-device verification for this change are pending.
+
+
+## 2026-12-07 — Customer product image fallback polish
+- Commit `8cbb7d7ffc4997dd1bc01bee3d9ee6bd9060b2bf` gives product images rounded corners and adds a consistent branded placeholder tile when a product has no image URL. This prevents cards from shifting their visual balance when catalogue images are missing.
+- Product identity, detail navigation, image loading, pricing and cart behavior are unchanged. Release CI and device verification are pending.
