@@ -153,3 +153,16 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Admin Products inventory now searches product English/Hindi names, SKU/barcode field and `search_keywords`, with multi-term matching and result count.
 - [x] Combined Customer/Admin signed Release build passed in GitHub Actions run 47749784105. CI compiled both release variants, built signed APKs, verified package IDs/version/signatures/Firebase messaging service, and uploaded artifact 16029652057.
 - [ ] Real-device test remains: Customer search query `atta shakkar daal`; Admin search by product name, SKU/barcode and keyword. Do not mark the search flow device-verified until user confirms.
+
+
+## Step 9 — Customer checkout and order-access resilience — 2026-12-07
+- [x] Checkout now sends the normalized 10-digit customer mobile and trimmed customer name to the order RPC, matching the validation already shown to the customer.
+- [x] Once the order RPC succeeds, its order ID is persisted immediately. A later failure while binding the customer's secure My Orders access no longer reports the whole checkout as failed, which could otherwise cause duplicate orders on retry.
+- [x] Failed access binding is stored locally with the matching mobile number and retried when My Orders is opened/refreshed; it is cleared only after the bind succeeds.
+- [x] My Orders manual and automatic refresh use the normalized 10-digit mobile; automatic refresh also retries any pending access binding.
+- [ ] Signed Release build and real-device checkout/network-interruption verification pending.
+
+## Step 10 — Admin inventory bulk-save reliability — 2026-12-07
+- [x] Category bulk inventory save now counts each successfully committed product update. If a later product update fails, Admin reports the exact partial completion count and refreshes server data instead of showing a generic failure that hides already-saved changes.
+- [x] The bulk editor stays open after a partial failure so the operator can inspect and retry remaining changes; the existing per-product price/stock/availability validation remains in place.
+- [ ] Signed Release build and real-device partial-network-failure verification pending.
