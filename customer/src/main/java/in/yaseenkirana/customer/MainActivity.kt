@@ -1234,9 +1234,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             title = { Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn) },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!detail.imageUrl.isNullOrBlank()) AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!detail.imageUrl.isNullOrBlank()) AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("View Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (detail.descriptionHi.isNotBlank()) Text(detail.descriptionHi)
                             detail.expiresOn?.takeIf { it.isNotBlank() }?.let { expiryDate ->
@@ -1255,10 +1255,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                         }
                     }
-                    Text("Price: " + money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), fontWeight = FontWeight.Bold)
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text("CURRENT PRICE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer); Text(money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) } }
                     if (detailOptions.isNotEmpty() || productPricing[detail.id]?.customWeightEnabled == true) {
                         Card(
                             Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1324,6 +1325,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         }
                         Card(
                             Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1360,7 +1362,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text("Stock: " + detail.stockQty.toInt() + " • " + if (detail.available) "Available" else "Unavailable", style = MaterialTheme.typography.bodySmall)
+                    Surface(shape = RoundedCornerShape(50.dp), color = if (detail.available && detail.stockQty > 0.0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer) { Text("Stock: " + detail.stockQty.toInt() + " • " + if (detail.available && detail.stockQty > 0.0) "Available" else "Unavailable", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (detail.available && detail.stockQty > 0.0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer) }
                 }
             },
             confirmButton = {
