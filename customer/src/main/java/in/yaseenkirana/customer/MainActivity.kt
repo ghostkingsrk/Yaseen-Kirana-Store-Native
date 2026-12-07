@@ -603,7 +603,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 if (customerNotifications.isEmpty() && customerMobile.length >= 10) item { Text("Naye order updates aur store notifications yahan dikhenge.") }
                 items(customerNotifications, key = { it.optString("id") }) { notification ->
                     val isRead = notification.optBoolean("is_read")
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(notification.optString("title", "Yaseen Kirana Store"), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
@@ -713,7 +713,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
                 item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
                 items(customerOrders, key = { it.optString("id") }) { order ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
@@ -835,7 +835,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 }
                                 if (complaintHistory.isEmpty() && !complaintHistoryLoading && !complaintHistoryError) Text("Is order par abhi complaint nahi hai.", style = MaterialTheme.typography.bodySmall)
                                 complaintHistory.forEach { complaint ->
-                                    ElevatedCard(Modifier.fillMaxWidth()) {
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text("Complaint #" + complaint.optString("complaint_number") + " • " + complaint.optString("item_name"), fontWeight = FontWeight.Bold)
                                             Text("Status: " + complaint.optString("status").replace("_", " "))
@@ -918,7 +918,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     val product = products.firstOrNull { it.id == row.productId }
                     val option = priceOptions[row.productId].orEmpty().firstOrNull { it.id == row.optionId }
                     val unitPrice = option?.price ?: product?.price ?: 0.0
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(product?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Unavailable product", fontWeight = FontWeight.SemiBold)
@@ -1058,7 +1058,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 if (offers.isNotEmpty()) item {
                     Text("Active Offer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     offers.take(1).forEach { offer ->
-                        ElevatedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp)) {
+                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) { Column(Modifier.padding(14.dp)) {
                             Text(offer.title, fontWeight = FontWeight.Bold)
                             offer.description?.let { Text(it) }
                             Text("Minimum cart: ${money.format(offer.minimumOrder)} • Reward: ${money.format(offer.rewardPrice)}")
