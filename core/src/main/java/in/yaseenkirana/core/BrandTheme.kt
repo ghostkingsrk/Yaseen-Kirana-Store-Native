@@ -1,11 +1,25 @@
 package com.yaseen.kirana.core
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -71,12 +85,84 @@ private val StoreTypography = Typography(
     )
 )
 
+enum class StoreMotionTier { LIGHT, BALANCED, RICH }
+
+data class StoreMotionSpec(
+    val tier: StoreMotionTier,
+    val entranceDurationMs: Int,
+    val reducedMotion: Boolean
+)
+
+val LocalStoreMotion = compositionLocalOf {
+    StoreMotionSpec(StoreMotionTier.BALANCED, 160, false)
+}
+
+/**
+ * A conservative startup capability check shared by Customer and Admin.
+ * It never changes business logic; it only selects the cost of visual motion.
+ */
+private fun detectStoreMotion(context: Context): StoreMotionSpec {
+    val memory = android.app.ActivityManager.MemoryInfo()
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    manager?.getMemoryInfo(memory)
+    val totalRam = if (memory.totalMem > 0L) memory.totalMem else Runtime.getRuntime().maxMemory()
+    val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+    val refreshRate = runCatching {
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.refreshRate
+    }.getOrDefault(60f)
+    val animationScale = runCatching {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }.getOrDefault(1f)
+    val transitionScale = runCatching {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
+    }.getOrDefault(1f)
+    val windowScale = runCatching {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.WINDOW_ANIMATION_SCALE, 1f)
+    }.getOrDefault(1f)
+    val reducedMotion = animationScale <= 0f || transitionScale <= 0f || windowScale <= 0f
+    val tier = when {
+        memory.lowMemory || totalRam < 3_500_000_000L || cores <= 4 -> StoreMotionTier.LIGHT
+        totalRam >= 7_500_000_000L && cores >= 8 && refreshRate >= 90f -> StoreMotionTier.RICH
+        else -> StoreMotionTier.BALANCED
+    }
+    val duration = when {
+        reducedMotion -> 0
+        tier == StoreMotionTier.LIGHT -> 100
+        tier == StoreMotionTier.RICH -> 220
+        else -> 160
+    }
+    return StoreMotionSpec(tier, duration, reducedMotion)
+}
+
+@Composable
+fun StoreScreenEntrance(content: @Composable () -> Unit) {
+    val motion = LocalStoreMotion.current
+    val enter = if (motion.reducedMotion) {
+        EnterTransition.None
+    } else {
+        fadeIn(animationSpec = tween(motion.entranceDurationMs)) +
+            slideInVertically(
+                initialOffsetY = { fullHeight -> fullHeight / 36 },
+                animationSpec = tween(motion.entranceDurationMs)
+            )
+    }
+    AnimatedVisibility(visible = true, enter = enter) {
+        content()
+    }
+}
+
 @Composable
 fun StoreTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = StoreColors,
-        typography = StoreTypography,
-        shapes = StoreShapes,
-        content = content
-    )
+    val context = LocalContext.current
+    val motion = remember(context) { detectStoreMotion(context) }
+    CompositionLocalProvider(LocalStoreMotion provides motion) {
+        MaterialTheme(
+            colorScheme = StoreColors,
+            typography = StoreTypography,
+            shapes = StoreShapes,
+            content = content
+        )
+    }
 }
