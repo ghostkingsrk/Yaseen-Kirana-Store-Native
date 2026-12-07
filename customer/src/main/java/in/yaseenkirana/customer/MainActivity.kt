@@ -550,7 +550,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 modifier = Modifier.semantics { contentDescription = "Cart, " + cartCount + " items" }
             ) { Text("🛒") }
             IconButton(
-                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." },
+                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." } },
                 modifier = Modifier.semantics { contentDescription = "WhatsApp support" }
             ) { Text("☏") }
         }) },
