@@ -78,10 +78,24 @@ private val StoreTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
+    titleSmall = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodySmall = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 17.sp
+    ),
     labelLarge = TextStyle(
         fontSize = 14.sp,
         lineHeight = 19.sp,
         fontWeight = FontWeight.SemiBold
+    ),
+    labelMedium = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
     )
 )
 
@@ -105,7 +119,9 @@ private fun detectStoreMotion(context: Context): StoreMotionSpec {
     val memory = android.app.ActivityManager.MemoryInfo()
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
     manager?.getMemoryInfo(memory)
-    val totalRam = if (memory.totalMem > 0L) memory.totalMem else Runtime.getRuntime().maxMemory()
+    // maxMemory() is the app heap limit, not physical RAM; using it as a fallback
+    // incorrectly classifies many otherwise capable devices as LIGHT.
+    val totalRam = memory.totalMem.takeIf { it > 0L }
     val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
     val refreshRate = runCatching {
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -122,9 +138,12 @@ private fun detectStoreMotion(context: Context): StoreMotionSpec {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.WINDOW_ANIMATION_SCALE, 1f)
     }.getOrDefault(1f)
     val reducedMotion = animationScale <= 0f || transitionScale <= 0f || windowScale <= 0f
+    val isLowRamDevice = runCatching {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && manager?.isLowRamDevice == true
+    }.getOrDefault(false)
     val tier = when {
-        memory.lowMemory || totalRam < 3_500_000_000L || cores <= 4 -> StoreMotionTier.LIGHT
-        totalRam >= 7_500_000_000L && cores >= 8 && refreshRate >= 90f -> StoreMotionTier.RICH
+        memory.lowMemory || isLowRamDevice || (totalRam != null && totalRam < 3_500_000_000L) || cores <= 4 -> StoreMotionTier.LIGHT
+        totalRam != null && totalRam >= 7_500_000_000L && cores >= 8 && refreshRate >= 90f -> StoreMotionTier.RICH
         else -> StoreMotionTier.BALANCED
     }
     val duration = when {
