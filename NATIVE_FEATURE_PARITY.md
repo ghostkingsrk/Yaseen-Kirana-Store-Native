@@ -164,5 +164,7 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 
 ## Step 10 — Admin inventory bulk-save reliability — 2026-12-07
 - [x] Category bulk inventory save now counts each successfully committed product update. If a later product update fails, Admin reports the exact partial completion count and refreshes server data instead of showing a generic failure that hides already-saved changes.
-- [x] The bulk editor stays open after a partial failure so the operator can inspect and retry remaining changes; the existing per-product price/stock/availability validation remains in place.
-- [ ] Signed Release build and real-device partial-network-failure verification pending.
+- [x] The bulk editor stays open after a partial failure so the operator can inspect and retry remaining changes.
+- [x] Bulk price and stock validation now rejects negative, non-finite and invalid numeric values before enabling Save.
+- [x] On any save failure, Admin attempts a server refresh—even when the first request's result is uncertain—so the operator can reconcile actual server state before retrying.
+- [ ] Latest signed Release build and real-device partial-network-failure verification pending.
