@@ -325,9 +325,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     fun cartLinePrice(line: CustomerCartLine): Double = line.optionId?.let { id -> priceOptions[line.product.id].orEmpty().firstOrNull { it.id == id }?.price } ?: line.customWeightGrams?.let { grams -> (productPricing[line.product.id]?.ratePerKg ?: 0.0) * grams / 1000.0 } ?: (productPricing[line.product.id]?.singleUnitPrice ?: line.product.price)
     fun cartLineTotal(line: CustomerCartLine): Double {
         val pricing = productPricing[line.product.id]
-        if (line.optionId == null && line.customWeightGrams == null && (pricing?.mode == "quantity" || pricing?.mode == "bundle") && pricing.singleUnitPrice != null && pricing.bundleQuantity != null && pricing.bundlePrice != null) {
-            val bundles = line.quantity / pricing.bundleQuantity
-            return bundles * pricing.bundlePrice + (line.quantity % pricing.bundleQuantity) * pricing.singleUnitPrice
+        val singleUnitPrice = pricing?.singleUnitPrice
+        val bundleQuantity = pricing?.bundleQuantity
+        val bundlePrice = pricing?.bundlePrice
+        if (line.optionId == null && line.customWeightGrams == null && (pricing?.mode == "quantity" || pricing?.mode == "bundle") && singleUnitPrice != null && bundleQuantity != null && bundlePrice != null) {
+            val bundles = line.quantity / bundleQuantity
+            return bundles * bundlePrice + (line.quantity % bundleQuantity) * singleUnitPrice
         }
         return cartLinePrice(line) * line.quantity
     }
