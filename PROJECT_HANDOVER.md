@@ -150,3 +150,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Customer storefront greeting now has a clearer brand hierarchy and stronger headline/subtitle typography. Product cards use a slightly larger corner radius, more breathing room, and restrained elevation. Product selection, option IDs, cart keys, prices, and add-to-cart handlers were left unchanged.
 - Admin dashboard now opens with a branded primary-container overview panel; quick-access destinations use consistent filled-tonal controls. Every destination retains the same tab assignment callback; dashboard data calculations and server operations are unchanged.
 - These are presentation-only edits. Both APKs must pass the release workflow before this batch is considered build-verified; physical-device visual and regression testing remains pending.
+
+
+## 2026-12-07 — Interaction motion polish batch
+- Added restrained size transitions to Customer product cards and Add-to-Cart controls so quantity/count label changes feel smoother; cart-line cards also animate height changes as quantities are adjusted or lines disappear.
+- Added a lightweight size transition to the Admin counter-bill line list when products are added or removed.
+- These are presentation-only Compose animations. Cart keys, product/option identity, quantity arithmetic, checkout, counter-bill calculations, and server calls are unchanged. The apps explicitly include the Compose animation dependency. Release CI and device testing are pending.

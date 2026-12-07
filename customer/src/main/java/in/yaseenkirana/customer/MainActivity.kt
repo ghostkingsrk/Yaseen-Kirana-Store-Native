@@ -12,6 +12,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.speech.RecognizerIntent
 import android.os.Bundle
+import androidx.compose.animation.animateContentSize
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1022,7 +1023,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
                 item { Text("Popular Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
+                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp).clickable { selectedProductDetail = p }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

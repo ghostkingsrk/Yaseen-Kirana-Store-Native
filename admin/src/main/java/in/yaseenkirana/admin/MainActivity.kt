@@ -15,6 +15,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import androidx.compose.animation.animateContentSize
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -429,7 +430,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        OutlinedTextField(counterCustomName,{counterCustomName=it},Modifier.fillMaxWidth(),label={Text("Custom item name")},singleLine=true)
        OutlinedTextField(counterCustomPrice,{counterCustomPrice=it},Modifier.fillMaxWidth(),label={Text("Custom unit price ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
        Button(enabled=counterCustomName.isNotBlank()&&counterCustomPrice.toDoubleOrNull()!=null&&counterCustomPrice.toDouble()>=0,onClick={counterLines=counterLines+JSONObject().put("product_name",counterCustomName.trim()).put("unit","piece").put("quantity",1).put("unit_price",counterCustomPrice.toDouble()).put("is_custom",true);counterCustomName="";counterCustomPrice=""}){Text("Add custom item")}
-       Column(verticalArrangement=Arrangement.spacedBy(6.dp)){counterLines.forEachIndexed{index,line->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text("${line.optString("product_name")} × ${line.optString("quantity")}  ₹${line.optString("unit_price")}");if(line.optBoolean("is_custom"))Text("Custom item",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)};TextButton(onClick={counterLines=counterLines.filterIndexed{itemIndex,_->itemIndex!=index}}){Text("Remove")}}}}
+       Column(Modifier.animateContentSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){counterLines.forEachIndexed{index,line->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text("${line.optString("product_name")} × ${line.optString("quantity")}  ₹${line.optString("unit_price")}");if(line.optBoolean("is_custom"))Text("Custom item",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)};TextButton(onClick={counterLines=counterLines.filterIndexed{itemIndex,_->itemIndex!=index}}){Text("Remove")}}}}
        Text("Bill total: ₹"+counterLines.sumOf{it.optDouble("quantity")*it.optDouble("unit_price")}.let{"%.2f".format(Locale.US,it)},fontWeight=FontWeight.Bold)
        if(counterReceipt.isNotBlank())OutlinedButton(onClick={val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,counterReceipt)};context.startActivity(Intent.createChooser(share,"Share counter receipt"))},modifier=Modifier.fillMaxWidth()){Text("Share last receipt")}
       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=counterMethod=="cash",onClick={counterMethod="cash"},label={Text("Cash")});FilterChip(selected=counterMethod=="upi",onClick={counterMethod="upi"},label={Text("UPI")});FilterChip(selected=counterMethod=="card",onClick={counterMethod="card"},label={Text("Card")})}
