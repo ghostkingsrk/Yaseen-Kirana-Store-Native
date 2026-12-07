@@ -417,7 +417,34 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
      }
      "Products"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
       item{OutlinedTextField(productSearch,{productSearch=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Search product, SKU / barcode or keyword")});Text("${products.size} products in catalogue",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);Button(onClick={selectedProductImageUri=null;showAddProduct=true},modifier=Modifier.fillMaxWidth()){Text("＋ Add Product")};OutlinedButton(onClick={bulkCategoryId=categories.firstOrNull()?.optString("id").orEmpty();bulkPriceDrafts.clear();bulkStockDrafts.clear();bulkAvailabilityDrafts.clear();categories.firstOrNull()?.let{cat->products.filter{it.optString("category_id")==cat.optString("id")}.forEach{p->val id=p.optString("id");bulkPriceDrafts[id]=p.optString("price");bulkStockDrafts[id]=p.optString("stock_qty");bulkAvailabilityDrafts[id]=p.optBoolean("is_available",true)}}},modifier=Modifier.fillMaxWidth(),enabled=categories.isNotEmpty()){Text("Category-wise Bulk Price & Stock")}}
-      items(products.filter{p->productSearch.isBlank()||productSearch.trim().split(Regex("[\\s,;]+")).filter{it.isNotBlank()}.any{term->listOf(p.optString("name_en"),p.optString("name_hi"),p.optString("sku"),p.optString("search_keywords")).any{field->field.contains(term,true)}}}){p->ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text(p.optString("name_hi").ifBlank{p.optString("name_en")},fontWeight=FontWeight.Bold);Text("₹${p.optString("price")} • Stock ${p.optString("stock_qty")} • ${p.optString("unit")}",style=MaterialTheme.typography.bodySmall);Text(if(p.optBoolean("is_available"))"Active" else "Hidden",style=MaterialTheme.typography.labelSmall)};Column{TextButton(onClick={selectedProductImageUri=null;editProduct=p;editPrice=p.optString("price");editStock=p.optString("stock_qty");editNameEn=p.optString("name_en");editNameHi=p.optString("name_hi");editDescription=p.optString("description_hi");editImageUrl=p.optString("image_url");editUnit=p.optString("unit","piece");editMrp=p.optString("mrp");editSku=p.optString("sku");editPurchaseCost=p.optString("purchase_cost");editExpiry=p.optString("expires_on");editKeywords=p.optString("search_keywords")}){Text("Quick Edit")};TextButton(onClick={openPricingEditor(p)}){Text("Pricing")};TextButton(onClick={toggleAdminFlag("store_products",p,"is_available")}){Text(if(p.optBoolean("is_available"))"Hide" else "Show")}}}}}
+      items(products.filter { p ->
+       productSearch.isBlank() || productSearch.trim().split(Regex("[\\s,;]+")).filter { it.isNotBlank() }.any { term ->
+        listOf(p.optString("name_en"), p.optString("name_hi"), p.optString("sku"), p.optString("search_keywords")).any { field -> field.contains(term, true) }
+       }
+      }) { p ->
+       ElevatedCard(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+          Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
+           Text(p.optString("name_hi").ifBlank { p.optString("name_en") }, fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleMedium)
+           Text("₹${p.optString("price")}  •  Stock ${p.optString("stock_qty")} ${p.optString("unit")}", style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
+           if (p.optString("sku").isNotBlank()) Text("SKU: ${p.optString("sku")}", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary)
+          }
+          Surface(shape=RoundedCornerShape(50), color=if(p.optBoolean("is_available")) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+           Text(if(p.optBoolean("is_available")) "ACTIVE" else "HIDDEN", Modifier.padding(horizontal=10.dp, vertical=6.dp), style=MaterialTheme.typography.labelSmall, fontWeight=FontWeight.Bold, color=if(p.optBoolean("is_available")) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+         }
+         HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+          TextButton(onClick={
+           selectedProductImageUri=null;editProduct=p;editPrice=p.optString("price");editStock=p.optString("stock_qty");editNameEn=p.optString("name_en");editNameHi=p.optString("name_hi");editDescription=p.optString("description_hi");editImageUrl=p.optString("image_url");editUnit=p.optString("unit","piece");editMrp=p.optString("mrp");editSku=p.optString("sku");editPurchaseCost=p.optString("purchase_cost");editExpiry=p.optString("expires_on");editKeywords=p.optString("search_keywords")
+          }) { Text("Quick Edit") }
+          TextButton(onClick={openPricingEditor(p)}) { Text("Pricing") }
+          TextButton(onClick={toggleAdminFlag("store_products",p,"is_available")}) { Text(if(p.optBoolean("is_available")) "Hide" else "Show") }
+         }
+        }
+       }
+      }
      }
      "Categories"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
       item{Button(onClick={showAddCategory=true},modifier=Modifier.fillMaxWidth()){Text("＋ Add Category")};Text("Change storefront order with arrows",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
