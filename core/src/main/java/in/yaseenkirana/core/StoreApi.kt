@@ -26,6 +26,17 @@ class StoreApi {
   when(method){"POST"->b.post((body?:"{}").toRequestBody(jsonType));"PATCH"->b.patch((body?:"{}").toRequestBody(jsonType));else->b.get()}
   http.newCall(b.build()).execute().use { r->val s=r.body?.string().orEmpty();if(!r.isSuccessful)throw IOException("Store API ${r.code}: $s");return s }
  }
+ fun deliveryRoute(startLat:Double,startLng:Double,endLat:Double,endLng:Double):JSONArray? {
+  val url="https://router.project-osrm.org/route/v1/driving/$startLng,$startLat;$endLng,$endLat?overview=full&geometries=geojson"
+  val request=Request.Builder().url(url).get().build()
+  return http.newCall(request).execute().use { response ->
+   if(!response.isSuccessful)return@use null
+   val body=response.body?.string().orEmpty()
+   val routes=JSONObject(body).optJSONArray("routes")?:return@use null
+   val geometry=routes.optJSONObject(0)?.optJSONObject("geometry")?:return@use null
+   geometry.optJSONArray("coordinates")
+  }
+ }
  fun publicStoreSettings():JSONObject {
   val shop=JSONArray(call("rest/v1/store_shop_control?select=shop_open,shop_latitude,shop_longitude,delivery_orders_enabled,pickup_orders_enabled,schedule_enabled,opening_time,closing_time,busy_mode,extra_prep_minutes,customer_notice,closed_message&id=eq.1")).optJSONObject(0)?:JSONObject()
   val delivery=JSONArray(call("rest/v1/store_delivery_settings?select=delivery_enabled,delivery_charge,free_delivery_minimum,minimum_order_amount&id=eq.1")).optJSONObject(0)?:JSONObject()
