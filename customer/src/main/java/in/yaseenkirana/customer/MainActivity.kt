@@ -81,6 +81,32 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } } }
+
+    override fun onResume() {
+        super.onResume()
+        val prefs = getSharedPreferences("yaseen_customer", MODE_PRIVATE)
+        val mobile = prefs.getString("mobile", null)?.filter(Char::isDigit)
+        val orderId = prefs.getString("last_order_id", null)
+        val accessKey = prefs.getString("order_access_key", null)
+        if (!mobile.isNullOrBlank() && mobile.length >= 10 && !orderId.isNullOrBlank() && !accessKey.isNullOrBlank()) {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                val lastToken = prefs.getString("registered_fcm_token", null)
+                val lastAt = prefs.getLong("fcm_registered_at", 0L)
+                if (lastToken != token || System.currentTimeMillis() - lastAt >= 6 * 60 * 60 * 1000L) {
+                    Thread {
+                        runCatching {
+                            StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile,
+                                orderId = orderId, accessKey = accessKey)
+                        }.onSuccess {
+                            prefs.edit().putString("registered_fcm_token", token)
+                                .putLong("fcm_registered_at", System.currentTimeMillis())
+                                .remove("pending_fcm_token").apply()
+                        }
+                    }.start()
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
