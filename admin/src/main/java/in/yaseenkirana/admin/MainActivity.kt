@@ -235,7 +235,15 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
   val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
    if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME&&activeSession!=null){
     FirebaseMessaging.getInstance().token.addOnSuccessListener{token->
-     scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(token,role="admin",session=activeSession)}}}
+     val fcmPrefs=context.getSharedPreferences("store_fcm",android.content.Context.MODE_PRIVATE)
+     val lastToken=fcmPrefs.getString("registered_token",null)
+     val lastAt=fcmPrefs.getLong("registered_at",0L)
+     if(lastToken!=token||System.currentTimeMillis()-lastAt>=6*60*60*1000L||fcmPrefs.getString("pending_token",null)==token){
+      scope.launch{
+       val registered=runCatching{withContext(Dispatchers.IO){api.registerFcmToken(token,role="admin",session=activeSession)}}.isSuccess
+       if(registered)fcmPrefs.edit().putString("registered_token",token).putLong("registered_at",System.currentTimeMillis()).remove("pending_token").apply()
+      }
+     }
     }
    }
   }
