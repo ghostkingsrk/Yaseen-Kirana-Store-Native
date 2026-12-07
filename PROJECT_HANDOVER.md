@@ -187,3 +187,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 ## 2026-12-07 — Customer product image fallback polish
 - Commit `8cbb7d7ffc4997dd1bc01bee3d9ee6bd9060b2bf` gives product images rounded corners and adds a consistent branded placeholder tile when a product has no image URL. This prevents cards from shifting their visual balance when catalogue images are missing.
 - Product identity, detail navigation, image loading, pricing and cart behavior are unchanged. Release CI and device verification are pending.
+
+
+## 2026-12-07 — Admin dashboard interaction polish
+- Commit 1368601fae799e642428cc16d67a4ae04633cb36 makes the Total Orders, Products, Pending Orders and Complaints KPI cards actionable, routing to their corresponding Admin sections; Pending Orders opens Orders with the new-status filter selected.
+- Dashboard counter revenue label now explicitly says it represents the latest 30 counter bills, matching the current data query limit rather than implying an all-time total.
+- This is navigation/label clarity only; no order, sales, or backend calculations were changed. Signed Release CI and device verification are pending.
