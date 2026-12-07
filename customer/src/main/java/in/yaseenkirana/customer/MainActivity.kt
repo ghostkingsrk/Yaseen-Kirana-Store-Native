@@ -1468,7 +1468,7 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
  LaunchedEffect(shopLat,shopLng,customerLat,customerLng){
   if(hasCustomer)runCatching{withContext(Dispatchers.IO){api.deliveryRoute(shopLat,shopLng,customerLat,customerLng)}}.getOrNull()?.let{coordinates->
    val points=(0 until coordinates.length()).mapNotNull{i->coordinates.optJSONArray(i)?.let{pair->if(pair.length()>=2)GeoPoint(pair.optDouble(1),pair.optDouble(0)) else null}}
-   if(points.size>=2){map.overlays.removeAll{it is Polyline};map.overlays.add(Polyline().apply{setPoints(points);title="Road route • Shop to customer"});map.controller.zoomToBoundingBox(org.osmdroid.util.BoundingBox.fromGeoPoints(points),true);map.invalidate()}
+   if(points.size>=2){map.overlays.removeAll{it is Polyline};map.overlays.add(Polyline().apply{setPoints(points);title="Road route • Shop to customer"});val north=points.maxOf{it.latitude};val south=points.minOf{it.latitude};val east=points.maxOf{it.longitude};val west=points.minOf{it.longitude};map.controller.setCenter(GeoPoint((north+south)/2,(east+west)/2));map.controller.zoomToSpan(maxOf((north-south)*1.15,0.004),maxOf((east-west)*1.15,0.004));map.invalidate()}
   }
  }
  AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(210.dp))
