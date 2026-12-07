@@ -193,3 +193,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Commit 1368601fae799e642428cc16d67a4ae04633cb36 makes the Total Orders, Products, Pending Orders and Complaints KPI cards actionable, routing to their corresponding Admin sections; Pending Orders opens Orders with the new-status filter selected.
 - Dashboard counter revenue label now explicitly says it represents the latest 30 counter bills, matching the current data query limit rather than implying an all-time total.
 - This is navigation/label clarity only; no order, sales, or backend calculations were changed. Signed Release CI and device verification are pending.
+
+
+## 2026-12-07 — Admin delivery permission UX
+- Delivery tab now launches Android's runtime request for fine and coarse location permissions instead of sending the admin to the app settings page as the first step.
+- Existing location update lifecycle remains unchanged: location updates are associated with the selected/out-for-delivery home-delivery order and stop when tracking is cleared or the screen effect is disposed.
+- This improves the permission path but does not prove background tracking, device GPS behavior, or customer map refresh; those still require device testing. CI verification pending.
