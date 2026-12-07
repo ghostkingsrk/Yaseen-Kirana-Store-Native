@@ -205,3 +205,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Commit `b815c33fd3a0289ba8baf195de53d4c709eb043f` makes every configured pack/price option visibly scannable in the product details dialog, with a clear option count, full-width selectable rows, and prices aligned separately from pack labels.
 - Custom weight is now presented as a distinct choice; its grams field, per-kg rate/range, and live calculated price appear only when Custom weight is selected. Existing selected option IDs, custom-weight validation, pricing calculations, and cart key behavior are preserved.
 - Signed Release CI and physical-device verification for this change are pending. If the backend has no configured pack options for a product, the app cannot invent pack sizes; that catalogue configuration must be checked separately.
+
+
+## 2026-12-07 — Customer product review presentation polish
+- Commit `e8fcf927a47dcab23d13a70068d91712ea4f4a72` presents approved reviews in a dedicated card with reviewer names, individual star ratings, review text, and a valid 1–5 average (invalid/missing ratings are excluded from the average).
+- Empty reviews and review-fetch failures now show different messages, avoiding a false claim that no reviews exist when the request failed. The screen still displays approved reviews only; review submission/moderation rules are unchanged.
+- Signed Release CI and physical-device verification are pending.
