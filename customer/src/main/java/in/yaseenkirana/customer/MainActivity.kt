@@ -1313,10 +1313,47 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         )
                     }
                     if (detailReviews.isNotEmpty()) {
-                        val avg = detailReviews.map { it.optInt("rating") }.average()
-                        Text("Customer reviews • ★ " + "%.1f".format(Locale.US, avg) + " (" + detailReviews.size + ")", fontWeight = FontWeight.SemiBold)
-                        detailReviews.take(5).forEach { review -> Text("★ " + review.optInt("rating") + "/5 • " + review.optString("customer_name", "Customer")); if (review.optString("review_text").isNotBlank()) Text(review.optString("review_text"), style = MaterialTheme.typography.bodySmall) }
-                    } else Text("Abhi is product par approved review nahi hai.", style = MaterialTheme.typography.bodySmall)
+                        val validRatings = detailReviews.mapNotNull { review ->
+                            review.optInt("rating", 0).takeIf { it in 1..5 }
+                        }
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Customer reviews", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                if (validRatings.isNotEmpty()) {
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("★", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+                                        Text("%.1f".format(Locale.US, validRatings.average()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Text("out of 5 • ${detailReviews.size} approved", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                } else {
+                                    Text("${detailReviews.size} approved customer review(s)", style = MaterialTheme.typography.bodySmall)
+                                }
+                                detailReviews.take(5).forEachIndexed { index, review ->
+                                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Text(review.optString("customer_name").ifBlank { "Customer" }, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                            val rating = review.optInt("rating", 0)
+                                            if (rating in 1..5) Text("★ $rating/5", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        review.optString("review_text").takeIf { it.isNotBlank() }?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            if (reviewsLoadError) "Customer reviews abhi load nahi ho paaye. Internet check karke dobara try karein."
+                            else "Abhi is product par approved review nahi hai.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text("Stock: " + detail.stockQty.toInt() + " • " + if (detail.available) "Available" else "Unavailable", style = MaterialTheme.typography.bodySmall)
                 }
             },
