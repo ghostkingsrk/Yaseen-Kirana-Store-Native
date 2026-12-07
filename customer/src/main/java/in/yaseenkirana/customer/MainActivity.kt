@@ -1375,8 +1375,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 itemsJson.put(line)
                             }
                             val payload = JSONObject()
-                                .put("p_customer_name", customerName.trim())
-                                .put("p_customer_mobile", customerMobile)
+                                .put("p_customer_name", cleanName)
+                                .put("p_customer_mobile", cleanMobile)
                                 .put("p_order_type", orderType)
                                 .put("p_delivery_address", if (orderType == "home_delivery") deliveryAddress.trim() else "")
                                 .put("p_pickup_time", if (orderType == "pickup") pickupTime.trim() else "")
@@ -1391,10 +1391,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val placed = api.placeOrder(payload)
                                 val orderId = placed.optString("order_id")
                                 if (orderId.isNotBlank()) {
-                                    api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                    // Persist the order ID immediately: a follow-up access-link or push failure
+                                    // must never make a successfully created order look like a failed checkout.
                                     prefs.edit().putString("last_order_id", orderId).apply()
+                                    runCatching {
+                                        api.bindCustomerOrderAccess(orderId, cleanMobile, customerAccessKey)
+                                    }.onFailure {
+                                        placed.put("customer_access_pending", true)
+                                        prefs.edit()
+                                            .putString("pending_order_access_binding", orderId)
+                                            .putString("pending_order_access_mobile", cleanMobile)
+                                            .apply()
+                                    }
                                     // Best-effort push: do not undo a successful order if FCM is temporarily unavailable.
-                                    runCatching { api.sendOrderCreatedNotification(orderId) }.onFailure { placed.put("admin_push_warning", true) }
+                                    runCatching { api.sendOrderCreatedNotification(orderId) }
+                                        .onFailure { placed.put("admin_push_warning", true) }
                                 }
                                 placed
                             }
@@ -1413,7 +1424,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             selectedOptions.clear()
                             customWeights.clear()
                             claimedOfferId = null
-                            checkoutMessage = "Order #" + result.optString("order_number") + " place ho gaya."
+                            checkoutMessage = "Order #" + result.optString("order_number") + " place ho gaya." +
+                                if (result.optBoolean("customer_access_pending")) " My Orders access link retry ke liye save hai; My Orders refresh karein." else ""
                             info = checkoutMessage
                             showCheckout = false
                             activeTab = 2
