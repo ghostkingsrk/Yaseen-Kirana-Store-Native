@@ -242,3 +242,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Customer polish run `47829974147` was superseded/cancelled. Shared motion run `47829991835` was re-run (job `146666390615`) and is currently in progress; Gradle setup is running, with compile/signing/artifact checks still pending. No signed artifact exists yet for the new polish commits.
 - Launcher resource audit: both app manifests point to `@mipmap/ic_launcher`; both adaptive-icon XML files point to `@drawable/yaseen_main_logo` and `@color/yaseen_icon_background`. The approved shared PNG exists in `core/src/main/res/drawable-nodpi/yaseen_main_logo.png` and the Core library resource is available to both app modules. Device launcher rendering remains unverified.
 - Visual source review only; no new physical-device verification has been reported. Install and test the latest signed APKs after the active CI run completes.
+
+
+## 2026-12-07 — Admin dashboard KPI visual polish
+- Commit `9395b1569cc556b64d92f32175c090214c2672f8` refines the four primary Admin dashboard KPI cards with consistent 18dp rounded corners, clearer label/value typography, primary-color emphasis for values, and balanced internal spacing. Quick Access buttons now have a 48dp minimum height for more reliable touch targets.
+- Existing KPI navigation callbacks, order filters, counts, backend requests, and business calculations are unchanged. This is a presentation/touch-target polish batch, not a fix claim for the previously reported half-screen issue; the Scaffold and entrance container already use full-size modifiers, and physical-device layout verification remains necessary.
+- Signed Release CI for this exact source commit is pending. Do not distribute this revision until the Customer and Admin signed build, signature/package/Firebase checks, and artifact upload complete. Physical-device visual testing remains pending.
