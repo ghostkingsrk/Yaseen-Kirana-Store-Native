@@ -1,4 +1,5 @@
 name: Native Android Release
+# Release build validates the complete latest customer/admin source tree.
 on:
   push:
     branches: [main, kotlin-feature-parity]
