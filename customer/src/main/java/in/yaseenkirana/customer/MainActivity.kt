@@ -945,8 +945,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 TextButton(onClick = { wishlistOnly = false }) { Text("Show all") }
                             }
                         }
-                    } else Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Ghar ki shopping ab aur aasaan", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Text("YASEEN KIRANA STORE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Text("Ghar ki shopping ab aur aasaan • Daily essentials, great value aur home delivery", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                 }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1019,8 +1022,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
                 item { Text("Popular Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp).clickable { selectedProductDetail = p }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, modifier = Modifier.clickable { selectedProductDetail = p }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
