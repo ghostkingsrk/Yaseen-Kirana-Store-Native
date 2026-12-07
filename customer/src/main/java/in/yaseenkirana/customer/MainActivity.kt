@@ -1250,31 +1250,66 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         }
                     }
                     Text("Price: " + money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), fontWeight = FontWeight.Bold)
-                    if (detailOptions.isNotEmpty()) {
-                        Text("Choose pack", fontWeight = FontWeight.SemiBold)
-                        detailOptions.forEach { option ->
-                            FilterChip(
-                                selected = selectedOptions[detail.id] == option.id,
-                                onClick = { selectedOptions[detail.id] = option.id },
-                                label = { Text(option.label + " • " + money.format(option.price)) }
-                            )
+                    if (detailOptions.isNotEmpty() || productPricing[detail.id]?.customWeightEnabled == true) {
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    if (detailOptions.isNotEmpty()) "Available packs & prices (${detailOptions.size})" else "Choose quantity",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (detailOptions.isNotEmpty()) {
+                                    detailOptions.forEach { option ->
+                                        FilterChip(
+                                            selected = selectedOptions[detail.id] == option.id,
+                                            onClick = { selectedOptions[detail.id] = option.id },
+                                            label = {
+                                                Row(
+                                                    Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                                ) {
+                                                    Text(option.label, modifier = Modifier.weight(1f))
+                                                    Text(money.format(option.price), fontWeight = FontWeight.SemiBold)
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                                if (productPricing[detail.id]?.customWeightEnabled == true) {
+                                    FilterChip(
+                                        selected = selectedOptions[detail.id].isNullOrBlank(),
+                                        onClick = { selectedOptions.remove(detail.id) },
+                                        label = { Text("Custom weight • rate by gram") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
                         }
                     }
-                    if (productPricing[detail.id]?.customWeightEnabled == true) {
-                        FilterChip(
-                            selected = selectedOptions[detail.id].isNullOrBlank(),
-                            onClick = { selectedOptions.remove(detail.id) },
-                            label = { Text("Custom weight") }
+                    productPricing[detail.id]?.takeIf { it.customWeightEnabled && it.ratePerKg != null && selectedOptions[detail.id].isNullOrBlank() }?.let { pricing ->
+                        Text(
+                            "Rate: " + money.format(pricing.ratePerKg!!) + " per kg • Minimum " + pricing.minGrams + " g" +
+                                (pricing.maxGrams?.let { " • Maximum " + it + " g" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                    productPricing[detail.id]?.takeIf { it.customWeightEnabled && it.ratePerKg != null }?.let { pricing ->
-                        Text("Custom weight: " + money.format(pricing.ratePerKg!!) + " per kg • Min " + pricing.minGrams + " g" + (pricing.maxGrams?.let { " • Max " + it + " g" } ?: ""))
                         OutlinedTextField(
                             value = customWeights[detail.id] ?: pricing.minGrams.toString(),
                             onValueChange = { customWeights[detail.id] = it.filter(Char::isDigit).take(5); selectedOptions.remove(detail.id) },
-                            label = { Text("Weight in grams") },
+                            label = { Text("Enter weight in grams") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "Your price: " + money.format(effectivePrice(detail)) + " for " + effectiveLabel(detail),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                     if (detailReviews.isNotEmpty()) {
