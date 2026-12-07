@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } }
+        setContent { StoreTheme { StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) } } }
         val prefs = getSharedPreferences("customer_permissions", MODE_PRIVATE)
         if (!prefs.getBoolean("requested_v1", false)) {
             prefs.edit().putBoolean("requested_v1", true).apply()
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(requested.toTypedArray())
         }
     }
-    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); setContent { StoreTheme { CustomerScreen(intent.getStringExtra("order_id")) } } }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); setContent { StoreTheme { StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) } } } }
 
     override fun onResume() {
         super.onResume()
