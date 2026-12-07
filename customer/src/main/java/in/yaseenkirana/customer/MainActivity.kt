@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
@@ -1066,7 +1067,24 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 items(filtered, key = { it.id }) { p ->
                     ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp).clickable { selectedProductDetail = p }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            if (!p.imageUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = p.imageUrl,
+                                    contentDescription = p.nameHi.ifBlank { p.nameEn },
+                                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)).clickable { selectedProductDetail = p },
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
+                            } else {
+                                Surface(
+                                    modifier = Modifier.size(104.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                        Text("🛍", style = MaterialTheme.typography.headlineMedium)
+                                    }
+                                }
+                            }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, modifier = Modifier.clickable { selectedProductDetail = p }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             val productReviews = approvedReviews.filter { it.optString("product_id") == p.id }
