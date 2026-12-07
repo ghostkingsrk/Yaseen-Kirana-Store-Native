@@ -44,6 +44,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -531,11 +533,26 @@ private fun CustomerScreen(initialOrderId: String? = null) {
 
     Scaffold(
         topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = {
-            TextButton(onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null }) { Text("♡ ${wishlistIds.size}") }
-            TextButton(onClick = { activeTab = 4 }) { Text("🧺 Ration") }
-            TextButton(onClick = { activeTab = 5 }) { Text("🔔 " + notificationsUnread) }
-            TextButton(onClick = { activeTab = 3 }) { Text("Cart $cartCount") }
-            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." } }) { Text("WhatsApp") }
+            IconButton(
+                onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null },
+                modifier = Modifier.semantics { contentDescription = "Wishlist, ${wishlistIds.size} items" }
+            ) { Text("♡") }
+            IconButton(
+                onClick = { activeTab = 4 },
+                modifier = Modifier.semantics { contentDescription = "Monthly ration" }
+            ) { Text("🧺") }
+            IconButton(
+                onClick = { activeTab = 5 },
+                modifier = Modifier.semantics { contentDescription = "Notifications, " + notificationsUnread + " unread" }
+            ) { Text("🔔") }
+            IconButton(
+                onClick = { activeTab = 3 },
+                modifier = Modifier.semantics { contentDescription = "Cart, " + cartCount + " items" }
+            ) { Text("🛒") }
+            IconButton(
+                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." },
+                modifier = Modifier.semantics { contentDescription = "WhatsApp support" }
+            ) { Text("☏") }
         }) },
         bottomBar = {
             NavigationBar {
