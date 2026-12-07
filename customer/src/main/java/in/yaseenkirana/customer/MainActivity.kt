@@ -1241,8 +1241,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 val validWeight = rule?.customWeightEnabled != true ||
                     (grams >= minimumGrams && (maximumGrams == null || grams <= maximumGrams) &&
                         stepGrams > 0 && (grams - minimumGrams) % stepGrams == 0)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    TextButton(onClick = { selectedProductDetail = null }) { Text("Close") }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(
                         enabled = detail.available && detail.stockQty > 0.0 && validWeight,
                         onClick = {
@@ -1250,8 +1249,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             cart[key] = (cart[key] ?: 0) + 1
                             info = "${detail.nameEn} cart mein add ho gaya."
                             selectedProductDetail = null
-                        }
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) { Text(if ((cart[cartKey(detail.id)] ?: 0) > 0) "Add more • ${cart[cartKey(detail.id)]}" else "Add to cart") }
+                    TextButton(onClick = { selectedProductDetail = null }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) { Text("Close") }
                 }
             }
         )
