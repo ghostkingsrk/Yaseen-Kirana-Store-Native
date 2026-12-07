@@ -36,6 +36,7 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
@@ -1448,15 +1449,28 @@ private fun DeliveryMiniMap(driverLat:Double?,driverLng:Double?,customerLat:Doub
  val map=remember(driverLat,driverLng,customerLat,customerLng){
   Configuration.getInstance().userAgentValue=context.packageName
   MapView(context).apply{
-   setTileSource(TileSourceFactory.MAPNIK);setMultiTouchControls(true);controller.setZoom(12.5)
+   setTileSource(TileSourceFactory.MAPNIK);setMultiTouchControls(true)
    val shop=GeoPoint(25.777084,73.318581)
    val hasDriver=driverLat!=null&&driverLng!=null&&driverLat in -90.0..90.0&&driverLng in -180.0..180.0
    val hasCustomer=customerLat!=0.0&&customerLng!=0.0&&customerLat in -90.0..90.0&&customerLng in -180.0..180.0
-   val center=if(hasDriver)GeoPoint(driverLat!!,driverLng!!) else if(hasCustomer)GeoPoint(customerLat,customerLng) else shop
-   controller.setCenter(center)
+   val driver=if(hasDriver)GeoPoint(driverLat!!,driverLng!!) else null
+   val customer=if(hasCustomer)GeoPoint(customerLat,customerLng) else null
    overlays.add(Marker(this).apply{position=shop;title="Yaseen Kirana Store"})
-   if(hasDriver)overlays.add(Marker(this).apply{position=GeoPoint(driverLat!!,driverLng!!);title="Delivery partner"})
-   if(hasCustomer)overlays.add(Marker(this).apply{position=GeoPoint(customerLat,customerLng);title="Delivery address"})
+   if(customer!=null)overlays.add(Marker(this).apply{position=customer;title="Delivery address"})
+   if(driver!=null)overlays.add(Marker(this).apply{position=driver;title="Admin / Delivery live location"})
+   if(customer!=null){
+    val shopRoute=Polyline().apply{setPoints(listOf(shop,customer));title="Shop to delivery address"}
+    overlays.add(shopRoute)
+   }
+   if(driver!=null&&customer!=null){
+    val liveRoute=Polyline().apply{setPoints(listOf(driver,customer));title="Live delivery to customer"}
+    overlays.add(liveRoute)
+   }
+   val focusPoints=if(driver!=null&&customer!=null)listOf(driver,customer) else if(customer!=null)listOf(shop,customer) else listOf(shop)
+   val north=focusPoints.maxOf{it.latitude};val south=focusPoints.minOf{it.latitude}
+   val east=focusPoints.maxOf{it.longitude};val west=focusPoints.minOf{it.longitude}
+   controller.setCenter(if(driver!=null)driver else customer?:shop)
+   controller.zoomToSpan(maxOf((north-south)*1.35,0.004),maxOf((east-west)*1.35,0.004))
   }
  }
  AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(190.dp))
