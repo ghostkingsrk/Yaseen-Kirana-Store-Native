@@ -144,3 +144,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Compose animation dependency is declared once in shared core. This policy changes presentation only; it does not alter cart, pricing, checkout, orders, inventory, delivery, or admin data flows.
 - Implementation commits: `bc24235caea964c1840d88ca995912c15f14ec7b` (shared motion policy), `da82fe33d948cf6d66331e984890b3c2a4ffe4cf` (core animation dependency), `ed51aaf8d5ae0dafbf2b7cae0e8ed2f1ba2f9f8e` (Customer integration), `19e00b3d71fa1bfb9c81241e35eac7f930c8d8d1` (Admin integration).
 - This is the first adaptive motion layer, not the completion of animation polish. Runtime frame-rate adaptation and deeper screen-level interaction feedback are not yet implemented. Signed CI and device verification for this change are pending.
+
+
+## 2026-12-07 — Customer and Admin visual polish batch
+- Customer storefront greeting now has a clearer brand hierarchy and stronger headline/subtitle typography. Product cards use a slightly larger corner radius, more breathing room, and restrained elevation. Product selection, option IDs, cart keys, prices, and add-to-cart handlers were left unchanged.
+- Admin dashboard now opens with a branded primary-container overview panel; quick-access destinations use consistent filled-tonal controls. Every destination retains the same tab assignment callback; dashboard data calculations and server operations are unchanged.
+- These are presentation-only edits. Both APKs must pass the release workflow before this batch is considered build-verified; physical-device visual and regression testing remains pending.
