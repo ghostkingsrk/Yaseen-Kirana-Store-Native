@@ -1457,8 +1457,6 @@ private fun DeliveryMiniMap(driverLat:Double?,driverLng:Double?,customerLat:Doub
    overlays.add(Marker(this).apply{position=shop;title="Yaseen Kirana Store"})
    if(hasDriver)overlays.add(Marker(this).apply{position=GeoPoint(driverLat!!,driverLng!!);title="Delivery partner"})
    if(hasCustomer)overlays.add(Marker(this).apply{position=GeoPoint(customerLat,customerLng);title="Delivery address"})
-   val points=buildList{add(shop);if(hasDriver)add(GeoPoint(driverLat!!,driverLng!!));if(hasCustomer)add(GeoPoint(customerLat,customerLng))}
-   if(points.size>1)zoomToBoundingBox(org.osmdroid.util.BoundingBox.fromGeoPoints(points),true,36)
   }
  }
  AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(190.dp))
