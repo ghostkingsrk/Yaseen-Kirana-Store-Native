@@ -1093,6 +1093,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Text("★ ${"%.1f".format(Locale.US, averageRating)} • ${productReviews.size} customer review(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                             val inStock = p.available && p.stockQty > 0.0
+                            val weightRule = productPricing[p.id]
+                            val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
+                            val maximumGrams = weightRule?.maxGrams
+                            val weightStep = weightRule?.stepGrams ?: 50
+                            val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(
                                     "${money.format(effectivePrice(p))} / ${effectiveLabel(p)}",
@@ -1163,11 +1168,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val bestRate = bestPack?.let { it.price * 1000.0 / (it.weightGrams ?: 1) }
                                 if (bestPack != null && bestRate != null) Text("Best value: " + bestPack.label + " • " + money.format(bestRate) + " / kg", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                             }
-                            val weightRule = productPricing[p.id]
-                            val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
-                            val maximumGrams = weightRule?.maxGrams
-                            val weightStep = weightRule?.stepGrams ?: 50
-                            val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             if (!inStock) {
                                 Text("Stock khatam hai", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
