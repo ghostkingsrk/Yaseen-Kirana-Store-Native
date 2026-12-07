@@ -129,3 +129,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Step 15 commit 11110068f9e2e7296b2375dd46ab021d3b3b6eaf hardens Admin singleton settings refresh. A successful but empty response for the singleton shop-control, delivery-settings, payment-settings, inventory-settings, or theme row no longer replaces the current in-memory settings with blank/default values. A missing nested theme object likewise leaves the last-known-good theme intact. Existing defaults still apply on a fresh install before any settings have been loaded.
 - This protects Admin settings from appearing to reset if the backend returns an empty result unexpectedly. It does not change the database or claim that the backend row exists; investigate missing singleton rows separately if the UI still shows defaults on a fresh install.
 - Step 15 signed Release CI is pending. Check the newest workflow for branch HEAD, then verify both APKs. Physical-device testing remains separate.
+
+
+## 2026-12-07 — Five-step visual polish started
+- Agreed visual-polish scope: (1) Customer UI, (2) Admin UI, (3) lightweight motion/animations, (4) consistent responsive theme, (5) final visual/accessibility/stability audit.
+- First shared foundation commit: 5b25bfc17f1bfb740d1a3938c90703c27d2438bd updates `core/BrandTheme.kt`, used by both apps, with a coordinated premium green/gold palette, clearer semantic contrast, consistent rounded component shapes, and stronger typography hierarchy.
+- This is the start of polish Step 1, not completion of the five steps. No animation or screen-by-screen redesign is claimed yet.
+- Next: inspect and polish the Customer storefront components, then Admin navigation/dashboard and high-use editors; add restrained Compose motion only where it improves feedback. Build both signed APKs after a meaningful batch and keep physical-device visual verification pending until the user tests.
