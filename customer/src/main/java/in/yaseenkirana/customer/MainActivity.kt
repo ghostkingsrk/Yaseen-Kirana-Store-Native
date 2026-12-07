@@ -1086,8 +1086,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, modifier = Modifier.clickable { selectedProductDetail = p }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            val productReviews = approvedReviews.filter { it.optString("product_id") == p.id }
+                            Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, modifier = Modifier.clickable { selectedProductDetail = p }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            val productReviews = approvedReviews.filter { it.optString("product_id") == p.id && it.optInt("rating", 0) in 1..5 }
                             if (productReviews.isNotEmpty()) {
                                 val averageRating = productReviews.map { it.optInt("rating", 0) }.average()
                                 Text("★ ${"%.1f".format(Locale.US, averageRating)} • ${productReviews.size} customer review(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -1102,15 +1102,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Text(
                                     "${money.format(effectivePrice(p))} / ${effectiveLabel(p)}",
                                     modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
-                                Text(
-                                    if (inStock) "Available" else "Out of stock",
-                                    color = if (inStock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50.dp),
+                                    color = if (inStock) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Text(
+                                        if (inStock) "Available" else "Out of stock",
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        color = if (inStock) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                             productPricing[p.id]?.let { pricing ->
                                 val bundleQty = pricing.bundleQuantity
