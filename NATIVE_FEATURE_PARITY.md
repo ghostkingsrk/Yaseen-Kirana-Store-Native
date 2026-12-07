@@ -168,3 +168,14 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Bulk price and stock validation now rejects negative, non-finite and invalid numeric values before enabling Save.
 - [x] On any save failure, Admin attempts a server refresh—even when the first request's result is uncertain—so the operator can reconcile actual server state before retrying.
 - [ ] Latest signed Release build and real-device partial-network-failure verification pending.
+
+
+## Step 11 — Admin Quick Edit dialog reliability — 2026-12-07
+- [x] Product Quick Edit content now scrolls vertically inside the bounded dialog, so lower fields and Save Changes remain reachable on smaller screens.
+- [x] Quick Edit rejects negative, invalid and non-finite selling price/stock values and invalid optional MRP; save is locked during image upload/API update and the dialog cannot be dismissed mid-save.
+- [ ] Signed build and physical-device test on the user's Android screen size pending.
+
+## Step 12 — Admin long-form editor usability — 2026-12-07
+- [x] Pack & Weight Pricing editor now scrolls within its dialog rather than clipping fields below the visible area.
+- [x] Edit Banner form now scrolls within its dialog; Add Product, Create Offer and Order/Bill dialogs already had bounded scrolling.
+- [ ] Signed build and physical-device verification of all long editor forms pending.
