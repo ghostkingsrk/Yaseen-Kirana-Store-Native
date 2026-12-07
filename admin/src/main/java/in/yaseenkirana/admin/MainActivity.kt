@@ -75,12 +75,12 @@ class MainActivity:ComponentActivity(){
  private val locationPermission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  setContent{StoreTheme{AdminScreen(intent.getStringExtra("order_id"))}}
+  setContent{StoreTheme{StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"))}}}
   val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
   if(!prefs.getBoolean("location_requested_v1",false)){prefs.edit().putBoolean("location_requested_v1",true).apply();locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}
   if(Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("notification_requested_v1",false)){prefs.edit().putBoolean("notification_requested_v1",true).apply();notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}
  }
- override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);setContent{StoreTheme{AdminScreen(intent.getStringExtra("order_id"))}}}
+ override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);setContent{StoreTheme{StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"))}}}}
 }
 
 private fun buildHindiProductDescription(name:String,unit:String,keywords:String):String {
