@@ -156,6 +156,8 @@ class StoreApi {
   JSONObject(call("functions/v1/yaseen-fcm",method="POST",body=JSONObject().put("action","order-created").put("order_id",id).toString()))
  fun sendOrderStatusNotification(id:String,session:StoreSession)=
   JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","order-status").put("order_id",id).toString()))
+ fun sendBillRevisionNotification(id:String,session:StoreSession)=
+  JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","bill-revised").put("order_id",id).toString()))
  fun adminVerifyOtp(id:String,otp:String,session:StoreSession)=
   adminRpc("admin_verify_delivery_otp",session,JSONObject().put("p_order_id",id).put("p_otp",otp))
  fun adminUpdateDeliveryLocation(id:String,lat:Double,lng:Double,session:StoreSession)=
