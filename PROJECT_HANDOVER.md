@@ -199,3 +199,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Delivery tab now launches Android's runtime request for fine and coarse location permissions instead of sending the admin to the app settings page as the first step.
 - Existing location update lifecycle remains unchanged: location updates are associated with the selected/out-for-delivery home-delivery order and stop when tracking is cleared or the screen effect is disposed.
 - This improves the permission path but does not prove background tracking, device GPS behavior, or customer map refresh; those still require device testing. CI verification pending.
+
+
+## 2026-12-07 — Customer product detail pack selector polish
+- Commit `b815c33fd3a0289ba8baf195de53d4c709eb043f` makes every configured pack/price option visibly scannable in the product details dialog, with a clear option count, full-width selectable rows, and prices aligned separately from pack labels.
+- Custom weight is now presented as a distinct choice; its grams field, per-kg rate/range, and live calculated price appear only when Custom weight is selected. Existing selected option IDs, custom-weight validation, pricing calculations, and cart key behavior are preserved.
+- Signed Release CI and physical-device verification for this change are pending. If the backend has no configured pack options for a product, the app cannot invent pack sizes; that catalogue configuration must be checked separately.
