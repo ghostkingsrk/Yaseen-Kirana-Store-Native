@@ -218,3 +218,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - This is a targeted layout safeguard for the previously reported half-screen Admin UI. It does not prove the visual issue is fixed on the user's device; verify after installing the next signed APK, especially with display-size/font-scale settings.
 - Customer product-card and product-detail Add to Cart controls are present in source and use the selected pack/custom-weight cart key; runtime visibility and successful add/checkout still need device verification.
 - Signed Release CI and physical-device verification are pending.
+
+
+## 2026-12-07 — Customer CTA and shared screen sizing polish
+- Customer product-card Add to Cart CTA moved directly below the price/stock row, ahead of pack selectors and secondary product information. Existing stock and custom-weight validation, cart key, and quantity increment behavior are preserved.
+- Customer CTA commit: `bd89328c98a77cc400de812b8a205039864be0ec`; release workflow run `47821322407` completed successfully.
+- Shared `StoreScreenEntrance` AnimatedVisibility container now explicitly uses `Modifier.fillMaxSize()` so the entrance animation does not constrain the app screen's available layout size. This is a layout safeguard for both Customer and Admin; it does not by itself prove the earlier Admin half-screen issue is fixed on-device.
+- Shared screen sizing commit: `7e3c92f9794d700d2b4baab005a73d7e674f5322`; CI pending at time of handover update.
+- Reinstall the next successful Customer/Admin APKs and verify the Customer Add to Cart visibility and Admin full-screen layout on a physical device.
