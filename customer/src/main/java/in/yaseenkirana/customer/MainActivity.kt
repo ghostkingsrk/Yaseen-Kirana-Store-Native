@@ -1316,7 +1316,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             },
             confirmButton = {
-                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
+                Button(enabled = !checkoutBusy && cartLines.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
                     val cleanName = customerName.trim()
                     val cleanMobile = customerMobile.filter(Char::isDigit)
                     if (cleanName.isBlank()) { checkoutMessage = "Customer name enter karein."; return@Button }
