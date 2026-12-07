@@ -233,3 +233,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - The shared status row now identifies when the selected area depends on failed data and provides a context-labelled Retry action, rather than only showing a generic global refresh error. A retry still refreshes the complete Admin data set so related dashboard values remain consistent.
 - Last-known-good section data remains preserved by the existing guarded refresh logic. This change does not alter backend requests, schema, or permissions.
 - Release CI for this source commit was not yet returned by the commit-run lookup; check the latest branch workflow after this handover update. Physical-device verification remains pending.
+
+
+## 2026-12-07 — Customer/Admin visual polish continuation
+- Customer product-card polish committed in `daa2f173f05b9708199689fce045cfeebcd8b160`: product titles are capped at two lines for consistent card rhythm; availability is shown as a rounded semantic status chip; price gets stronger primary-color hierarchy; card rating averages/counts use only valid 1–5 star reviews. Cart keys, pack/custom-weight selection, stock gating, wishlist, and detail actions are unchanged.
+- Shared motion polish committed in `4098a5b8a36e38cbd8143c2bb3d9c8aa04444e63`: Android Power Saver mode now selects the LIGHT motion tier alongside low-memory/low-core devices. Reduced-motion accessibility settings continue to disable entrance animation. No business logic changes.
+- Prior commit `92b2435daab3ef654656930bff3839e81de22db9` release workflow `47829517324` completed successfully, including Customer/Admin compilation, signing-key decode, signed APK build, package/version/Firebase/signature checks and artifact upload. This build predates the two polish commits and is not evidence for them.
+- New release workflow runs triggered by the polish commits: Customer polish run `47829974147` (in progress at handover update); shared motion run `47829991835` (pending). Wait for the newest branch-head run to finish before distributing APKs.
+- Visual source review only; no new physical-device verification has been reported. Check both apps' icon artwork/resource completeness and test on-device after the latest signed build.
