@@ -1446,6 +1446,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
 @Composable
 private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,customerLng:Double){
  val context=LocalContext.current
+ val api=remember{StoreApi()}
  val hasCustomer=customerLat!=0.0&&customerLng!=0.0&&customerLat in -90.0..90.0&&customerLng in -180.0..180.0
  val map=remember(shopLat,shopLng,customerLat,customerLng){
   Configuration.getInstance().userAgentValue=context.packageName
@@ -1462,6 +1463,12 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
     controller.setCenter(GeoPoint((north+south)/2,(east+west)/2))
     controller.zoomToSpan(maxOf((north-south)*1.35,0.004),maxOf((east-west)*1.35,0.004))
    }else{controller.setCenter(shop);controller.setZoom(15.0)}
+  }
+ }
+ LaunchedEffect(shopLat,shopLng,customerLat,customerLng){
+  if(hasCustomer)runCatching{withContext(Dispatchers.IO){api.deliveryRoute(shopLat,shopLng,customerLat,customerLng)}}.getOrNull()?.let{coordinates->
+   val points=(0 until coordinates.length()).mapNotNull{i->coordinates.optJSONArray(i)?.let{pair->if(pair.length()>=2)GeoPoint(pair.optDouble(1),pair.optDouble(0)) else null}}
+   if(points.size>=2){map.overlays.removeAll{it is Polyline};map.overlays.add(Polyline().apply{setPoints(points);title="Road route • Shop to customer"});map.controller.zoomToBoundingBox(org.osmdroid.util.BoundingBox.fromGeoPoints(points),true);map.invalidate()}
   }
  }
  AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(210.dp))
