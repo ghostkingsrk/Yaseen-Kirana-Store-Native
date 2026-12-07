@@ -247,10 +247,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
 
+    val searchTerms = query.trim().lowercase(Locale.ROOT).split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
     val filtered = products.filter { p ->
+        val searchable = listOf(p.nameEn, p.nameHi, p.descriptionHi, p.searchKeywords.orEmpty())
+            .joinToString(" ").lowercase(Locale.ROOT)
         (selectedCategory == null || p.categoryId == selectedCategory) &&
         (!wishlistOnly || p.id in wishlistIds) &&
-        (query.isBlank() || p.nameEn.contains(query, true) || p.nameHi.contains(query, true) || p.descriptionHi.contains(query, true))
+        (searchTerms.isEmpty() || searchTerms.any { term -> searchable.contains(term) })
     }
     LaunchedEffect(products, pricingRetry) {
         if (products.isNotEmpty()) {
