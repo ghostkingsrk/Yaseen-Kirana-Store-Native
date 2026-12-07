@@ -225,6 +225,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    withContext(Dispatchers.IO){api.adminUpdateOrderStatus(id,status,s)}
    orders=orders.map{row->if(row.optString("id")==id)JSONObject(row.toString()).put("order_status",status) else row}
    selectedOrder?.takeIf{it.optString("id")==id}?.let{selectedOrder=JSONObject(it.toString()).put("order_status",status)}
+   if(status=="out_for_delivery"&&order.optString("order_type")=="home_delivery")trackingOrderId=id
    val notified=notifyCustomerForStatus(id,status,s)
    message=if(shouldNotifyCustomerForStatus(status)&&!notified) "Order #${order.optString("order_number")} updated, but customer notification could not be sent." else "Order #${order.optString("order_number")} updated: $status"
    loadAll(s)
