@@ -136,3 +136,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - First shared foundation commit: 5b25bfc17f1bfb740d1a3938c90703c27d2438bd updates `core/BrandTheme.kt`, used by both apps, with a coordinated premium green/gold palette, clearer semantic contrast, consistent rounded component shapes, and stronger typography hierarchy.
 - This is the start of polish Step 1, not completion of the five steps. No animation or screen-by-screen redesign is claimed yet.
 - Next: inspect and polish the Customer storefront components, then Admin navigation/dashboard and high-use editors; add restrained Compose motion only where it improves feedback. Build both signed APKs after a meaningful batch and keep physical-device visual verification pending until the user tests.
+
+
+## 2026-12-07 — Adaptive motion foundation
+- Shared motion policy added in `core/BrandTheme.kt` and used by both Customer and Admin apps. At startup it classifies the device conservatively as LIGHT, BALANCED, or RICH using available RAM, low-memory status, CPU core count, and display refresh rate.
+- Both apps now use the same restrained screen-entry fade/slide. LIGHT devices receive a shorter/lighter transition; RICH devices receive a slightly longer transition. Android's animator, transition, and window animation scales are respected; when the system disables animations, the entrance transition is disabled too.
+- Compose animation dependency is declared once in shared core. This policy changes presentation only; it does not alter cart, pricing, checkout, orders, inventory, delivery, or admin data flows.
+- Implementation commits: `bc24235caea964c1840d88ca995912c15f14ec7b` (shared motion policy), `da82fe33d948cf6d66331e984890b3c2a4ffe4cf` (core animation dependency), `ed51aaf8d5ae0dafbf2b7cae0e8ed2f1ba2f9f8e` (Customer integration), `19e00b3d71fa1bfb9c81241e35eac7f930c8d8d1` (Admin integration).
+- This is the first adaptive motion layer, not the completion of animation polish. Runtime frame-rate adaptation and deeper screen-level interaction feedback are not yet implemented. Signed CI and device verification for this change are pending.
