@@ -272,10 +272,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
             }
-            val loaded = pricingResults.associate { (id, options, _) -> id to options.getOrDefault(emptyList()) }
-            val pricing = pricingResults.mapNotNull { (id, _, result) -> result.getOrNull()?.let { id to it } }.toMap()
-            priceOptions = loaded
-            productPricing = pricing
+            // Keep the last known-good rates for products whose refresh failed.
+            // A temporary network error must not make a priced product look like it has no options.
+            val loaded = pricingResults.mapNotNull { (id, options, _) ->
+                options.getOrNull()?.let { id to it }
+            }.toMap()
+            val pricing = pricingResults.mapNotNull { (id, _, result) ->
+                result.getOrNull()?.let { id to it }
+            }.toMap()
+            priceOptions = priceOptions + loaded
+            productPricing = productPricing + pricing
             pricingLoadError = pricingResults.any { it.second.isFailure || it.third.isFailure }
             loaded.forEach { (productId, options) ->
                 if (selectedOptions[productId].isNullOrBlank() && options.isNotEmpty()) selectedOptions[productId] = options.first().id
@@ -763,7 +769,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 }, enabled = !reviewBusy, modifier = Modifier.fillMaxWidth()) { Text("Review a purchased product") }
                             }
                             OutlinedButton(enabled = !complaintHistoryLoading, onClick = {
-                                complaintHistoryOrderId = order.optString("id")
+                                val requestedOrderId = order.optString("id")
+                                if (complaintHistoryOrderId != requestedOrderId) complaintHistory = emptyList()
+                                complaintHistoryOrderId = requestedOrderId
                                 complaintHistoryLoading = true
                                 complaintHistoryError = false
                                 scope.launch {
@@ -771,8 +779,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number")) }
                                         complaintHistory = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                                         complaintHistoryError = false
-                                    } catch (e: Exception) { ordersMessage = e.message ?: "Complaint history load nahi hui."; complaintHistory = emptyList(); complaintHistoryError = true }
-                                    finally { complaintHistoryLoading = false }
+                                    } catch (e: Exception) {
+                                        // Preserve any previously loaded complaints for this order on refresh failure.
+                                        ordersMessage = e.message ?: "Complaint history load nahi hui."
+                                        complaintHistoryError = true
+                                    } finally { complaintHistoryLoading = false }
                                 }
                             }, modifier = Modifier.fillMaxWidth()) { Text(if (complaintHistoryLoading && complaintHistoryOrderId == order.optString("id")) "Loading complaints…" else "Complaint history") }
                             if (complaintHistoryOrderId == order.optString("id")) {
