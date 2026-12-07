@@ -226,3 +226,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Shared `StoreScreenEntrance` AnimatedVisibility container now explicitly uses `Modifier.fillMaxSize()` so the entrance animation does not constrain the app screen's available layout size. This is a layout safeguard for both Customer and Admin; it does not by itself prove the earlier Admin half-screen issue is fixed on-device.
 - Shared screen sizing commit: `7e3c92f9794d700d2b4baab005a73d7e674f5322`; CI pending at time of handover update.
 - Reinstall the next successful Customer/Admin APKs and verify the Customer Add to Cart visibility and Admin full-screen layout on a physical device.
+
+
+## 2026-12-07 — Admin section-aware load failure feedback
+- Commit `87c3f573503d6b1fefd6a96421ae0be24617ba48` tracks which Admin data sections failed during the parallel dashboard refresh and maps those failures to the currently selected Admin area (Dashboard, Orders, Products, Categories, Banners, Offers, Delivery, Counter, Inventory, Reports, Complaints, Reviews, Settings).
+- The shared status row now identifies when the selected area depends on failed data and provides a context-labelled Retry action, rather than only showing a generic global refresh error. A retry still refreshes the complete Admin data set so related dashboard values remain consistent.
+- Last-known-good section data remains preserved by the existing guarded refresh logic. This change does not alter backend requests, schema, or permissions.
+- Release CI for this source commit was not yet returned by the commit-run lookup; check the latest branch workflow after this handover update. Physical-device verification remains pending.
