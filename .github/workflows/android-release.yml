@@ -1,5 +1,5 @@
 name: Native Android Release
-# Release build validates the complete latest customer/admin source tree, including live tracking fixes.
+# Release build validates the complete latest customer/admin source tree, including live tracking and permission guidance fixes.
 on:
   push:
     branches: [main, kotlin-feature-parity]
