@@ -14,6 +14,7 @@ android {
 dependencies {
  implementation(platform("androidx.compose:compose-bom:2025.03.00"))
  implementation("androidx.compose.ui:ui")
+ implementation("androidx.compose.animation:animation")
  implementation("androidx.compose.material3:material3")
  implementation("com.squareup.okhttp3:okhttp:4.12.0")
  implementation("com.google.firebase:firebase-messaging:24.1.1")
