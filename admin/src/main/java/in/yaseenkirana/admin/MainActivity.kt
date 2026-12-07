@@ -448,13 +448,27 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
      }
      "Categories"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
       item{Button(onClick={showAddCategory=true},modifier=Modifier.fillMaxWidth()){Text("＋ Add Category")};Text("Change storefront order with arrows",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-      items(categories.sortedBy{it.optInt("sort_order")}){row->
-       ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)){
-        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-         Column(Modifier.weight(1f)){Text(row.optString("name_hi").ifBlank{row.optString("name_en")},fontWeight=FontWeight.Bold);Text("Order: "+row.optInt("sort_order"),style=MaterialTheme.typography.bodySmall);Text(if(row.optBoolean("is_active"))"Active" else "Hidden",style=MaterialTheme.typography.labelSmall)}
-         TextButton(onClick={moveCategory(row,-1)}){Text("↑")}
-         TextButton(onClick={moveCategory(row,1)}){Text("↓")}
-         TextButton(onClick={editingCategory=row;categoryDescriptionDraft=row.optString("description_hi");categoryImageDraft=row.optString("image_url");selectedProductImageUri=null}){Text("Edit details")};TextButton(onClick={toggleAdminFlag("store_categories",row,"is_active")}){Text(if(row.optBoolean("is_active"))"Hide" else "Show")}
+      items(categories.sortedBy { it.optInt("sort_order") }) { row ->
+       ElevatedCard(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+          Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
+           Text(row.optString("name_hi").ifBlank { row.optString("name_en") }, fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleMedium)
+           Text("Storefront order: ${row.optInt("sort_order")}", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Surface(shape=RoundedCornerShape(50), color=if(row.optBoolean("is_active")) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+           Text(if(row.optBoolean("is_active")) "ACTIVE" else "HIDDEN", Modifier.padding(horizontal=10.dp, vertical=6.dp), style=MaterialTheme.typography.labelSmall, fontWeight=FontWeight.Bold, color=if(row.optBoolean("is_active")) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+         }
+         HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+          Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+           TextButton(onClick={moveCategory(row,-1)}) { Text("↑") }
+           TextButton(onClick={moveCategory(row,1)}) { Text("↓") }
+          }
+          TextButton(onClick={editingCategory=row;categoryDescriptionDraft=row.optString("description_hi");categoryImageDraft=row.optString("image_url");selectedProductImageUri=null}) { Text("Edit details") }
+          TextButton(onClick={toggleAdminFlag("store_categories",row,"is_active")}) { Text(if(row.optBoolean("is_active")) "Hide" else "Show") }
+         }
         }
        }
       }
