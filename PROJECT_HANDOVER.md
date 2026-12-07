@@ -71,3 +71,15 @@ The user installed earlier APKs and reported:
 
 ## New-chat starter
 Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed files, and latest GitHub Actions run on `kotlin-feature-parity`. Continue the active Yaseen Kirana Store Native Kotlin + Jetpack project from the exact current state. Do not ask me to upload a ZIP or repeat project details already documented. Work in meaningful batches, fix real remaining Customer/Admin issues, build both signed APKs, and update this handover. Be precise about what is source-verified, CI-verified, and physically tested. Never expose or alter signing secrets/keys.
+
+
+## 2026-12-07 continuation — Customer/Admin search and next work
+- Current branch head includes search commits through `1a11c903042873e90f1dc4fcbf71d108afd63dc8`; documentation follow-up `7aa9f361a1f6e7ecf35f3d740200df7e7587a2f7`.
+- Customer multi-term search matches any token across English/Hindi product names, Hindi description and Admin-managed search keywords. Admin inventory multi-term search matches English/Hindi names, SKU/barcode field and keywords.
+- Release run `47749784105` passed. Signed Customer and Admin APKs verified by CI (package IDs, versionCode 18/versionName 1.1.7, matching signing certificate and Firebase messaging service). Artifact ID `16029652057`; locally extracted APK paths were verified:
+  - `/mnt/data/yaseen_step78/customer/build/outputs/apk/release/customer-release.apk`
+  - `/mnt/data/yaseen_step78/admin/build/outputs/apk/release/admin-release.apk`
+- User has not yet reported device tests for Customer multi-term search or Admin product/SKU/keyword search. Keep Step 7–8 as implementation + CI pass, device validation pending.
+- Next engineering batch: continue the systematic screen-level loading/error/retry audit across existing Customer/Admin flows, prioritizing silent failures and actions that currently only write to a shared status message. Preserve current data and prevent failed loads from overwriting valid settings.
+- Do not implement saved-address/Wishlist cloud sync or recipient-level FCM receipts without first reviewing and approving a secure identity/authorization or per-recipient logging design.
+- Keep Step 6 device checks (FCM delivery, route/map, Admin layout) open until user reports results. Do not call all challenge steps complete based only on CI.
