@@ -1074,9 +1074,20 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val averageRating = productReviews.map { it.optInt("rating", 0) }.average()
                                 Text("★ ${"%.1f".format(Locale.US, averageRating)} • ${productReviews.size} customer review(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
+                            val inStock = p.available && p.stockQty > 0.0
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
-                                Text(if (p.available) "Available" else "Out of stock", color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    "${money.format(effectivePrice(p))} / ${effectiveLabel(p)}",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    if (inStock) "Available" else "Out of stock",
+                                    color = if (inStock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                             productPricing[p.id]?.let { pricing ->
                                 val bundleQty = pricing.bundleQuantity
@@ -1140,7 +1151,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val weightStep = weightRule?.stepGrams ?: 50
                             val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            if (p.stockQty <= 0.0) {
+                            if (!inStock) {
                                 Text("Stock khatam hai", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(enabled = customerMobile.length >= 10 && stockAlertBusyProductId != p.id, onClick = {
                                     if (stockAlertBusyProductId == null) scope.launch {
@@ -1161,13 +1172,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                             Button(
                                 onClick = {
-                                    if (p.available && p.stockQty > 0.0 && weightValid) {
+                                    if (inStock && weightValid) {
                                         val key = cartKey(p.id)
                                         cart[key] = (cart[key] ?: 0) + 1
                                         info = "${p.nameEn} cart mein add ho gaya."
                                     }
                                 },
-                                enabled = p.available && p.stockQty > 0.0 && weightValid,
+                                enabled = inStock && weightValid,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(if ((cart[cartKey(p.id)] ?: 0) > 0) "Add more • ${cart[cartKey(p.id)]}" else "Add to cart")
