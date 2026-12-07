@@ -3,6 +3,7 @@ package com.yaseen.kirana.core
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
@@ -140,11 +141,14 @@ private fun detectStoreMotion(context: Context): StoreMotionSpec {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.WINDOW_ANIMATION_SCALE, 1f)
     }.getOrDefault(1f)
     val reducedMotion = animationScale <= 0f || transitionScale <= 0f || windowScale <= 0f
+    val powerSaveMode = runCatching {
+        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+    }.getOrDefault(false)
     val isLowRamDevice = runCatching {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && manager?.isLowRamDevice == true
     }.getOrDefault(false)
     val tier = when {
-        memory.lowMemory || isLowRamDevice || (totalRam != null && totalRam < 3_500_000_000L) || cores <= 4 -> StoreMotionTier.LIGHT
+        memory.lowMemory || isLowRamDevice || powerSaveMode || (totalRam != null && totalRam < 3_500_000_000L) || cores <= 4 -> StoreMotionTier.LIGHT
         totalRam != null && totalRam >= 7_500_000_000L && cores >= 8 && refreshRate >= 90f -> StoreMotionTier.RICH
         else -> StoreMotionTier.BALANCED
     }
