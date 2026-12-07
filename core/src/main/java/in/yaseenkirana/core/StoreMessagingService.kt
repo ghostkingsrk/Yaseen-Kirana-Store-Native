@@ -27,7 +27,11 @@ class StoreMessagingService : FirebaseMessagingService() {
                     runCatching {
                         StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile,
                             orderId = orderId, accessKey = accessKey)
-                    }.onSuccess { prefs.edit().remove("pending_fcm_token").apply() }
+                    }.onSuccess {
+                        prefs.edit().putString("registered_fcm_token", token)
+                            .putLong("fcm_registered_at", System.currentTimeMillis())
+                            .remove("pending_fcm_token").apply()
+                    }
                 }.start()
             }
         } else {
