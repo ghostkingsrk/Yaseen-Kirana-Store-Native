@@ -111,7 +111,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  }
  var sessionRestoring by remember{mutableStateOf(true)};var sessionRestoreAttempt by remember{mutableStateOf(0)};var canRetrySessionRestore by remember{mutableStateOf(false)}
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
- var adminDataLoading by remember{mutableStateOf(false)};var tab by remember{mutableStateOf("Dashboard")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var productSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var selectedOrderIds by remember{mutableStateOf(setOf<String>())};var busy by remember{mutableStateOf(false)};var loadFailed by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
+ var adminDataLoading by remember{mutableStateOf(false)};var tab by remember{mutableStateOf("Dashboard")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var productSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var selectedOrderIds by remember{mutableStateOf(setOf<String>())};var busy by remember{mutableStateOf(false)};var loadFailed by remember{mutableStateOf(false)};var failedAdminSections by remember{mutableStateOf(emptySet<String>())};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
  var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var complaintsLoadError by remember{mutableStateOf(false)};var reviews by remember{mutableStateOf(emptyList<JSONObject>())}
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var billRevisionReason by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingMode by remember{mutableStateOf("weight")};var pricingOptionsText by remember{mutableStateOf("100g:20,250g:45,500g:90,1kg:170")};var pricingCustomEnabled by remember{mutableStateOf(false)};var pricingRateKg by remember{mutableStateOf("")};var pricingMinGrams by remember{mutableStateOf("100")};var pricingMaxGrams by remember{mutableStateOf("1000")};var pricingStepGrams by remember{mutableStateOf("50")};var pricingSinglePrice by remember{mutableStateOf("")};var pricingBundleQty by remember{mutableStateOf("2")};var pricingBundlePrice by remember{mutableStateOf("")};var pricingSaving by remember{mutableStateOf(false)};var pricingLoaded by remember{mutableStateOf(false)};var pricingLoadError by remember{mutableStateOf(false)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")};var editSku by remember{mutableStateOf("")};var editPurchaseCost by remember{mutableStateOf("")};var editExpiry by remember{mutableStateOf("")};var editKeywords by remember{mutableStateOf("")}
  var pendingCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val raw=context.getSharedPreferences("admin_counter_queue",0).getString("pending_bills","[]")?:"[]";val saved=JSONArray(raw);for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}}
@@ -142,6 +142,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
     ).awaitAll()
    }
    val failedSections=loaded.mapIndexedNotNull{index,item->if(item.isFailure)listOf("Orders","Products","Categories","Banners","Offers","Complaints","Shop settings","Delivery settings","Payment settings","Reviews","Inventory settings","Counter history","Theme")[index] else null}
+    failedAdminSections=failedSections.toSet()
    val complaintLoadError=loaded.getOrNull(5)?.exceptionOrNull()?.message;complaintsLoadError=loaded.getOrNull(5)?.isFailure==true
    fun data(index:Int):JSONArray=loaded[index].getOrElse{JSONArray()}
    orders=if(loaded[0].isSuccess)(0 until data(0).length()).mapNotNull{data(0).optJSONObject(it)}else orders
@@ -160,7 +161,23 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    shopLatitude=shopControl.optString("shop_latitude","25.777084");shopLongitude=shopControl.optString("shop_longitude","73.318581");shopOpen=shopControl.optBoolean("shop_open",true);deliveryOrdersEnabled=shopControl.optBoolean("delivery_orders_enabled",true);pickupOrdersEnabled=shopControl.optBoolean("pickup_orders_enabled",true);scheduleEnabled=shopControl.optBoolean("schedule_enabled",false);busyMode=shopControl.optBoolean("busy_mode",false);openingTime=shopControl.optString("opening_time","09:00").take(5);closingTime=shopControl.optString("closing_time","21:00").take(5);extraPrep=shopControl.optString("extra_prep_minutes","0");customerNotice=shopControl.optString("customer_notice","");closedMessage=shopControl.optString("closed_message","");pauseUntil=shopControl.optString("pause_until","");holidayStart=shopControl.optString("holiday_start","").take(10);holidayEnd=shopControl.optString("holiday_end","").take(10);deliveryEnabled=deliverySettings.optBoolean("delivery_enabled",true);deliveryCharge=deliverySettings.optString("delivery_charge","20");freeDeliveryMinimum=deliverySettings.optString("free_delivery_minimum","800");minimumDeliveryOrder=deliverySettings.optString("minimum_order_amount","");upiEnabled=paymentSettings.optBoolean("upi_enabled",true);upiId=paymentSettings.optString("upi_id","");payeeName=paymentSettings.optString("payee_name","Yaseen Kirana Store")
    if(!initialOrderId.isNullOrBlank()){selectedOrder=orders.firstOrNull{it.optString("id")==initialOrderId};tab="Orders"}
    if(failedSections.isEmpty()){message="Data refreshed • ${orders.size} orders • ${products.size} products";loadFailed=false}else{message="Partial data loaded. Failed: ${failedSections.joinToString()}" + (if(loaded[5].isFailure) " • Complaints: ${complaintLoadError ?: "request failed"}" else "") + " • Retry to refresh.";loadFailed=true}
-  }catch(e:Exception){loadFailed=true;message="Data load nahi hua: ${e.message?: "Connection error"}"}finally{adminDataLoading=false}}
+  }catch(e:Exception){loadFailed=true;failedAdminSections=setOf(tab);message="Data load nahi hua: ${e.message?: "Connection error"}"}finally{adminDataLoading=false}}
+ }
+ val activeDataFailures=when(tab){
+  "Dashboard"->failedAdminSections.intersect(setOf("Orders","Products","Complaints","Counter history"))
+  "Orders","Customers"->failedAdminSections.intersect(setOf("Orders"))
+  "Products"->failedAdminSections.intersect(setOf("Products"))
+  "Categories"->failedAdminSections.intersect(setOf("Categories"))
+  "Banners"->failedAdminSections.intersect(setOf("Banners"))
+  "Offers"->failedAdminSections.intersect(setOf("Offers"))
+  "Delivery"->failedAdminSections.intersect(setOf("Orders","Shop settings","Delivery settings"))
+  "Counter"->failedAdminSections.intersect(setOf("Products","Counter history"))
+  "Inventory"->failedAdminSections.intersect(setOf("Products","Inventory settings"))
+  "Reports"->failedAdminSections.intersect(setOf("Orders","Counter history"))
+  "Complaints"->failedAdminSections.intersect(setOf("Complaints"))
+  "Reviews"->failedAdminSections.intersect(setOf("Reviews"))
+  "Settings"->failedAdminSections.intersect(setOf("Shop settings","Delivery settings","Payment settings","Theme"))
+  else->emptySet()
  }
  fun openPricingEditor(product:JSONObject){
   val ss=session?:return
@@ -298,8 +315,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
     if(adminDataLoading)LinearProgressIndicator(Modifier.fillMaxWidth())
     LazyRow(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(adminTabs.drop(5)){t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(t)})}}
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=2.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-     Text(message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary,maxLines=2)
-     if(loadFailed)TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Retry")}
+     Text(if(activeDataFailures.isNotEmpty()) "$tab data adhura hai: ${activeDataFailures.joinToString()}. Retry karein." else message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=if(activeDataFailures.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,maxLines=2)
+     if(activeDataFailures.isNotEmpty()||loadFailed)TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Retry $tab")}
     }
     Box(Modifier.weight(1f).fillMaxWidth()){
     when(tab){
