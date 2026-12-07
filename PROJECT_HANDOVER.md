@@ -90,3 +90,13 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Step 10 Admin category bulk inventory save now counts successful per-product updates, keeps the editor open after failure, and refreshes server state to reconcile partial or ambiguous outcomes. Price/stock inputs reject negative, NaN, infinite and invalid values before Save is enabled.
 - Initial signed Release workflow run 47750669939 passed on commit 4ae2ce5e632eb03f960234f3b87ea51b152db9b4; both package/signature/Firebase checks passed and artifact 16029948692 was uploaded. A follow-up Step 10 hardening commit f4ca65f163ce0d59081f49dd3cb4df6a3137fd47 plus documentation commits are now ahead of that build; wait for the newest workflow run before distributing APKs.
 - Do not mark Steps 9–10 fully complete until the latest signed build passes and user confirms checkout/My Orders recovery and bulk-save partial-network-failure tests on device.
+
+
+## 2026-12-07 — Steps 9–12 and Admin Quick Edit issue
+- Step 9–10 implementation is complete and signed Release CI passed on commit bdc2a66f5a744d6431cb7531ccdf9bdf72ac6652 (run 47752081415). User-side checkout recovery and bulk partial-network-failure tests remain pending; do not call device verification complete.
+- User reported Admin APK Product > Quick Edit dialog did not fully load/show all fields. Root cause in source: the edit dialog had a bounded `heightIn(max=520.dp)` Column but no vertical scrolling, while containing many fields. Fixed by adding `verticalScroll(rememberScrollState())` to the dialog content.
+- Step 11 adds Quick Edit validation for finite/non-negative selling price, stock and optional MRP, plus save-in-progress locking and safe dismissal handling.
+- Step 12 extends bounded vertical scrolling to the Pack & Weight Pricing and Edit Banner dialogs. Add Product, Create Offer and Order/Bill dialogs already had scrolling; Category-wise Quick Manager retains its own nested LazyColumn and was intentionally not wrapped in another scroll container.
+- Quick Edit fix commit: 19d12a660358a1580fca17ef3ccb6af98606c1e9. Step 12 editor scrolling commit: a3e746fe639507934d432143f89a7058db659724. Latest documentation commits follow these changes.
+- Latest signed Release workflow for the Quick Edit fix (run 47755912417) was in progress at handover time; subsequent editor-scroll/documentation commits supersede that source SHA. Check the newest workflow run for branch HEAD before distributing APKs.
+- Steps 11–12 are implementation-in-progress pending latest signed CI and real-device verification on the user's Android screen size.
