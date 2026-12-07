@@ -211,3 +211,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Commit `e8fcf927a47dcab23d13a70068d91712ea4f4a72` presents approved reviews in a dedicated card with reviewer names, individual star ratings, review text, and a valid 1–5 average (invalid/missing ratings are excluded from the average).
 - Empty reviews and review-fetch failures now show different messages, avoiding a false claim that no reviews exist when the request failed. The screen still displays approved reviews only; review submission/moderation rules are unchanged.
 - Signed Release CI and physical-device verification are pending.
+
+
+## 2026-12-07 — Admin full-screen layout safeguard
+- Commit `be213ab9282953305392d014e074956a23ee5616` explicitly applies `Modifier.fillMaxSize()` to the authenticated Admin `Scaffold`, so the top bar, tab strip, content area, and bottom navigation are measured against the full available app window instead of relying on implicit parent sizing.
+- This is a targeted layout safeguard for the previously reported half-screen Admin UI. It does not prove the visual issue is fixed on the user's device; verify after installing the next signed APK, especially with display-size/font-scale settings.
+- Customer product-card and product-detail Add to Cart controls are present in source and use the selected pack/custom-weight cart key; runtime visibility and successful add/checkout still need device verification.
+- Signed Release CI and physical-device verification are pending.
