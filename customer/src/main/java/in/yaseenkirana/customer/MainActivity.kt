@@ -646,26 +646,39 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             }
             3 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Text("Your Cart", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                item { Text(if (cartLines.isEmpty()) "Your selected items will appear here." else "${cartLines.size} product line(s) in your basket", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (cartLines.isEmpty()) item { Text("Cart abhi khaali hai. Home se products add karein.") }
                 items(cartLines, key = { it.key }) { line ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) {
-                                Text(if (line.product.nameHi.isNotBlank()) line.product.nameHi else line.product.nameEn, fontWeight = FontWeight.SemiBold)
-                                Text("${cartLineLabel(line)} • ${money.format(cartLinePrice(line))} each")
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(if (line.product.nameHi.isNotBlank()) line.product.nameHi else line.product.nameEn, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                                Text(cartLineLabel(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${money.format(cartLinePrice(line))} each", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { val n = (cart[line.key] ?: 1) - 1; if (n <= 0) cart.remove(line.key) else cart[line.key] = n }) { Text("−") }
-                                Text("${line.quantity}", Modifier.padding(top = 12.dp))
-                                Button(onClick = { cart[line.key] = (cart[line.key] ?: 0) + 1 }) { Text("+") }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("Quantity", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedButton(onClick = { val n = (cart[line.key] ?: 1) - 1; if (n <= 0) cart.remove(line.key) else cart[line.key] = n }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text("−") }
+                                    Text("${line.quantity}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Button(onClick = { cart[line.key] = (cart[line.key] ?: 0) + 1 }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text("+") }
+                                }
                             }
                         }
                     }
                 }
                 if (cartLines.isNotEmpty()) {
                     if (claimedOffer != null) item { Text("Claimed offer: ${claimedOffer.title} • Reward price ${money.format(claimedOffer.rewardPrice)}", color = MaterialTheme.colorScheme.primary) }
-                    item { Text("Total: ${money.format(payableCartTotal)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-                    item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, Modifier.fillMaxWidth()) { Text("Proceed to Checkout") } }
+                    item {
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("Order total", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(money.format(payableCartTotal), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                    }
+                    item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text("Proceed to Checkout") } }
                     item { Text(if (shopIsOpen) "Shop is open" else shopSettings.optString("closed_message", "Shop abhi band hai."), color = if (shopIsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
                 if (shopSettings.optString("customer_notice").isNotBlank()) item { Text(shopSettings.optString("customer_notice"), style = MaterialTheme.typography.bodySmall) }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
