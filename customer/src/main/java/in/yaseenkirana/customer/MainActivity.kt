@@ -676,14 +676,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val history = order.optJSONArray("status_history") ?: JSONArray()
                             if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
                             val delivery = order.optJSONObject("delivery_location")
-                            if (order.optString("order_status") == "out_for_delivery" && order.optString("order_type") == "home_delivery") {
-                                Text("Live delivery tracking", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            if (order.optString("order_type") == "home_delivery") {
+                                Text("Delivery route • Shop to your location", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                 if (delivery != null && delivery.has("latitude") && delivery.has("longitude")) {
                                     Text("Last location update • " + delivery.optString("updated_at"), style = MaterialTheme.typography.bodySmall)
-                                    DeliveryMiniMap(delivery.optDouble("latitude"), delivery.optDouble("longitude"), order.optDouble("customer_latitude"), order.optDouble("customer_longitude"))
+                                    DeliveryMiniMap(shopSettings.optDouble("shop_latitude",25.777084),shopSettings.optDouble("shop_longitude",73.318581),order.optDouble("customer_latitude"),order.optDouble("customer_longitude"))
                                 } else {
-                                    Text("Delivery person ki live location abhi share nahi hui. Map par shop aur delivery address dikh rahe hain; location aate hi update hogi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                                    DeliveryMiniMap(null, null, order.optDouble("customer_latitude"), order.optDouble("customer_longitude"))
+                                    Text("Map par Shop se aapke saved delivery point tak ka route dikh raha hai.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                    DeliveryMiniMap(shopSettings.optDouble("shop_latitude",25.777084),shopSettings.optDouble("shop_longitude",73.318581),order.optDouble("customer_latitude"),order.optDouble("customer_longitude"))
                                 }
                             }
                             Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
@@ -1444,36 +1444,27 @@ private fun CustomerScreen(initialOrderId: String? = null) {
 
 
 @Composable
-private fun DeliveryMiniMap(driverLat:Double?,driverLng:Double?,customerLat:Double,customerLng:Double){
+private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,customerLng:Double){
  val context=LocalContext.current
- val map=remember(driverLat,driverLng,customerLat,customerLng){
+ val hasCustomer=customerLat!=0.0&&customerLng!=0.0&&customerLat in -90.0..90.0&&customerLng in -180.0..180.0
+ val map=remember(shopLat,shopLng,customerLat,customerLng){
   Configuration.getInstance().userAgentValue=context.packageName
   MapView(context).apply{
    setTileSource(TileSourceFactory.MAPNIK);setMultiTouchControls(true)
-   val shop=GeoPoint(25.777084,73.318581)
-   val hasDriver=driverLat!=null&&driverLng!=null&&driverLat in -90.0..90.0&&driverLng in -180.0..180.0
-   val hasCustomer=customerLat!=0.0&&customerLng!=0.0&&customerLat in -90.0..90.0&&customerLng in -180.0..180.0
-   val driver=if(hasDriver)GeoPoint(driverLat!!,driverLng!!) else null
-   val customer=if(hasCustomer)GeoPoint(customerLat,customerLng) else null
+   val shop=GeoPoint(shopLat,shopLng)
    overlays.add(Marker(this).apply{position=shop;title="Yaseen Kirana Store"})
-   if(customer!=null)overlays.add(Marker(this).apply{position=customer;title="Delivery address"})
-   if(driver!=null)overlays.add(Marker(this).apply{position=driver;title="Admin / Delivery live location"})
-   if(customer!=null){
-    val shopRoute=Polyline().apply{setPoints(listOf(shop,customer));title="Shop to delivery address"}
-    overlays.add(shopRoute)
-   }
-   if(driver!=null&&customer!=null){
-    val liveRoute=Polyline().apply{setPoints(listOf(driver,customer));title="Live delivery to customer"}
-    overlays.add(liveRoute)
-   }
-   val focusPoints=if(driver!=null&&customer!=null)listOf(driver,customer) else if(customer!=null)listOf(shop,customer) else listOf(shop)
-   val north=focusPoints.maxOf{it.latitude};val south=focusPoints.minOf{it.latitude}
-   val east=focusPoints.maxOf{it.longitude};val west=focusPoints.minOf{it.longitude}
-   controller.setCenter(if(driver!=null)driver else customer?:shop)
-   controller.zoomToSpan(maxOf((north-south)*1.35,0.004),maxOf((east-west)*1.35,0.004))
+   if(hasCustomer){
+    val destination=GeoPoint(customerLat,customerLng)
+    overlays.add(Marker(this).apply{position=destination;title="Your delivery location"})
+    overlays.add(Polyline().apply{setPoints(listOf(shop,destination));title="Shop to customer route"})
+    val north=maxOf(shop.latitude,destination.latitude);val south=minOf(shop.latitude,destination.latitude)
+    val east=maxOf(shop.longitude,destination.longitude);val west=minOf(shop.longitude,destination.longitude)
+    controller.setCenter(GeoPoint((north+south)/2,(east+west)/2))
+    controller.zoomToSpan(maxOf((north-south)*1.35,0.004),maxOf((east-west)*1.35,0.004))
+   }else{controller.setCenter(shop);controller.setZoom(15.0)}
   }
  }
- AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(190.dp))
+ AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(210.dp))
  DisposableEffect(map){map.onResume();onDispose{map.onPause();map.onDetach()}}
 }
 
