@@ -336,3 +336,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Customer/Admin versions are now 1.2.0 / versionCode 21, with matching GitHub Actions package/version assertions.
 - Source commit for bill UI: `ee9fe1afb6818da4d4ce5199ac10b936bc6a0f61`. Supporting release/version/docs commits follow it.
 - [ ] Confirm branch-head signed Release CI success before installing. Physical-device verification of long bills, pickup/delivery details, amount adjustment, and revised bills remains required.
+
+
+## 2026-12-08 — Step 4 Customer shop schedule / pause / holiday
+- Customer public settings fetch now includes pause and holiday fields.
+- Customer availability is computed in Asia/Kolkata time and enforces manual close, temporary pause, inclusive holiday dates and configured daily hours.
+- UI availability ticks every 30 seconds; checkout entry is disabled while unavailable and final order submission checks availability again.
+- Both apps are versionCode 22 / 1.2.1; CI assertions updated.
+- [ ] Signed CI and real-device boundary tests pending.
