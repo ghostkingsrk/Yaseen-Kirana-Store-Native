@@ -311,3 +311,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Full source parity review is still in progress; source inspection does not prove every workflow works on physical devices. FCM delivery, live location, QR scan/payment, Admin screen sizing and launcher rendering remain device tests.
 
 - Follow-up compatibility review replaced the new timestamp generation with `SimpleDateFormat`/UTC `Date` so it does not introduce a `java.time.Instant` runtime dependency on the project's Android 24 minimum SDK. Commit: `da99294ba7898d0b8ac4b3678e296d6c815da9be`.
+
+
+## 2026-12-08 — Step 13 Admin payment-status reliability
+- Current baseline before this step: `35b9598fcef5c0eaf73aca2b2c6b460735675d86`, branch `kotlin-feature-parity`.
+- Admin `adminUpdatePaymentStatus` previously returned `ok=true` after an HTTP-success PATCH even when Supabase returned no matching row or the stored status was not the requested value.
+- Fixed the write to request `return=representation`, require a matching updated row, validate the returned status, and surface API/response errors. Existing Admin UI closes the dialog and shows success only after this method returns successfully.
+- Customer and Admin version advanced together to 1.1.8 / versionCode 19; release workflow assertions updated.
+- [ ] Latest GitHub Actions signed release build and physical-device save/reopen test pending.
