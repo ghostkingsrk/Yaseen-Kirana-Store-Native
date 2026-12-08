@@ -351,3 +351,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Step 5 saved-address reliability: local saved addresses are now namespaced by the currently registered customer mobile number. Existing legacy unscoped address data is migrated once for the currently saved mobile, preserving labels and map coordinates. Editing a saved address detects map-coordinate-only changes as well as text/label changes.
 - Customer wishlist remains local-device persisted, matching the website's device-local wishlist; no backend schema or cloud-sync behavior was added.
 - Both apps advanced to versionName 1.2.2 / versionCode 23. Step 5 CI run must pass signed APK build, signature, package, version, Firebase checks before Step 5 is marked build-complete. Physical-device checks remain pending.
+
+
+## Step 6 — 2026-12-08
+- Customer delivery map now displays the most recently reported courier marker and a courier-to-customer segment; customer order polling is already 15 seconds.
+- Restock subscriptions verify explicit server acknowledgement. Admin stock quick-edit and bulk category editor invoke the secured restock notification action when an available product moves from zero stock to positive stock.
+- Supabase `yaseen-fcm` Edge Function deployed as version 11: restock notifications include Android customer tokens as well as web tokens; initial order-received notifications are not sent to customers (Admin still receives new-order alerts). Customer status notices are limited to admin-updated states.
+- Native release 1.2.3 / versionCode 24; signed build/device checks pending.
