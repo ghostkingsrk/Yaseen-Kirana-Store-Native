@@ -1,5 +1,5 @@
 name: Native Android Release
-# Release build validates both signed apps, including confirmed Admin payment-status writes.
+# Release build validates both signed apps, including native customer UPI payment QR.
 on:
   push:
     branches: [main, kotlin-feature-parity]
@@ -60,7 +60,7 @@ jobs:
           AAPT=$ANDROID_HOME/build-tools/35.0.0/aapt
           $APKSIGNER verify --verbose "$CUSTOMER_APK"
           $APKSIGNER verify --verbose "$ADMIN_APK"
-          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='19' versionName='1.1.8'"
+          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='20' versionName='1.1.9'"
           $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='18' versionName='1.1.7'"
           CUSTOMER_CERT=$($APKSIGNER verify --print-certs "$CUSTOMER_APK" | grep 'Signer #1 certificate SHA-256 digest')
           ADMIN_CERT=$($APKSIGNER verify --print-certs "$ADMIN_APK" | grep 'Signer #1 certificate SHA-256 digest')
