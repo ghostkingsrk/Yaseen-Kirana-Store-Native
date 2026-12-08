@@ -1268,16 +1268,76 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         } }
                     }
                 }
-                if (categories.isNotEmpty()) item {
-                    Text("Categories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text("All") }) }
-                        items(categories, key = { it.id }) { c ->
-                            FilterChip(selected = selectedCategory == c.id, onClick = { selectedCategory = c.id }, label = { Text(if (c.nameHi.isNotBlank()) c.nameHi else c.nameEn) })
+                if (categories.isNotEmpty()) {
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("Shop by Category", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { selectedCategory = null; info = "All categories and products" }) { Text("View all") }
+                        }
+                    }
+                    categories.chunked(2).forEach { categoryRow ->
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                categoryRow.forEach { c ->
+                                    ElevatedCard(
+                                        modifier = Modifier.weight(1f).clickable {
+                                            selectedCategory = c.id
+                                            activeTab = 0
+                                            wishlistOnly = false
+                                            info = "Showing category products"
+                                        },
+                                        shape = RoundedCornerShape(18.dp),
+                                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                                    ) {
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(10.dp),
+                                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (!c.imageUrl.isNullOrBlank()) {
+                                                AsyncImage(
+                                                    model = c.imageUrl,
+                                                    contentDescription = if (c.nameHi.isNotBlank()) c.nameHi else c.nameEn,
+                                                    modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(13.dp)),
+                                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                                )
+                                            } else {
+                                                Surface(
+                                                    modifier = Modifier.fillMaxWidth().height(104.dp),
+                                                    shape = RoundedCornerShape(13.dp),
+                                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                                ) {
+                                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                        Text("🛒", style = MaterialTheme.typography.headlineLarge)
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                if (c.nameHi.isNotBlank()) c.nameHi else c.nameEn,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2,
+                                                minLines = 1
+                                            )
+                                            Text(
+                                                "Explore products  →",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                                if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
-                item { Text("Popular Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                if (selectedCategory != null) item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(categories.firstOrNull { it.id == selectedCategory }?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Category products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { selectedCategory = null }) { Text("Clear") }
+                    }
+                } else item { Text("Popular Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                 items(filtered, key = { it.id }) { p ->
                     ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
