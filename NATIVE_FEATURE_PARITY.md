@@ -203,3 +203,12 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Amounts are derived from the saved order record; the app does not recalculate or overwrite the server's authoritative order total. Existing shareable text invoice, PDF export, order QR and UPI payment QR remain separate and unchanged.
 - Customer and Admin release versions advanced together to versionCode 21 / 1.2.0; GitHub Actions assertions updated.
 - [ ] Signed Release CI and physical-device layout/content verification pending. Verify long item lists, zero/negative adjustment, pickup orders, and revised bills on device.
+
+
+## 2026-12-08 — Step 4 Customer shop availability enforcement
+- Public shop settings now include `pause_until`, `holiday_start`, and `holiday_end` from `store_shop_control`.
+- Customer app evaluates manual shop closure, temporary pause (ISO date/time; date-only pause remains active through that India-local date), inclusive holiday date range, and scheduled daily opening/closing time using Asia/Kolkata local time.
+- Availability is refreshed in the UI every 30 seconds while the app is open. Cart checkout is disabled when the shop is unavailable, and the checkout submission handler rechecks current shop, fulfilment and payment availability.
+- Customer-facing closure text uses Admin's configured closed message when supplied, otherwise a clear reason-specific message.
+- Both APK versions advanced together to versionCode 22 / 1.2.1; release workflow assertions updated.
+- [ ] Signed Release CI and physical-device tests pending: manual close, pause expiry, holiday boundaries, before/open/after hours, and refresh after Admin changes settings.
