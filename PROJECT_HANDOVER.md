@@ -327,3 +327,12 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Existing order-identification QR is preserved separately. The UI explicitly avoids claiming payment is complete; Admin confirmation remains authoritative.
 - Customer and Admin release version: 1.1.9 / versionCode 20.
 - [ ] Signed CI release and physical UPI scanner/bank-app test pending.
+
+
+## 2026-12-08 — Step 3 Customer bill-details view
+- Implemented in Customer My Orders as a dedicated **View Bill Details** dialog, separate from the existing order-identification QR, UPI payment QR, text invoice share, and PDF export.
+- Displays saved order metadata, delivery/pickup details, item-wise quantities and line totals, subtotal, a clearly named total adjustment when stored grand total differs from item subtotal, authoritative grand total, payment method/status, order status, and Admin bill-revision note.
+- Uses stored order values and does not modify backend order/payment data. Long content is vertically scrollable.
+- Customer/Admin versions are now 1.2.0 / versionCode 21, with matching GitHub Actions package/version assertions.
+- Source commit for bill UI: `ee9fe1afb6818da4d4ce5199ac10b936bc6a0f61`. Supporting release/version/docs commits follow it.
+- [ ] Confirm branch-head signed Release CI success before installing. Physical-device verification of long bills, pickup/delivery details, amount adjustment, and revised bills remains required.
