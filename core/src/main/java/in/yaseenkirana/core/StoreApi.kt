@@ -44,6 +44,10 @@ class StoreApi {
   val payment=JSONArray(call("rest/v1/store_payment_settings?select=upi_enabled,upi_id,payee_name&id=eq.1")).optJSONObject(0)?:JSONObject()
   return JSONObject().put("shop",shop).put("delivery",delivery).put("payment",payment)
  }
+ fun publicSiteTheme():JSONObject {
+  val rows=JSONArray(call("rest/v1/store_site_theme?select=theme&id=eq.1"))
+  return rows.optJSONObject(0)?.optJSONObject("theme")?:JSONObject()
+ }
  fun products():List<StoreProduct> {
   val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available,stock_qty,expires_on,search_keywords&is_available=eq.true&order=sort_order.asc,name_en.asc"))
   return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true),o.optDouble("stock_qty",0.0),o.optString("expires_on").takeIf{v->v.isNotBlank() && v!="null"},o.optString("search_keywords").takeIf{v->v.isNotBlank() && v!="null"}) } }
