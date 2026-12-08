@@ -79,36 +79,31 @@ private fun createOrderQrBitmap(payload: String): android.graphics.Bitmap? = run
     }
 }.getOrNull()
 
-private fun createAdminReceiptBitmap(receipt: String): Bitmap {
-    val lines = receipt.lines().flatMap { line ->
-        if (line.length <= 58) listOf(line) else line.chunked(58)
-    }
+private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null): Bitmap {
+    val lines = receipt.lines().flatMap { line -> if (line.length <= 58) listOf(line) else line.chunked(58) }
     val width = 720
     val lineHeight = 38
-    val height = 150 + lines.size * lineHeight
+    val height = 250 + lines.size * lineHeight
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawColor(Color.rgb(255, 253, 248))
-    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(201, 169, 110)
-        style = Paint.Style.STROKE
-        strokeWidth = 4f
-    }
+    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(201, 169, 110); style = Paint.Style.STROKE; strokeWidth = 4f }
     canvas.drawRoundRect(12f, 12f, width - 12f, height - 12f, 22f, 22f, border)
-    val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(23, 61, 50)
-        textSize = 34f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    var textStartY = 220f
+    if (logo != null && !logo.isRecycled) {
+        val scale = minOf(420f / logo.width, 150f / logo.height, 1f)
+        val logoWidth = (logo.width * scale).toInt().coerceAtLeast(1)
+        val logoHeight = (logo.height * scale).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(logo, logoWidth, logoHeight, true)
+        canvas.drawBitmap(scaled, (width - logoWidth) / 2f, 24f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        if (scaled !== logo) scaled.recycle()
+    } else {
+        val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 34f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+        canvas.drawText("YASEEN KIRANA STORE", 34f, 65f, heading)
+        textStartY = 116f
     }
-    canvas.drawText("YASEEN KIRANA STORE", 34f, 65f, heading)
-    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(35, 45, 38)
-        textSize = 23f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-    }
-    lines.forEachIndexed { index, line ->
-        canvas.drawText(line.take(58), 34f, 116f + index * lineHeight, body)
-    }
+    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 45, 38); textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    lines.forEachIndexed { index, line -> canvas.drawText(line.take(58), 34f, textStartY + index * lineHeight, body) }
     return bitmap
 }
 
@@ -171,10 +166,10 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var pendingCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val raw=context.getSharedPreferences("admin_counter_queue",0).getString("pending_bills","[]")?:"[]";val saved=JSONArray(raw);for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}}
  fun persistPendingCounterBills(){val arr=JSONArray();pendingCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_queue",0).edit().putString("pending_bills",arr.toString()).apply()}
  suspend fun syncPendingCounterBills(s:StoreSession):Int{var synced=0;for(entry in pendingCounterBills.toList()){val result=withContext(Dispatchers.IO){if(entry.optString("payment_method")=="split")api.createCounterSaleSplit(entry.getString("client_bill_id"),entry.optString("customer_name"),entry.optString("customer_mobile"),entry.optString("notes","Counter APK"),JSONArray(entry.optString("items","[]")),JSONArray(entry.optString("payment_breakdown","[]")),s)else api.createCounterSale(entry.getString("client_bill_id"),entry.optString("customer_name"),entry.optString("customer_mobile"),entry.optString("payment_method"),entry.optString("payment_status"),entry.optString("notes","Counter APK"),JSONArray(entry.optString("items","[]")),s)};val id=entry.getString("client_bill_id");pendingCounterBills.removeAll{it.optString("client_bill_id")==id};persistPendingCounterBills();synced++;val billNo=result.optString("counter_number");if(billNo.isNotBlank())message="Pending counter bill #$billNo synced."};return synced}
- var trackingOrderId by remember{mutableStateOf<String?>(null)};var counterMenu by remember{mutableStateOf(false)};var counterProduct by remember{mutableStateOf<JSONObject?>(null)};var counterProductPricing by remember{mutableStateOf<JSONObject?>(null)};var counterPricingLoading by remember{mutableStateOf(false)};var counterQty by remember{mutableStateOf("1")};var counterName by remember{mutableStateOf("")};var counterMobile by remember{mutableStateOf("")};var counterMethod by remember{mutableStateOf("cash")};var counterPayment by remember{mutableStateOf("paid")};var counterLines by remember{mutableStateOf(emptyList<JSONObject>())};var counterCustomName by remember{mutableStateOf("")};var counterCustomPrice by remember{mutableStateOf("")};var counterReceipt by remember{mutableStateOf("")};var counterQrAmount by remember{mutableStateOf("")};var counterWeightOptions by remember{mutableStateOf(emptyList<JSONObject>())};var counterWeightChoice by remember{mutableStateOf("")};var counterWeightGrams by remember{mutableStateOf("250")};var counterWeightMenu by remember{mutableStateOf(false)};var counterSplitCash by remember{mutableStateOf("0")};var counterSplitUpi by remember{mutableStateOf("0")};var counterSplitCard by remember{mutableStateOf("0")};var counterSplitCredit by remember{mutableStateOf("0")};var heldCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val saved=JSONArray(context.getSharedPreferences("admin_counter_held_bills",0).getString("held_bills","[]")?:"[]");for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}};
+ var trackingOrderId by remember{mutableStateOf<String?>(null)};var counterProductSearch by remember{mutableStateOf("")};var counterMenu by remember{mutableStateOf(false)};var counterProduct by remember{mutableStateOf<JSONObject?>(null)};var counterProductPricing by remember{mutableStateOf<JSONObject?>(null)};var counterPricingLoading by remember{mutableStateOf(false)};var counterQty by remember{mutableStateOf("1")};var counterName by remember{mutableStateOf("")};var counterMobile by remember{mutableStateOf("")};var counterMethod by remember{mutableStateOf("cash")};var counterPayment by remember{mutableStateOf("paid")};var counterLines by remember{mutableStateOf(emptyList<JSONObject>())};var counterCustomName by remember{mutableStateOf("")};var counterCustomQty by remember{mutableStateOf("1")};var counterCustomUnit by remember{mutableStateOf("piece")};var counterCustomPrice by remember{mutableStateOf("")};var counterReceipt by remember{mutableStateOf("")};var counterQrAmount by remember{mutableStateOf("")};var counterWeightOptions by remember{mutableStateOf(emptyList<JSONObject>())};var counterWeightChoice by remember{mutableStateOf("")};var counterWeightGrams by remember{mutableStateOf("250")};var counterWeightMenu by remember{mutableStateOf(false)};var counterSplitCash by remember{mutableStateOf("0")};var counterSplitUpi by remember{mutableStateOf("0")};var counterSplitCard by remember{mutableStateOf("0")};var counterSplitCredit by remember{mutableStateOf("0")};var heldCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val saved=JSONArray(context.getSharedPreferences("admin_counter_held_bills",0).getString("held_bills","[]")?:"[]");for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}};
   fun persistHeldCounterBills(){val arr=JSONArray();heldCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_held_bills",0).edit().putString("held_bills",arr.toString()).apply()}
   var showCounterCustomQr by remember{mutableStateOf(false)};var report by remember{mutableStateOf<JSONObject?>(null)};var reportLoading by remember{mutableStateOf(false)};var reportError by remember{mutableStateOf(false)};var reportErrorMessage by remember{mutableStateOf("")};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
- val counterReceiptPdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{context.contentResolver.openOutputStream(uri)?.use{writeAdminReceiptPdf(it,counterReceipt)}?:throw IOException("PDF file create nahi ho payi.")}.onSuccess{message="Counter receipt PDF saved."}.onFailure{message="PDF save failed: ${it.message?: "Please retry."}"}}};
+ val counterReceiptPdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{context.contentResolver.openOutputStream(uri)?.use{writeAdminReceiptPdf(it,counterReceipt,BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.yaseen_main_logo))}?:throw IOException("PDF file create nahi ho payi.")}.onSuccess{message="Counter receipt PDF saved."}.onFailure{message="PDF save failed: ${it.message?: "Please retry."}"}}};
  var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remember{mutableStateOf(false)};val bulkPriceDrafts=remember{mutableStateMapOf<String,String>()};val bulkStockDrafts=remember{mutableStateMapOf<String,String>()};val bulkAvailabilityDrafts=remember{mutableStateMapOf<String,Boolean>()};var bulkSaving by remember{mutableStateOf(false)};var showAddCategory by remember{mutableStateOf(false)};var editingCategory by remember{mutableStateOf<JSONObject?>(null)};var categoryDescriptionDraft by remember{mutableStateOf("")};var categoryImageDraft by remember{mutableStateOf("")};var newCategoryEn by remember{mutableStateOf("")};var newCategoryHi by remember{mutableStateOf("")};var newCategorySlug by remember{mutableStateOf("")};var showAddProduct by remember{mutableStateOf(false)};var newProductEn by remember{mutableStateOf("")};var newProductHi by remember{mutableStateOf("")};var newProductSlug by remember{mutableStateOf("")};var newProductPrice by remember{mutableStateOf("")};var newProductStock by remember{mutableStateOf("0")};var newProductSku by remember{mutableStateOf("")};var newProductPurchaseCost by remember{mutableStateOf("")};var newProductExpiry by remember{mutableStateOf("")};var newProductKeywords by remember{mutableStateOf("")};var newProductUnit by remember{mutableStateOf("piece")};var newProductDesc by remember{mutableStateOf("")};var newProductImage by remember{mutableStateOf("")};var newProductCategoryId by remember{mutableStateOf("")};var newProductCategoryMenu by remember{mutableStateOf(false)};var editBanner by remember{mutableStateOf<JSONObject?>(null)};var editBannerTitle by remember{mutableStateOf("")};var editBannerSubtitle by remember{mutableStateOf("")};var editBannerImage by remember{mutableStateOf("")};var editBannerMobileImage by remember{mutableStateOf("")};var editBannerLink by remember{mutableStateOf("")};var editBannerPlacement by remember{mutableStateOf("home_hero")};var editBannerSort by remember{mutableStateOf("0")};var showAddBanner by remember{mutableStateOf(false)};var newBannerTitle by remember{mutableStateOf("")};var newBannerSubtitle by remember{mutableStateOf("")};var newBannerImage by remember{mutableStateOf("")};var newBannerMobileImage by remember{mutableStateOf("")};var newBannerLink by remember{mutableStateOf("")};var newBannerPlacement by remember{mutableStateOf("home_hero")};var newBannerSort by remember{mutableStateOf("0")};var showAddOffer by remember{mutableStateOf(false)};var newOfferTitle by remember{mutableStateOf("")};var newOfferDescription by remember{mutableStateOf("")};var newOfferMinimum by remember{mutableStateOf("500")};var newOfferRewardPrice by remember{mutableStateOf("0")};var newOfferKind by remember{mutableStateOf("discounted_product")};var newOfferProductId by remember{mutableStateOf("")};var newOfferFirstOrderOnly by remember{mutableStateOf(false)};var newOfferCode by remember{mutableStateOf("")};var newOfferStartsAt by remember{mutableStateOf("")};var newOfferEndsAt by remember{mutableStateOf("")};var offerProductMenu by remember{mutableStateOf(false)};var shopControl by remember{mutableStateOf(JSONObject())};var shopLatitude by remember{mutableStateOf("25.777084")};var shopLongitude by remember{mutableStateOf("73.318581")};var deliverySettings by remember{mutableStateOf(JSONObject())};var paymentSettings by remember{mutableStateOf(JSONObject())};var themePrimary by remember{mutableStateOf("#173d32")};var themeAccent by remember{mutableStateOf("#c9a96e")};var themeBackground by remember{mutableStateOf("#f5f3ed")};var themeMode by remember{mutableStateOf("light")};var themePattern by remember{mutableStateOf("plain")};var themeCard by remember{mutableStateOf("rounded")};var themeButton by remember{mutableStateOf("rounded")};var themeFont by remember{mutableStateOf("Arial")};var headerTagline by remember{mutableStateOf("EVERYDAY ESSENTIALS · TRUSTED SHOPPING")};var headerTaglineEnabled by remember{mutableStateOf(true)};var headerNote by remember{mutableStateOf("Aapki apni neighbourhood store")};var headerNoteEnabled by remember{mutableStateOf(true)};var homeIntroEyebrow by remember{mutableStateOf("YOUR NEIGHBOURHOOD STORE")};var homeIntroTitle by remember{mutableStateOf("Roz ki zaroorat, ab aasaan shopping.")};var homeIntroDescription by remember{mutableStateOf("Quality groceries, daily essentials aur bharosemand shopping — sab ek jagah.")};var homeIntroEnabled by remember{mutableStateOf(true)};var shopOpen by remember{mutableStateOf(true)};var deliveryOrdersEnabled by remember{mutableStateOf(true)};var pickupOrdersEnabled by remember{mutableStateOf(true)};var scheduleEnabled by remember{mutableStateOf(false)};var busyMode by remember{mutableStateOf(false)};var openingTime by remember{mutableStateOf("09:00")};var closingTime by remember{mutableStateOf("21:00")};var extraPrep by remember{mutableStateOf("0")};var customerNotice by remember{mutableStateOf("")};var closedMessage by remember{mutableStateOf("")};var pauseUntil by remember{mutableStateOf("")};var holidayStart by remember{mutableStateOf("")};var holidayEnd by remember{mutableStateOf("")};var lowStockThreshold by remember{mutableStateOf("5")};var deliveryEnabled by remember{mutableStateOf(true)};var deliveryCharge by remember{mutableStateOf("20")};var freeDeliveryMinimum by remember{mutableStateOf("800")};var minimumDeliveryOrder by remember{mutableStateOf("")};var upiEnabled by remember{mutableStateOf(true)};var upiId by remember{mutableStateOf("")};var payeeName by remember{mutableStateOf("Yaseen Kirana Store")}
  val money=remember{NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}}
  fun loadAll(s:StoreSession){
@@ -548,7 +543,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
       Text("Offline Sale / Counter Billing",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
       OutlinedTextField(counterName,{counterName=it},Modifier.fillMaxWidth(),label={Text("Customer name (optional)")})
       OutlinedTextField(counterMobile,{counterMobile=it.filter(Char::isDigit).take(15)},Modifier.fillMaxWidth(),label={Text("Mobile (optional)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
-      Box{OutlinedButton(onClick={counterMenu=true},modifier=Modifier.fillMaxWidth()){Text(counterProduct?.optString("name_hi").orEmpty().ifBlank{counterProduct?.optString("name_en")?: "Select product"})};DropdownMenu(expanded=counterMenu,onDismissRequest={counterMenu=false}){products.filter{it.optBoolean("is_available",true)}.forEach{p->DropdownMenuItem(text={Text(p.optString("name_hi").ifBlank{p.optString("name_en")})},onClick={counterProduct=p;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterMenu=false;counterPricingLoading=true;scope.launch{try{val data=withContext(Dispatchers.IO){Pair(api.adminTable("store_product_pricing","product_id,pricing_mode,single_unit_price,bundle_quantity,bundle_price,custom_weight_enabled,custom_weight_rate_per_kg,custom_weight_min_grams,custom_weight_max_grams,custom_weight_step_grams",session!!,"&product_id=eq.${p.optString("id")}&limit=1"),api.adminTable("store_product_price_options","id,option_kind,label,weight_grams,price,is_active,sort_order",session!!,"&product_id=eq.${p.optString("id")}&is_active=eq.true&order=sort_order.asc"))};counterProductPricing=data.first.optJSONObject(0);counterWeightOptions=(0 until data.second.length()).mapNotNull{data.second.optJSONObject(it)}.filter{it.optString("option_kind")=="weight"}}catch(e:Exception){message="Product pricing load nahi hui: ${e.message?: "Try again"}"}finally{counterPricingLoading=false}}})}}}
+      OutlinedTextField(counterProductSearch,{counterProductSearch=it;counterMenu=true},Modifier.fillMaxWidth(),label={Text("Product Search • Name / SKU / Barcode")},singleLine=true)
+       Box{OutlinedButton(onClick={counterMenu=true},modifier=Modifier.fillMaxWidth()){Text(counterProduct?.optString("name_hi").orEmpty().ifBlank{counterProduct?.optString("name_en")?: "Select product"})};DropdownMenu(expanded=counterMenu,onDismissRequest={counterMenu=false}){products.filter{p->p.optBoolean("is_available",true)&&(counterProductSearch.isBlank()||listOf(p.optString("name_en"),p.optString("name_hi"),p.optString("sku")).any{it.contains(counterProductSearch.trim(),true)})}.forEach{p->DropdownMenuItem(text={Text(p.optString("name_hi").ifBlank{p.optString("name_en")})},onClick={counterProduct=p;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterMenu=false;counterPricingLoading=true;scope.launch{try{val data=withContext(Dispatchers.IO){Pair(api.adminTable("store_product_pricing","product_id,pricing_mode,single_unit_price,bundle_quantity,bundle_price,custom_weight_enabled,custom_weight_rate_per_kg,custom_weight_min_grams,custom_weight_max_grams,custom_weight_step_grams",session!!,"&product_id=eq.${p.optString("id")}&limit=1"),api.adminTable("store_product_price_options","id,option_kind,label,weight_grams,price,is_active,sort_order",session!!,"&product_id=eq.${p.optString("id")}&is_active=eq.true&order=sort_order.asc"))};counterProductPricing=data.first.optJSONObject(0);counterWeightOptions=(0 until data.second.length()).mapNotNull{data.second.optJSONObject(it)}.filter{it.optString("option_kind")=="weight"}}catch(e:Exception){message="Product pricing load nahi hui: ${e.message?: "Try again"}"}finally{counterPricingLoading=false}}})}}}
       OutlinedTextField(counterQty,{counterQty=it},Modifier.fillMaxWidth(),label={Text("Quantity / Packs")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         if(counterWeightOptions.isNotEmpty()||counterProductPricing?.optBoolean("custom_weight_enabled")==true){
          val chosenWeight=counterWeightOptions.firstOrNull{it.optString("id")==counterWeightChoice}
@@ -595,8 +591,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
 
        if(counterReceipt.isNotBlank())OutlinedButton(onClick={val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,counterReceipt)};context.startActivity(Intent.createChooser(share,"Share counter receipt"))},modifier=Modifier.fillMaxWidth()){Text("Share last receipt")}
        if(counterReceipt.isNotBlank())OutlinedButton(onClick={counterReceiptPdfLauncher.launch("Yaseen_Counter_Receipt.pdf")},modifier=Modifier.fillMaxWidth()){Text("Save / Print Counter Receipt PDF")}
-        if(counterReceipt.isNotBlank())OutlinedButton(onClick={runCatching{val bitmap=createAdminReceiptBitmap(counterReceipt);val file=File(context.cacheDir,"yaseen_counter_receipt_"+System.currentTimeMillis()+".png");file.outputStream().use{out->bitmap.compress(Bitmap.CompressFormat.PNG,100,out)};val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val share=Intent(Intent.ACTION_SEND).apply{type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,"Yaseen Kirana Store ka bill");addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(share,"Share receipt image"))}.onFailure{message="Receipt image share nahi hui: "+(it.message?: "Try again")}},modifier=Modifier.fillMaxWidth()){Text("Share Receipt Image / WhatsApp")}
-      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=counterMethod=="cash",onClick={counterMethod="cash"},label={Text("Cash")});FilterChip(selected=counterMethod=="upi",onClick={counterMethod="upi"},label={Text("UPI")});FilterChip(selected=counterMethod=="card",onClick={counterMethod="card"},label={Text("Card")});FilterChip(selected=counterMethod=="split",onClick={counterMethod="split"},label={Text("Split")})}
+        if(counterReceipt.isNotBlank())OutlinedButton(onClick={runCatching{val bitmap=createAdminReceiptBitmap(counterReceipt,BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.yaseen_main_logo));val file=File(context.cacheDir,"yaseen_counter_receipt_"+System.currentTimeMillis()+".png");file.outputStream().use{out->bitmap.compress(Bitmap.CompressFormat.PNG,100,out)};val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val share=Intent(Intent.ACTION_SEND).apply{type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,"Yaseen Kirana Store ka bill");addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(share,"Share receipt image"))}.onFailure{message="Receipt image share nahi hui: "+(it.message?: "Try again")}},modifier=Modifier.fillMaxWidth()){Text("Share Receipt Image / WhatsApp")}
+      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=counterMethod=="cash",onClick={counterMethod="cash"},label={Text("Cash")});FilterChip(selected=counterMethod=="upi",onClick={counterMethod="upi"},label={Text("UPI")});FilterChip(selected=counterMethod=="card",onClick={counterMethod="card"},label={Text("Card")});FilterChip(selected=counterMethod=="credit",onClick={counterMethod="credit";counterPayment="pending"},label={Text("Udhar")});FilterChip(selected=counterMethod=="split",onClick={counterMethod="split"},label={Text("Split")})}
       if(counterMethod!="split")Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=counterPayment=="paid",onClick={counterPayment="paid"},label={Text("Paid")});FilterChip(selected=counterPayment=="pending",onClick={counterPayment="pending"},label={Text("Pending")})}
         if(counterMethod=="split"){
          Text("Split Payment Breakdown",fontWeight=FontWeight.SemiBold)
@@ -943,32 +939,45 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
 }
 
 
-private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String) {
+private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, logo: Bitmap? = null) {
     val document = PdfDocument()
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.BLACK
-        textSize = 11f
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-    }
-    val lines = rawText.lines().flatMap { line ->
-        if (line.length <= 72) listOf(line) else line.chunked(72)
-    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 11f; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL) }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 15f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val lines = rawText.lines().flatMap { line -> if (line.length <= 72) listOf(line) else line.chunked(72) }
     val pageWidth = 595
     val pageHeight = 842
     val margin = 40f
     val lineHeight = 18f
-    val linesPerPage = ((pageHeight - margin * 2) / lineHeight).toInt()
-    lines.chunked(linesPerPage).forEachIndexed { pageIndex, pageLines ->
+    val firstPageCapacity = ((pageHeight - margin * 2 - 125f) / lineHeight).toInt()
+    val otherPageCapacity = ((pageHeight - margin * 2) / lineHeight).toInt()
+    var offset = 0
+    var pageIndex = 0
+    while (offset < lines.size || pageIndex == 0) {
+        val capacity = if (pageIndex == 0) firstPageCapacity else otherPageCapacity
+        val pageLines = lines.drop(offset).take(capacity)
         val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create())
         val canvas = page.canvas
         var y = margin + lineHeight
-        pageLines.forEach { line ->
-            canvas.drawText(line, margin, y, paint)
-            y += lineHeight
+        if (pageIndex == 0) {
+            if (logo != null && !logo.isRecycled) {
+                val scale = minOf(210f / logo.width, 88f / logo.height, 1f)
+                val logoWidth = (logo.width * scale).toInt().coerceAtLeast(1)
+                val logoHeight = (logo.height * scale).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(logo, logoWidth, logoHeight, true)
+                canvas.drawBitmap(scaled, (pageWidth - logoWidth) / 2f, 24f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                if (scaled !== logo) scaled.recycle()
+            } else canvas.drawText("YASEEN KIRANA STORE", margin, 58f, titlePaint)
+            canvas.drawText("OFFLINE COUNTER BILL", margin, 132f, titlePaint)
+            y = 158f
         }
+        pageLines.forEach { line -> canvas.drawText(line, margin, y, paint); y += lineHeight }
+        offset += pageLines.size
         document.finishPage(page)
+        pageIndex++
+        if (pageLines.isEmpty()) break
     }
-    try { document.writeTo(output) } finally { document.close() }
+    document.writeTo(output)
+    document.close()
 }
 
 private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArray {
