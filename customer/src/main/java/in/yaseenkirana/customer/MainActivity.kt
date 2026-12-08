@@ -459,7 +459,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         val coordinatesKey = "$addressStoragePrefix.coordinates"
         // One-time migration of pre-scoped addresses for the currently saved customer mobile.
         if (customerMobile.filter(Char::isDigit).isNotBlank() &&
-            !prefs.contains(addressKey) && !prefs.contains(labelsKey) && !prefs.contains(coordinatesKey)
+            !prefs.contains(addressKey)
         ) {
             prefs.edit()
                 .putString(addressKey, prefs.getString("saved_addresses", "[]") ?: "[]")
@@ -487,7 +487,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             }
         }.getOrDefault(emptyMap())
-        if (selectedSavedAddress !in savedAddresses) selectedSavedAddress = null
+        if (selectedSavedAddress?.let { it !in savedAddresses } == true) selectedSavedAddress = null
     }
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
