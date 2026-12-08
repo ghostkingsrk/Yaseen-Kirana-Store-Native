@@ -655,44 +655,21 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(holidayStart,{holidayStart=it},Modifier.weight(1f),label={Text("Start YYYY-MM-DD")});OutlinedTextField(holidayEnd,{holidayEnd=it},Modifier.weight(1f),label={Text("End YYYY-MM-DD")})}}
       item{
        Button(enabled=!busy,onClick={
-        val lat=shopLatitude.toDoubleOrNull()
-        val lon=shopLongitude.toDoubleOrNull()
-        val prep=extraPrep.toIntOrNull()
-        fun validDate(value:String):Boolean{
-         if(value.isBlank())return true
-         val fmt=java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).apply{isLenient=false;timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata")}
-         val pos=java.text.ParsePosition(0)
-         return fmt.parse(value.trim(),pos)!=null&&pos.index==value.trim().length
-        }
-        val timeRegex=Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
-        val error=when{
-         lat==null||!lat.isFinite()||lat !in -90.0..90.0->"Shop latitude valid karein."
-         lon==null||!lon.isFinite()||lon !in -180.0..180.0->"Shop longitude valid karein."
-         prep==null||prep<0->"Extra preparation minutes zero ya positive number hona chahiye."
-         scheduleEnabled&&(!timeRegex.matches(openingTime.trim())||!timeRegex.matches(closingTime.trim())||openingTime.trim()>=closingTime.trim())->"Schedule ON hai: opening aur closing time sahi bharein."
-         !validDate(holidayStart)||!validDate(holidayEnd)->"Holiday dates YYYY-MM-DD format mein bharein."
-         holidayStart.isNotBlank()!=holidayEnd.isNotBlank()->"Holiday start aur end dono dates bharein, ya dono blank rakhein."
-         holidayStart.isNotBlank()&&holidayStart.trim()>holidayEnd.trim()->"Holiday start date end date se baad nahi ho sakti."
-         else->null
-        }
-        if(error!=null){message=error}
-        else{
-         val ss=session
-         if(ss==null)message="Admin session nahi mila. Dobara login karein."
-         else scope.launch{
-          busy=true
-          try{
-           val stamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
-           val row=JSONObject().put("id",1).put("shop_open",shopOpen).put("shop_latitude",lat!!).put("shop_longitude",lon!!).put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled).put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",pauseUntil.trim().ifBlank{JSONObject.NULL}).put("opening_time",openingTime.trim()).put("closing_time",closingTime.trim()).put("extra_prep_minutes",prep!!).put("customer_notice",customerNotice).put("closed_message",closedMessage).put("holiday_start",holidayStart.trim().ifBlank{JSONObject.NULL}).put("holiday_end",holidayEnd.trim().ifBlank{JSONObject.NULL}).put("updated_at",stamp)
-           withContext(Dispatchers.IO){api.adminUpsertById("store_shop_control",row,ss)}
-           message=if(shopOpen)"Shop control saved • Shop OPEN." else "Shop control saved • Shop CLOSED. New customer orders should now be blocked."
-           loadAll(ss)
-          }catch(e:Exception){message="Shop open/close save failed: ${e.message?: "Please retry."}"}
-          finally{busy=false}
-         }
+        val ss=session
+        if(ss==null)message="Admin session nahi mila. Dobara login karein."
+        else scope.launch{
+         busy=true
+         try{
+          val stamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+          val toggleOnly=JSONObject().put("shop_open",shopOpen).put("updated_at",stamp)
+          withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",toggleOnly,ss)}
+          message=if(shopOpen)"Shop status saved • Shop OPEN." else "Shop status saved • Shop CLOSED. New customer orders should now be blocked."
+          loadAll(ss)
+         }catch(e:Exception){message="Shop open/close save failed: ${e.message?: "Please retry."}"}
+         finally{busy=false}
         }
        },modifier=Modifier.fillMaxWidth()){
-        Text(if(busy)"Saving shop control..." else "Save Shop Open / Close")
+        Text(if(busy)"Saving shop status..." else "Save Shop Open / Close")
        }
       }
        item{Text("Website Theme",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
