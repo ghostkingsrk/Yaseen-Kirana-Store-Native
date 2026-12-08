@@ -195,3 +195,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] The QR is not shown for paid orders, cash orders, disabled UPI, invalid UPI configuration, or non-positive totals. The UI clearly states that payment status changes only after Admin confirmation.
 - [x] Customer and Admin release versions advanced together to versionCode 20 / versionName 1.1.9; CI assertions updated.
 - [ ] Signed Release build and real-device scan/payment confirmation remain pending.
+
+
+## 2026-12-08 — Step 3 Customer bill details
+- Added a dedicated **View Bill Details** action to each Customer My Orders card.
+- The bill view shows order number/date, customer and delivery or pickup details, item-wise quantity and line amount, item subtotal, any difference between subtotal and stored grand total as delivery/other charges or discount/adjustment, grand total, payment method/status, order status and any Admin bill-revision note.
+- Amounts are derived from the saved order record; the app does not recalculate or overwrite the server's authoritative order total. Existing shareable text invoice, PDF export, order QR and UPI payment QR remain separate and unchanged.
+- Customer and Admin release versions advanced together to versionCode 21 / 1.2.0; GitHub Actions assertions updated.
+- [ ] Signed Release CI and physical-device layout/content verification pending. Verify long item lists, zero/negative adjustment, pickup orders, and revised bills on device.
