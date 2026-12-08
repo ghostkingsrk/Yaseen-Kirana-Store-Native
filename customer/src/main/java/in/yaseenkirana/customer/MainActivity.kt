@@ -57,11 +57,64 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.TimeZone
 import java.util.Locale
 import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 
+
+private data class ShopAvailability(val acceptingOrders: Boolean, val message: String)
+
+private fun evaluateShopAvailability(shop: JSONObject, nowMillis: Long): ShopAvailability {
+    val zone = TimeZone.getTimeZone("Asia/Kolkata")
+    val now = Date(nowMillis)
+    if (!shop.optBoolean("shop_open", true)) {
+        return ShopAvailability(false, shop.optString("closed_message").ifBlank { "Shop abhi band hai. Baad mein order karein." })
+    }
+    val pauseText = shop.optString("pause_until").takeIf { it.isNotBlank() && it != "null" }
+    if (pauseText != null) {
+        val pausePatterns = listOf("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm", "yyyy-MM-dd")
+        val pauseDate = pausePatterns.firstNotNullOfOrNull { pattern ->
+            runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply { timeZone = zone; isLenient = false }.parse(pauseText)
+            }.getOrNull()
+        }
+        if (pauseDate == null) return ShopAvailability(false, "Shop pause setting ka date/time valid nahi hai. Store se contact karein.")
+        val end = if (pauseText.length == 10) {
+            java.util.Calendar.getInstance(zone).apply { time = pauseDate; set(java.util.Calendar.HOUR_OF_DAY, 23); set(java.util.Calendar.MINUTE, 59); set(java.util.Calendar.SECOND, 59); set(java.util.Calendar.MILLISECOND, 999) }.time
+        } else pauseDate
+        if (now.time <= end.time) return ShopAvailability(false, "Shop temporarily paused hai. " + shop.optString("closed_message").ifBlank { "Thodi der baad dobara try karein." })
+    }
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone; isLenient = false }
+    val today = dateFormat.format(now)
+    val holidayStart = shop.optString("holiday_start").takeIf { it.isNotBlank() && it != "null" }
+    val holidayEnd = shop.optString("holiday_end").takeIf { it.isNotBlank() && it != "null" }
+    if (holidayStart != null || holidayEnd != null) {
+        val start = holidayStart ?: holidayEnd!!
+        val end = holidayEnd ?: holidayStart!!
+        val valid = runCatching { dateFormat.parse(start); dateFormat.parse(end); start <= end }.getOrDefault(false)
+        if (!valid) return ShopAvailability(false, "Holiday dates sahi set nahi hain. Store se contact karein.")
+        if (today >= start && today <= end) return ShopAvailability(false, shop.optString("closed_message").ifBlank { "Aaj store holiday par band hai." })
+    }
+    if (shop.optBoolean("schedule_enabled", false)) {
+        val open = shop.optString("opening_time", "09:00").take(5)
+        val close = shop.optString("closing_time", "21:00").take(5)
+        val timePattern = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+        if (!timePattern.matches(open) || !timePattern.matches(close) || open >= close) {
+            return ShopAvailability(false, "Shop timing abhi sahi configured nahi hai. Store se contact karein.")
+        }
+        val calendar = java.util.Calendar.getInstance(zone).apply { time = now }
+        val minuteNow = calendar.get(java.util.Calendar.HOUR_OF_DAY) * 60 + calendar.get(java.util.Calendar.MINUTE)
+        fun minuteOfDay(value: String) = value.substring(0, 2).toInt() * 60 + value.substring(3, 5).toInt()
+        if (minuteNow < minuteOfDay(open) || minuteNow >= minuteOfDay(close)) {
+            return ShopAvailability(false, "Shop ka time $open se $close hai. Opening hours mein order karein.")
+        }
+    }
+    return ShopAvailability(true, "Shop is open")
+}
 
 private fun createOrderQrBitmap(payload: String): android.graphics.Bitmap? = runCatching {
     val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 420, 420)
@@ -368,7 +421,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val shopSettings = storeSettings.optJSONObject("shop") ?: JSONObject()
     val deliverySettings = storeSettings.optJSONObject("delivery") ?: JSONObject()
     val paymentSettings = storeSettings.optJSONObject("payment") ?: JSONObject()
-    val shopIsOpen = shopSettings.optBoolean("shop_open", true)
+    var availabilityNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); availabilityNow = System.currentTimeMillis() } }
+    val shopAvailability = remember(shopSettings, availabilityNow) { evaluateShopAvailability(shopSettings, availabilityNow) }
+    val shopIsOpen = shopAvailability.acceptingOrders
     val homeDeliveryAvailable = shopIsOpen && shopSettings.optBoolean("delivery_orders_enabled", true) && deliverySettings.optBoolean("delivery_enabled", true)
     val pickupAvailable = shopIsOpen && shopSettings.optBoolean("pickup_orders_enabled", true)
     val upiAvailable = paymentSettings.optBoolean("upi_enabled", true)
@@ -754,8 +810,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                         }
                     }
-                    item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text("Proceed to Checkout") } }
-                    item { Text(if (shopIsOpen) "Shop is open" else shopSettings.optString("closed_message", "Shop abhi band hai."), color = if (shopIsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
+                    item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, enabled = cartLines.isNotEmpty() && shopIsOpen && (homeDeliveryAvailable || pickupAvailable), Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text(if (shopIsOpen) "Proceed to Checkout" else "Ordering temporarily unavailable") } }
+                    item { Text(shopAvailability.message, color = if (shopIsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
                 if (shopSettings.optString("customer_notice").isNotBlank()) item { Text(shopSettings.optString("customer_notice"), style = MaterialTheme.typography.bodySmall) }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 }
@@ -1693,6 +1749,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     shape = RoundedCornerShape(16.dp),
                     enabled = !checkoutBusy && cartLines.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())),
                     onClick = {
+                    if (!shopIsOpen) { checkoutMessage = shopAvailability.message; return@Button }
+                    if (orderType == "home_delivery" && !homeDeliveryAvailable) { checkoutMessage = "Home delivery abhi available nahi hai."; return@Button }
+                    if (orderType == "pickup" && !pickupAvailable) { checkoutMessage = "Pickup abhi available nahi hai."; return@Button }
                     val cleanName = customerName.trim()
                     val cleanMobile = customerMobile.filter(Char::isDigit)
                     if (cleanName.isBlank()) { checkoutMessage = "Customer name enter karein."; return@Button }
