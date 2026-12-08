@@ -693,6 +693,19 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
         val minOrder=minimumDeliveryOrder.takeIf{it.isNotBlank()}?.toDoubleOrNull()
         val prepMinutes=extraPrep.toIntOrNull()
         val timePattern=Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+        fun strictDate(value:String,pattern:String):Boolean{val format=java.text.SimpleDateFormat(pattern,Locale.US).apply{isLenient=false;timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata")};val position=java.text.ParsePosition(0);val parsed=format.parse(value,position);return parsed!=null&&position.index==value.length}
+        val pauseValue=pauseUntil.trim()
+        val normalizedPause=when{
+         pauseValue.isBlank()->null
+         strictDate(pauseValue,"yyyy-MM-dd")->pauseValue
+         strictDate(pauseValue,"yyyy-MM-dd'T'HH:mm:ss.SSSXXX")->pauseValue
+         strictDate(pauseValue,"yyyy-MM-dd'T'HH:mm:ssXXX")->pauseValue
+         strictDate(pauseValue,"yyyy-MM-dd'T'HH:mm")->java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata")}.format(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm",Locale.US).apply{isLenient=false;timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata")}.parse(pauseValue)!!)
+         strictDate(pauseValue,"yyyy-MM-dd HH:mm")->java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata")}.format(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).apply{isLenient=false;timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata")}.parse(pauseValue)!!)
+         else->"INVALID"
+        }
+        val validHolidayStart=holidayStart.isBlank()||strictDate(holidayStart.trim(),"yyyy-MM-dd")
+        val validHolidayEnd=holidayEnd.isBlank()||strictDate(holidayEnd.trim(),"yyyy-MM-dd")
         val validationError=when{
          latitude==null||!latitude.isFinite()||latitude !in -90.0..90.0 -> "Shop latitude -90 se 90 ke beech valid number hona chahiye."
          longitude==null||!longitude.isFinite()||longitude !in -180.0..180.0 -> "Shop longitude -180 se 180 ke beech valid number hona chahiye."
@@ -700,6 +713,10 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
          freeMinimum==null||!freeMinimum.isFinite()||freeMinimum<0.0 -> "Free delivery minimum mein valid amount enter karein."
          !minimumDeliveryOrder.isBlank()&&(minOrder==null||!minOrder.isFinite()||minOrder<0.0) -> "Minimum delivery order blank ya valid positive amount hona chahiye."
          prepMinutes==null||prepMinutes<0 -> "Extra preparation minutes mein zero ya positive whole number enter karein."
+         normalizedPause=="INVALID" -> "Temporary pause date/time valid format mein dein: YYYY-MM-DD ya YYYY-MM-DD HH:mm (24-hour)."
+         !validHolidayStart||!validHolidayEnd -> "Holiday dates valid YYYY-MM-DD format mein dein."
+         holidayStart.isNotBlank()!=holidayEnd.isNotBlank() -> "Holiday range ke liye start aur end dono dates bharna zaroori hai."
+         holidayStart.isNotBlank()&&holidayStart.trim()>holidayEnd.trim() -> "Holiday start date, end date se pehle ya same honi chahiye."
          scheduleEnabled&&(!timePattern.matches(openingTime.trim())||!timePattern.matches(closingTime.trim())||openingTime.trim()>=closingTime.trim()) -> "Schedule ON hai: valid opening aur closing time dein; closing time opening ke baad honi chahiye."
          upiEnabled&&!Regex("^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$").matches(upiId.trim()) -> "UPI enabled hai: valid UPI ID enter karein, jaise name@bank."
          !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themePrimary.trim()) || !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themeAccent.trim()) || !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themeBackground.trim()) -> "Theme colours valid HEX format mein dein, jaise #173D32."
@@ -714,7 +731,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
           busy=true
           val savedSections=mutableListOf<String>()
           try{
-           val shop=JSONObject().put("shop_open",shopOpen).put("shop_latitude",latitude!!).put("shop_longitude",longitude!!).put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled).put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",if(pauseUntil.isBlank())JSONObject.NULL else pauseUntil.trim()).put("opening_time",openingTime.trim()).put("closing_time",closingTime.trim()).put("extra_prep_minutes",prepMinutes!!).put("customer_notice",customerNotice).put("closed_message",closedMessage).put("holiday_start",if(holidayStart.isBlank())JSONObject.NULL else holidayStart.trim()).put("holiday_end",if(holidayEnd.isBlank())JSONObject.NULL else holidayEnd.trim())
+           val shop=JSONObject().put("shop_open",shopOpen).put("shop_latitude",latitude!!).put("shop_longitude",longitude!!).put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled).put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",normalizedPause?:JSONObject.NULL).put("opening_time",openingTime.trim()).put("closing_time",closingTime.trim()).put("extra_prep_minutes",prepMinutes!!).put("customer_notice",customerNotice).put("closed_message",closedMessage).put("holiday_start",if(holidayStart.isBlank())JSONObject.NULL else holidayStart.trim()).put("holiday_end",if(holidayEnd.isBlank())JSONObject.NULL else holidayEnd.trim())
            val delivery=JSONObject().put("delivery_enabled",deliveryEnabled).put("delivery_charge",charge!!).put("free_delivery_minimum",freeMinimum!!).put("minimum_order_amount",minOrder?:JSONObject.NULL)
            val payment=JSONObject().put("upi_enabled",upiEnabled).put("upi_id",upiId.trim()).put("payee_name",payeeName.trim())
            val timestamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
