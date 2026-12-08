@@ -103,7 +103,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
     ) {
         item {
             Text("Daily Cashbook", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Roz ka opening galla, kharcha aur closing cash. Actual sale closing cash + kharcha - opening cash se niklegi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            Text("Website aur Admin APK ka shared hisaab. Roz ka opening galla, kharcha aur closing cash. Actual sale closing cash + kharcha - opening cash se niklegi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
         item {
             OutlinedTextField(
