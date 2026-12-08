@@ -21,8 +21,9 @@ data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,v
 class StoreApi {
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
  private val jsonType="application/json; charset=utf-8".toMediaType()
- private fun call(path:String,token:String?=null,method:String="GET",body:String?=null):String {
+ private fun call(path:String,token:String?=null,method:String="GET",body:String?=null,prefer:String?=null):String {
   val b=Request.Builder().url("${StoreConfig.SUPABASE_URL}/$path").addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY).addHeader("Authorization","Bearer ${token?:StoreConfig.SUPABASE_PUBLISHABLE_KEY}")
+  if(!prefer.isNullOrBlank())b.addHeader("Prefer",prefer)
   when(method){"POST"->b.post((body?:"{}").toRequestBody(jsonType));"PATCH"->b.patch((body?:"{}").toRequestBody(jsonType));else->b.get()}
   http.newCall(b.build()).execute().use { r->val s=r.body?.string().orEmpty();if(!r.isSuccessful)throw IOException("Store API ${r.code}: $s");return s }
  }
@@ -114,7 +115,13 @@ class StoreApi {
  fun adminTable(table:String,select:String,session:StoreSession,filter:String=""):JSONArray =
   JSONArray(call("rest/v1/$table?select=$select$filter",session.accessToken))
  fun adminPatch(table:String,id:String,body:JSONObject,session:StoreSession):String =
-  call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",body.toString())
+  call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",body.toString(),"return=representation")
+ fun adminUpsertSettings(table:String,body:JSONObject,session:StoreSession):JSONObject {
+  val response=call("rest/v1/$table?on_conflict=id",session.accessToken,"POST",body.toString(),"resolution=merge-duplicates,return=representation")
+  val rows=JSONArray(response)
+  if(rows.length()==0)throw IOException("Settings $table save verify nahi hua: database ne koi row return nahi ki.")
+  return rows.getJSONObject(0)
+ }
  fun adminInsert(table:String,body:JSONObject,session:StoreSession):String =
   call("rest/v1/$table",session.accessToken,"POST",body.toString())
  fun adminDelete(table:String,id:String,session:StoreSession):String =
