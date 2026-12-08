@@ -572,14 +572,14 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
         }
 
        val counterBillTotal=counterLines.sumOf{it.optDouble("quantity")*it.optDouble("unit_price")};val counterSplitRows=listOf("cash" to counterSplitCash,"upi" to counterSplitUpi,"card" to counterSplitCard,"credit" to counterSplitCredit).mapNotNull{(method,raw)->raw.toDoubleOrNull()?.takeIf{it>0.0}?.let{method to it}};val counterSplitTotal=counterSplitRows.sumOf{it.second};val counterSplitHasCredit=counterSplitRows.any{it.first=="credit"};val counterSplitValid=counterSplitRows.size>=2&&kotlin.math.abs(counterSplitTotal-counterBillTotal)<0.01
-       val counterBillUpiPayload=remember(counterBillTotal,upiId,payeeName,upiEnabled){if(upiEnabled)createUpiPaymentPayload(upiId,payeeName,counterBillTotal,"Yaseen Kirana counter bill") else null}
+       val counterQrPayableAmount=if(counterMethod=="split")counterSplitUpi.toDoubleOrNull()?:0.0 else counterBillTotal;val counterBillUpiPayload=remember(counterBillTotal,counterQrPayableAmount,counterMethod,upiId,payeeName,upiEnabled){if(upiEnabled&&counterQrPayableAmount>0)createUpiPaymentPayload(upiId,payeeName,counterQrPayableAmount,"Yaseen Kirana counter bill") else null}
        val counterBillUpiQr=remember(counterBillUpiPayload){counterBillUpiPayload?.let(::createOrderQrBitmap)}
        Text("Bill total: ₹"+ "%.2f".format(Locale.US,counterBillTotal),fontWeight=FontWeight.Bold)
        if(counterBillTotal>0.0){
         ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(12.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
          Text("Counter Bill UPI QR",fontWeight=FontWeight.Bold)
-         if(counterBillUpiQr!=null){Image(bitmap=counterBillUpiQr.asImageBitmap(),contentDescription="UPI payment QR for counter bill total",modifier=Modifier.size(190.dp));Text("Scan karke ₹"+ "%.2f".format(Locale.US,counterBillTotal)+" pay karein.",style=MaterialTheme.typography.bodyMedium)}
-         else Text(if(!upiEnabled)"UPI payments Settings mein disabled hain." else "UPI QR ke liye Settings mein valid UPI ID save karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
+         if(counterBillUpiQr!=null){Image(bitmap=counterBillUpiQr.asImageBitmap(),contentDescription="UPI payment QR for counter bill total",modifier=Modifier.size(190.dp));Text("Scan karke ₹"+ "%.2f".format(Locale.US,counterQrPayableAmount)+" pay karein.",style=MaterialTheme.typography.bodyMedium)}
+         else Text(if(!upiEnabled)"UPI payments Settings mein disabled hain." else if(counterMethod=="split"&&counterQrPayableAmount<=0)"Split payment mein UPI amount enter karein." else "UPI QR ke liye Settings mein valid UPI ID save karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
         }}
        }
        ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
