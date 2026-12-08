@@ -309,3 +309,5 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - New commits: `499a3569dce2a0ce17cd26e3f1d54cf949b11cc0` (upsert API helper), `11a8135cffac07102183cefb48a24243e3b4cfdf` (Admin Settings persistence).
 - The above Settings persistence fix requires a fresh signed Release CI run and APK verification. Do not claim device-level save testing until user confirms changes persist after leaving/reopening Settings and on the website.
 - Full source parity review is still in progress; source inspection does not prove every workflow works on physical devices. FCM delivery, live location, QR scan/payment, Admin screen sizing and launcher rendering remain device tests.
+
+- Follow-up compatibility review replaced the new timestamp generation with `SimpleDateFormat`/UTC `Date` so it does not introduce a `java.time.Instant` runtime dependency on the project's Android 24 minimum SDK. Commit: `da99294ba7898d0b8ac4b3678e296d6c815da9be`.
