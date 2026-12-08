@@ -179,6 +179,12 @@ class StoreApi {
   adminRpc("admin_get_sales_report",session,JSONObject().put("p_from",from).put("p_to",to))
  fun adminTable(table:String,select:String,session:StoreSession,filter:String=""):JSONArray =
   JSONArray(call("rest/v1/$table?select=$select$filter",session.accessToken))
+ fun adminUpsertById(table:String,body:JSONObject,session:StoreSession):String {
+  val response=call("rest/v1/$table?on_conflict=id",session.accessToken,"POST",body.toString(),prefer="resolution=merge-duplicates,return=representation")
+  val updated=JSONArray(response)
+  if(updated.length()==0)throw IOException("No database row was inserted or updated for $table (id=${body.optString("id")}). Check table schema and admin permissions.")
+  return response
+ }
  fun adminPatch(table:String,id:String,body:JSONObject,session:StoreSession):String {
   val response=call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",body.toString(),prefer="return=representation")
   val updated=JSONArray(response)
