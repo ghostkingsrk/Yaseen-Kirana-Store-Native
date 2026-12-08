@@ -679,8 +679,9 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
          freeMinimum==null||!freeMinimum.isFinite()||freeMinimum<0.0 -> "Free delivery minimum mein valid amount enter karein."
          !minimumDeliveryOrder.isBlank()&&(minOrder==null||!minOrder.isFinite()||minOrder<0.0) -> "Minimum delivery order blank ya valid positive amount hona chahiye."
          prepMinutes==null||prepMinutes<0 -> "Extra preparation minutes mein zero ya positive whole number enter karein."
-         !timePattern.matches(openingTime.trim()) -> "Opening time HH:mm format mein enter karein, jaise 09:00."
-         !timePattern.matches(closingTime.trim()) -> "Closing time HH:mm format mein enter karein, jaise 21:00."
+         scheduleEnabled&&(!timePattern.matches(openingTime.trim())||!timePattern.matches(closingTime.trim())||openingTime.trim()>=closingTime.trim()) -> "Schedule ON hai: valid opening aur closing time dein; closing time opening ke baad honi chahiye."
+         upiEnabled&&!Regex("^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$").matches(upiId.trim()) -> "UPI enabled hai: valid UPI ID enter karein, jaise name@bank."
+         payeeName.isBlank() -> "UPI payee name khaali nahi ho sakta."
          else -> null
         }
         if(validationError!=null){message=validationError}
@@ -694,14 +695,24 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
            val shop=JSONObject().put("shop_open",shopOpen).put("shop_latitude",latitude!!).put("shop_longitude",longitude!!).put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled).put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",if(pauseUntil.isBlank())JSONObject.NULL else pauseUntil.trim()).put("opening_time",openingTime.trim()).put("closing_time",closingTime.trim()).put("extra_prep_minutes",prepMinutes!!).put("customer_notice",customerNotice).put("closed_message",closedMessage).put("holiday_start",if(holidayStart.isBlank())JSONObject.NULL else holidayStart.trim()).put("holiday_end",if(holidayEnd.isBlank())JSONObject.NULL else holidayEnd.trim())
            val delivery=JSONObject().put("delivery_enabled",deliveryEnabled).put("delivery_charge",charge!!).put("free_delivery_minimum",freeMinimum!!).put("minimum_order_amount",minOrder?:JSONObject.NULL)
            val payment=JSONObject().put("upi_enabled",upiEnabled).put("upi_id",upiId.trim()).put("payee_name",payeeName.trim())
-           val theme=JSONObject().put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim()).put("mode",themeMode)
-           withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",shop,ss)}
+           val timestamp=java.time.Instant.now().toString()
+           shop.put("id",1).put("updated_at",timestamp)
+           delivery.put("id",1).put("updated_at",timestamp)
+           payment.put("id",1).put("updated_at",timestamp)
+           val theme=withContext(Dispatchers.IO){
+            val existing=api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")
+            val merged=existing.optJSONObject(0)?.optJSONObject("theme")?.let{JSONObject(it.toString())}?:JSONObject()
+            merged.put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim()).put("mode",themeMode)
+            merged
+           }
+           val themeRow=JSONObject().put("id",1).put("theme",theme).put("updated_at",timestamp)
+           withContext(Dispatchers.IO){api.adminUpsertById("store_shop_control",shop,ss)}
            savedSections.add("Shop")
-           withContext(Dispatchers.IO){api.adminPatch("store_delivery_settings","1",delivery,ss)}
+           withContext(Dispatchers.IO){api.adminUpsertById("store_delivery_settings",delivery,ss)}
            savedSections.add("Delivery")
-           withContext(Dispatchers.IO){api.adminPatch("store_payment_settings","1",payment,ss)}
+           withContext(Dispatchers.IO){api.adminUpsertById("store_payment_settings",payment,ss)}
            savedSections.add("Payment")
-           withContext(Dispatchers.IO){api.adminPatch("store_site_theme","1",JSONObject().put("theme",theme),ss)}
+           withContext(Dispatchers.IO){api.adminUpsertById("store_site_theme",themeRow,ss)}
            savedSections.add("Theme")
            message="All store settings saved successfully."
            loadAll(ss)
