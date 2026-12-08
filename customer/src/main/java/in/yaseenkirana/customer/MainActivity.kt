@@ -969,10 +969,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Text("Delivery route • Shop to your location", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                 if (delivery != null && delivery.has("latitude") && delivery.has("longitude")) {
                                     Text("Last location update • " + delivery.optString("updated_at"), style = MaterialTheme.typography.bodySmall)
-                                    DeliveryMiniMap(shopSettings.optDouble("shop_latitude",25.777084),shopSettings.optDouble("shop_longitude",73.318581),order.optDouble("customer_latitude"),order.optDouble("customer_longitude"))
+                                    DeliveryMiniMap(shopSettings.optDouble("shop_latitude",25.777084),shopSettings.optDouble("shop_longitude",73.318581),order.optDouble("customer_latitude"),order.optDouble("customer_longitude"),delivery?.optDouble("latitude") ?: 0.0,delivery?.optDouble("longitude") ?: 0.0)
                                 } else {
                                     Text("Map par Shop se aapke saved delivery point tak ka route dikh raha hai.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                                    DeliveryMiniMap(shopSettings.optDouble("shop_latitude",25.777084),shopSettings.optDouble("shop_longitude",73.318581),order.optDouble("customer_latitude"),order.optDouble("customer_longitude"))
+                                    DeliveryMiniMap(shopSettings.optDouble("shop_latitude",25.777084),shopSettings.optDouble("shop_longitude",73.318581),order.optDouble("customer_latitude"),order.optDouble("customer_longitude"),delivery?.optDouble("latitude") ?: 0.0,delivery?.optDouble("longitude") ?: 0.0)
                                 }
                             }
                             Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
@@ -1385,7 +1385,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         stockAlertBusyProductId = p.id
                                         try {
                                             val result = withContext(Dispatchers.IO) { api.subscribeRestockAlert(p.id, customerMobile) }
-                                            info = if (result.optBoolean("already_available")) "Product abhi available hai. Refresh karein." else "Stock alert set ho gaya. Stock aate hi notification bhejne ki koshish hogi."
+                                            if (!result.optBoolean("ok")) throw IOException(result.optString("error").ifBlank { "Stock alert server ne confirm nahi kiya." })
+                                            info = when {
+                                                result.optBoolean("already_available") -> "Product abhi available hai. Refresh karein."
+                                                result.optBoolean("subscribed") -> "Stock alert save ho gaya. Stock aate hi Android notification bhejne ki koshish hogi."
+                                                else -> throw IOException("Stock alert subscription confirm nahi hui. Dobara try karein.")
+                                            }
                                         } catch (e: Exception) { info = e.message ?: "Stock alert set nahi hua." }
                                         finally { stockAlertBusyProductId = null }
                                     }
@@ -1936,11 +1941,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
 
 
 @Composable
-private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,customerLng:Double){
+private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,customerLng:Double,courierLat:Double=0.0,courierLng:Double=0.0){
  val context=LocalContext.current
  val api=remember{StoreApi()}
  val hasCustomer=customerLat!=0.0&&customerLng!=0.0&&customerLat in -90.0..90.0&&customerLng in -180.0..180.0
- val map=remember(shopLat,shopLng,customerLat,customerLng){
+ val hasCourier=courierLat!=0.0&&courierLng!=0.0&&courierLat in -90.0..90.0&&courierLng in -180.0..180.0
+ val map=remember(shopLat,shopLng,customerLat,customerLng,courierLat,courierLng){
   Configuration.getInstance().userAgentValue=context.packageName
   MapView(context).apply{
    setTileSource(TileSourceFactory.MAPNIK);setMultiTouchControls(true)
@@ -1950,8 +1956,10 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
     val destination=GeoPoint(customerLat,customerLng)
     overlays.add(Marker(this).apply{position=destination;title="Your delivery location"})
     overlays.add(Polyline().apply{setPoints(listOf(shop,destination));title="Shop to customer route"})
-    val north=maxOf(shop.latitude,destination.latitude);val south=minOf(shop.latitude,destination.latitude)
-    val east=maxOf(shop.longitude,destination.longitude);val west=minOf(shop.longitude,destination.longitude)
+    if(hasCourier){val courier=GeoPoint(courierLat,courierLng);overlays.add(Marker(this).apply{position=courier;title="Delivery partner • Live location"});overlays.add(Polyline().apply{setPoints(listOf(courier,destination));title="Delivery partner to your location"})}
+    val allPoints=mutableListOf(shop,destination).apply{if(hasCourier)add(GeoPoint(courierLat,courierLng))}
+    val north=allPoints.maxOf{it.latitude};val south=allPoints.minOf{it.latitude}
+    val east=allPoints.maxOf{it.longitude};val west=allPoints.minOf{it.longitude}
     controller.setCenter(GeoPoint((north+south)/2,(east+west)/2))
     controller.zoomToSpan(maxOf((north-south)*1.35,0.004),maxOf((east-west)*1.35,0.004))
    }else{controller.setCenter(shop);controller.setZoom(15.0)}
