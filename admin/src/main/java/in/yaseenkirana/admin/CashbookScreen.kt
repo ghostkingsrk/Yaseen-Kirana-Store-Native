@@ -1,4 +1,4 @@
-package in.yaseenkirana.admin
+package com.yaseen.kirana.admin
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
