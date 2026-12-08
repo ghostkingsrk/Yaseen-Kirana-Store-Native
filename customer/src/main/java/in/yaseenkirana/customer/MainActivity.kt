@@ -810,7 +810,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                         }
                     }
-                    item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, enabled = cartLines.isNotEmpty() && shopIsOpen && (homeDeliveryAvailable || pickupAvailable), Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text(if (shopIsOpen) "Proceed to Checkout" else "Ordering temporarily unavailable") } }
+                    item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = cartLines.isNotEmpty() && shopIsOpen && (homeDeliveryAvailable || pickupAvailable), shape = RoundedCornerShape(16.dp)) { Text(if (shopIsOpen) "Proceed to Checkout" else "Ordering temporarily unavailable") } }
                     item { Text(shopAvailability.message, color = if (shopIsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
                 if (shopSettings.optString("customer_notice").isNotBlank()) item { Text(shopSettings.optString("customer_notice"), style = MaterialTheme.typography.bodySmall) }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
