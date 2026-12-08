@@ -10,9 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -81,6 +83,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(0) }
+    val homeListState = rememberLazyListState()
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
     var loading by remember { mutableStateOf(true) }
     val cart = remember { mutableStateMapOf<String, Int>() }
@@ -89,6 +92,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
+    val productHeaderIndex = 3 + (if (loading) 1 else 0) + (if (banners.isNotEmpty()) 1 else 0) + (if (offers.isNotEmpty()) 1 else 0) + (if (categories.isNotEmpty()) 1 else 0)
 
     LaunchedEffect(Unit) {
         try {
@@ -280,7 +284,28 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
             }
-            else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            1 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { Text("Shop by Category", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                if (categories.isEmpty() && !loading) item { Text("Abhi categories available nahi hain.") }
+                items(categories, key = { it.id }) { c ->
+                    ElevatedCard(Modifier.fillMaxWidth().clickable {
+                        selectedCategory = c.id
+                        activeTab = 0
+                        scope.launch { homeListState.animateScrollToItem(productHeaderIndex) }
+                    }) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            if (!c.imageUrl.isNullOrBlank()) AsyncImage(model = c.imageUrl, contentDescription = c.nameHi.ifBlank { c.nameEn }, modifier = Modifier.size(88.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                            else Box(Modifier.size(88.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { Text("🛒", style = MaterialTheme.typography.headlineMedium) }
+                            Column(Modifier.weight(1f)) {
+                                Text(c.nameHi.ifBlank { c.nameEn }, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                                Text("Is category ke products dekhein", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+            else -> LazyColumn(state = homeListState, modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Spacer(Modifier.height(8.dp))
                     Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -318,15 +343,31 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
                 if (categories.isNotEmpty()) item {
-                    Text("Categories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text("All") }) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Shop by Category", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { activeTab = 1 }) { Text("View all") }
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(categories, key = { it.id }) { c ->
-                            FilterChip(selected = selectedCategory == c.id, onClick = { selectedCategory = c.id }, label = { Text(if (c.nameHi.isNotBlank()) c.nameHi else c.nameEn) })
+                            ElevatedCard(Modifier.width(116.dp).clickable {
+                                selectedCategory = c.id
+                                scope.launch { homeListState.animateScrollToItem(productHeaderIndex) }
+                            }, shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (!c.imageUrl.isNullOrBlank()) AsyncImage(model = c.imageUrl, contentDescription = c.nameHi.ifBlank { c.nameEn }, modifier = Modifier.fillMaxWidth().height(86.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                    else Box(Modifier.fillMaxWidth().height(86.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { Text("🛒", style = MaterialTheme.typography.headlineMedium) }
+                                    Text(c.nameHi.ifBlank { c.nameEn }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                }
+                            }
                         }
                     }
                 }
-                item { Text("Popular Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(if (selectedCategory == null) "Popular Products" else categories.firstOrNull { it.id == selectedCategory }?.let { it.nameHi.ifBlank { it.nameEn } } ?: "Category Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        if (selectedCategory != null) TextButton(onClick = { selectedCategory = null }) { Text("Show all") }
+                    }
+                }
                 items(filtered, key = { it.id }) { p ->
                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
