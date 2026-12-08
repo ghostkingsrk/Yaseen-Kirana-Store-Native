@@ -658,6 +658,22 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        item{OutlinedTextField(themeAccent,{themeAccent=it},Modifier.fillMaxWidth(),label={Text("Accent colour (hex)")})}
        item{OutlinedTextField(themeBackground,{themeBackground=it},Modifier.fillMaxWidth(),label={Text("Background colour (hex)")})}
        item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeMode=="light",onClick={themeMode="light"},label={Text("Light")});FilterChip(selected=themeMode=="dark",onClick={themeMode="dark"},label={Text("Dark")})}}
+       item{
+        val primaryPreview=runCatching{androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(themePrimary.trim()))}.getOrDefault(MaterialTheme.colorScheme.primary)
+        val accentPreview=runCatching{androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(themeAccent.trim()))}.getOrDefault(MaterialTheme.colorScheme.secondary)
+        val backgroundPreview=runCatching{androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(themeBackground.trim()))}.getOrDefault(MaterialTheme.colorScheme.surface)
+        ElevatedCard(colors=CardDefaults.elevatedCardColors(containerColor=backgroundPreview),modifier=Modifier.fillMaxWidth()){
+         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+          Text("Live theme preview",fontWeight=FontWeight.Bold,color=primaryPreview)
+          Text("Yaseen Kirana Store • Premium grocery",color=primaryPreview)
+          Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+           Button(onClick={},colors=ButtonDefaults.buttonColors(containerColor=primaryPreview)){Text("Shop now")}
+           Text("Offer highlight",color=accentPreview,fontWeight=FontWeight.Bold)
+          }
+          Text(if(themeMode=="dark")"Dark mode selected" else "Light mode selected",color=primaryPreview,style=MaterialTheme.typography.bodySmall)
+         }
+        }
+       }
        item{Divider()}
       item{Divider()}
       item{Text("Delivery & Payment",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
@@ -686,6 +702,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
          prepMinutes==null||prepMinutes<0 -> "Extra preparation minutes mein zero ya positive whole number enter karein."
          scheduleEnabled&&(!timePattern.matches(openingTime.trim())||!timePattern.matches(closingTime.trim())||openingTime.trim()>=closingTime.trim()) -> "Schedule ON hai: valid opening aur closing time dein; closing time opening ke baad honi chahiye."
          upiEnabled&&!Regex("^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$").matches(upiId.trim()) -> "UPI enabled hai: valid UPI ID enter karein, jaise name@bank."
+         !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themePrimary.trim()) || !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themeAccent.trim()) || !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themeBackground.trim()) -> "Theme colours valid HEX format mein dein, jaise #173D32."
          payeeName.isBlank() -> "UPI payee name khaali nahi ho sakta."
          else -> null
         }
