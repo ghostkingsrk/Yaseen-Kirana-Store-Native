@@ -134,8 +134,22 @@ class StoreApi {
  fun adminRpc(name:String,session:StoreSession,args:JSONObject=JSONObject()):JSONObject =
   JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
  fun adminUpdatePaymentStatus(id:String,status:String,session:StoreSession):JSONObject {
-  val body=JSONObject().put("payment_status",status)
-  call("rest/v1/store_orders?id=eq.$id",session.accessToken,"PATCH",body.toString()); return JSONObject().put("ok",true)
+  require(id.isNotBlank()) { "Order ID missing hai. Payment status update nahi ho sakta." }
+  require(status in setOf("paid","pending")) { "Invalid payment status." }
+  val response=call(
+   "rest/v1/store_orders?id=eq.$id",
+   session.accessToken,
+   "PATCH",
+   JSONObject().put("payment_status",status).toString(),
+   prefer="return=representation"
+  )
+  val rows=runCatching { JSONArray(response) }
+   .getOrElse { throw IOException("Payment status response invalid: $response") }
+  val updated=rows.optJSONObject(0)
+   ?: throw IOException("Payment status save nahi hua: server ne matching order update nahi kiya. Refresh karke dobara try karein.")
+  val saved=updated.optString("payment_status")
+  if(saved!=status) throw IOException("Payment status mismatch: expected $status but server returned $saved.")
+  return JSONObject().put("ok",true).put("payment_status",saved).put("order",updated)
  }
  fun adminUpdateOrderStatus(id:String,status:String,session:StoreSession):JSONObject {
   require(status in setOf("new","accepted","processing","out_for_delivery","completed","cancelled")) { "Invalid order status." }
