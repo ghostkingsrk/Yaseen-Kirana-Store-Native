@@ -178,6 +178,8 @@ class StoreApi {
  }
  fun sendCampaign(title:String,body:String,session:StoreSession)=
   JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","campaign").put("title",title).put("body",body).toString()))
+ fun notifyRestockAlerts(productId:String,session:StoreSession):JSONObject =
+  JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","restock-notify").put("product_id",productId).toString()))
  fun sendOrderCreatedNotification(id:String):JSONObject =
   JSONObject(call("functions/v1/yaseen-fcm",method="POST",body=JSONObject().put("action","order-created").put("order_id",id).toString()))
  fun sendOrderStatusNotification(id:String,session:StoreSession)=
