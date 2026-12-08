@@ -1,0 +1,4 @@
+revoke all on public.store_cashbook_days from anon, public;
+revoke all on public.store_cashbook_entries from anon, public;
+grant select, insert, update on public.store_cashbook_days to authenticated;
+grant select, insert, update on public.store_cashbook_entries to authenticated;
