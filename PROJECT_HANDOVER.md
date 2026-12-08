@@ -319,3 +319,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Fixed the write to request `return=representation`, require a matching updated row, validate the returned status, and surface API/response errors. Existing Admin UI closes the dialog and shows success only after this method returns successfully.
 - Customer and Admin version advanced together to 1.1.8 / versionCode 19; release workflow assertions updated.
 - [ ] Latest GitHub Actions signed release build and physical-device save/reopen test pending.
+
+
+## 2026-12-08 — Step 14 Customer UPI payment QR
+- Customer My Orders now builds a UPI intent URI with payee VPA/name, exact amount formatted to two decimal places, INR currency and order reference note.
+- A dedicated payment QR is shown only for unpaid UPI orders with UPI enabled and a valid positive amount. The same URI powers the Open UPI App action.
+- Existing order-identification QR is preserved separately. The UI explicitly avoids claiming payment is complete; Admin confirmation remains authoritative.
+- Customer and Admin release version: 1.1.9 / versionCode 20.
+- [ ] Signed CI release and physical UPI scanner/bank-app test pending.
