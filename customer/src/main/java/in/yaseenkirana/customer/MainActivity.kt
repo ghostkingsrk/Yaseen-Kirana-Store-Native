@@ -443,6 +443,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var notificationsError by remember { mutableStateOf(false) }
     var notificationsRetry by remember { mutableIntStateOf(0) }
     var notificationsMessage by remember { mutableStateOf("Notifications dekhne ke liye registered mobile number zaroori hai.") }
+    var selectedBillOrder by remember { mutableStateOf<JSONObject?>(null) }
     var reviewOrderId by remember { mutableStateOf("") }
     var reviewProductId by remember { mutableStateOf("") }
     var reviewRating by remember { mutableIntStateOf(5) }
@@ -498,6 +499,67 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
 
+
+    selectedBillOrder?.let { bill ->
+        val billLines = bill.optJSONArray("items") ?: JSONArray()
+        val billSubtotal = (0 until billLines.length()).sumOf { index ->
+            val line = billLines.optJSONObject(index) ?: JSONObject()
+            val quantity = line.optInt("quantity", 1).coerceAtLeast(1)
+            line.optDouble("line_total", line.optDouble("unit_price", line.optDouble("price", 0.0)) * quantity)
+        }
+        val billGrandTotal = bill.optDouble("total", billSubtotal)
+        val billAdjustment = billGrandTotal - billSubtotal
+        AlertDialog(
+            onDismissRequest = { selectedBillOrder = null },
+            title = { Text("Bill details • #" + bill.optString("order_number"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text("Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("Date: " + bill.optString("created_at").replace("T", " ").take(16), style = MaterialTheme.typography.bodySmall)
+                    Text("Customer: " + bill.optString("customer_name").ifBlank { "Customer" } + " • " + customerMobile)
+                    Text(if (bill.optString("order_type") == "pickup") "Pickup • " + bill.optString("pickup_time") else "Home delivery • " + bill.optString("delivery_address"))
+                    HorizontalDivider()
+                    Text("ITEMS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    if (billLines.length() == 0) Text("Item details available nahi hain.", style = MaterialTheme.typography.bodySmall)
+                    for (index in 0 until billLines.length()) {
+                        val line = billLines.optJSONObject(index) ?: JSONObject()
+                        val quantity = line.optInt("quantity", 1).coerceAtLeast(1)
+                        val lineTotal = line.optDouble("line_total", line.optDouble("unit_price", line.optDouble("price", 0.0)) * quantity)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(line.optString("product_name").ifBlank { "Product" }, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                Text(money.format(lineTotal), fontWeight = FontWeight.SemiBold)
+                            }
+                            Text("Qty: $quantity" + line.optString("unit").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Items subtotal"); Text(money.format(billSubtotal)) }
+                    if (kotlin.math.abs(billAdjustment) >= 0.01) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (billAdjustment > 0) "Delivery / other charges" else "Discount / adjustment")
+                            Text(money.format(billAdjustment))
+                        }
+                    }
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("GRAND TOTAL", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(money.format(billGrandTotal), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    Text("Payment: " + bill.optString("payment_method").replace("_", " ").uppercase(Locale.ROOT) + " • " + bill.optString("payment_status", "pending").replace("_", " ").uppercase(Locale.ROOT))
+                    Text("Order status: " + bill.optString("order_status").replace("_", " "), style = MaterialTheme.typography.bodySmall)
+                    val revision = bill.optString("bill_revision_note")
+                    if (revision.isNotBlank() && revision != "null") Text("Admin note: $revision", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Thank you for shopping with Yaseen Kirana Store!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedBillOrder = null }) { Text("Close") } }
+        )
+    }
 
     if (reviewOrderId.isNotBlank()) {
         AlertDialog(
@@ -730,6 +792,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            OutlinedButton(onClick = { selectedBillOrder = order }, modifier = Modifier.fillMaxWidth()) { Text("View Bill Details") }
                             Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
                             val orderQr = remember(order.optString("id"), order.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + order.optString("id") + "|" + order.optString("order_number")) }
                             orderQr?.let { qr -> Image(bitmap = qr.asImageBitmap(), contentDescription = "Order QR code", modifier = Modifier.size(132.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)) }
