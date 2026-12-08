@@ -187,3 +187,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] The Admin dialog only shows “Payment marked as received” after the server confirms the saved row; failures remain visible and do not close the dialog.
 - [x] Customer and Admin release versions advanced together to versionCode 19 / versionName 1.1.8; CI package/version assertions updated.
 - [ ] Signed Release build and real-device payment-status save/reopen verification pending.
+
+
+## Step 14 — Customer order UPI payment QR — 2026-12-08
+- [x] Customer My Orders now generates a standards-based UPI payment URI using the configured UPI ID, payee name, exact order total, INR currency and order-number note.
+- [x] The order screen renders a dedicated scannable payment QR for unpaid UPI orders and retains the Open UPI App action using the same payload.
+- [x] The QR is not shown for paid orders, cash orders, disabled UPI, invalid UPI configuration, or non-positive totals. The UI clearly states that payment status changes only after Admin confirmation.
+- [x] Customer and Admin release versions advanced together to versionCode 20 / versionName 1.1.9; CI assertions updated.
+- [ ] Signed Release build and real-device scan/payment confirmation remain pending.
