@@ -75,9 +75,14 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
     }
 
     suspend fun ensureDayRow(): String {
-        if (dayId.isNotBlank()) return dayId
         val opening = openingCash.toDoubleOrNull() ?: throw IllegalArgumentException("Opening cash valid amount hona chahiye.")
         require(opening >= 0.0) { "Opening cash negative nahi ho sakta." }
+        if (dayId.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                api.adminPatch("store_cashbook_days", dayId, JSONObject().put("opening_cash", opening).put("updated_by", session.userId).put("updated_at", OffsetDateTime.now().toString()), session)
+            }
+            return dayId
+        }
         withContext(Dispatchers.IO) {
             api.adminInsert("store_cashbook_days", JSONObject().put("business_date", businessDate).put("opening_cash", opening), session)
         }
