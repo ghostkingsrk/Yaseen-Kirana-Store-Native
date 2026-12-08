@@ -27,6 +27,9 @@ create index if not exists store_cashbook_entries_date_idx
   on public.store_cashbook_entries (business_date, created_at desc)
   where is_voided = false;
 
+revoke all on public.store_cashbook_days from anon, public;
+revoke all on public.store_cashbook_entries from anon, public;
+
 alter table public.store_cashbook_days enable row level security;
 alter table public.store_cashbook_entries enable row level security;
 
