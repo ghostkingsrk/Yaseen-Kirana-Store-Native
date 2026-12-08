@@ -439,6 +439,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         if (mobile.length in 10..15) prefs.edit().putString("mobile", mobile).apply()
     }
     var deliveryAddress by remember { mutableStateOf("") }
+    val addressStoragePrefix = remember(customerMobile) {
+        "saved_address_" + customerMobile.filter(Char::isDigit).ifBlank { "guest" }
+    }
     var savedAddresses by remember { mutableStateOf(emptyList<String>()) }
     var savedAddressLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var savedAddressCoordinates by remember { mutableStateOf<Map<String, Pair<Double?, Double?>>>(emptyMap()) }
@@ -450,17 +453,33 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var selectedAddressLatitude by remember { mutableStateOf<Double?>(null) }
     var selectedAddressLongitude by remember { mutableStateOf<Double?>(null) }
     var addressMapCenter by remember { mutableStateOf(GeoPoint(25.777084, 73.318581)) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(addressStoragePrefix) {
+        val addressKey = "$addressStoragePrefix.addresses"
+        val labelsKey = "$addressStoragePrefix.labels"
+        val coordinatesKey = "$addressStoragePrefix.coordinates"
+        // One-time migration of pre-scoped addresses for the currently saved customer mobile.
+        if (customerMobile.filter(Char::isDigit).isNotBlank() &&
+            !prefs.contains(addressKey) && !prefs.contains(labelsKey) && !prefs.contains(coordinatesKey)
+        ) {
+            prefs.edit()
+                .putString(addressKey, prefs.getString("saved_addresses", "[]") ?: "[]")
+                .putString(labelsKey, prefs.getString("saved_address_labels", "{}") ?: "{}")
+                .putString(coordinatesKey, prefs.getString("saved_address_coordinates", "{}") ?: "{}")
+                .remove("saved_addresses")
+                .remove("saved_address_labels")
+                .remove("saved_address_coordinates")
+                .apply()
+        }
         savedAddresses = runCatching {
-            val stored = JSONArray(prefs.getString("saved_addresses", "[]") ?: "[]")
+            val stored = JSONArray(prefs.getString(addressKey, "[]") ?: "[]")
             (0 until stored.length()).mapNotNull { stored.optString(it).takeIf(String::isNotBlank) }
         }.getOrDefault(emptyList())
         savedAddressLabels = runCatching {
-            val stored = JSONObject(prefs.getString("saved_address_labels", "{}") ?: "{}")
+            val stored = JSONObject(prefs.getString(labelsKey, "{}") ?: "{}")
             buildMap { stored.keys().forEach { key -> put(key, stored.optString(key).ifBlank { "Other" }) } }
         }.getOrDefault(emptyMap())
         savedAddressCoordinates = runCatching {
-            val stored = JSONObject(prefs.getString("saved_address_coordinates", "{}") ?: "{}")
+            val stored = JSONObject(prefs.getString(coordinatesKey, "{}") ?: "{}")
             buildMap {
                 stored.keys().forEach { key ->
                     val point = stored.optJSONObject(key) ?: JSONObject()
@@ -468,6 +487,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             }
         }.getOrDefault(emptyMap())
+        if (selectedSavedAddress !in savedAddresses) selectedSavedAddress = null
     }
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
@@ -1652,13 +1672,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         }, trailingIcon = {
                                             TextButton(onClick = {
                                                 savedAddresses = savedAddresses.filterNot { it == address }
-                                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).apply()
+                                                prefs.edit().putString("$addressStoragePrefix.addresses", JSONArray(savedAddresses).toString()).apply()
                                                 savedAddressLabels = savedAddressLabels - address
-                                                prefs.edit().putString("saved_address_labels", JSONObject(savedAddressLabels).toString()).apply()
+                                                prefs.edit().putString("$addressStoragePrefix.labels", JSONObject(savedAddressLabels).toString()).apply()
                                                 savedAddressCoordinates = savedAddressCoordinates - address
                                                 val coordinateJson = JSONObject()
                                                 savedAddressCoordinates.forEach { (key, point) -> coordinateJson.put(key, JSONObject().put("latitude", point.first ?: JSONObject.NULL).put("longitude", point.second ?: JSONObject.NULL)) }
-                                                prefs.edit().putString("saved_address_coordinates", coordinateJson.toString()).apply()
+                                                prefs.edit().putString("$addressStoragePrefix.coordinates", coordinateJson.toString()).apply()
                                                 if (deliveryAddress == address) deliveryAddress = ""
                                                 if (selectedSavedAddress == address) selectedSavedAddress = null
                                             }) { Text("Remove") }
@@ -1676,13 +1696,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 savedAddressCoordinates = (savedAddressCoordinates + (address to Pair(selectedAddressLatitude, selectedAddressLongitude))).filterKeys { it in savedAddresses }
                                 val coordinateJson = JSONObject()
                                 savedAddressCoordinates.forEach { (key, point) -> coordinateJson.put(key, JSONObject().put("latitude", point.first ?: JSONObject.NULL).put("longitude", point.second ?: JSONObject.NULL)) }
-                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).putString("saved_address_labels", JSONObject(savedAddressLabels).toString()).putString("saved_address_coordinates", coordinateJson.toString()).apply()
+                                prefs.edit().putString("$addressStoragePrefix.addresses", JSONArray(savedAddresses).toString()).putString("$addressStoragePrefix.labels", JSONObject(savedAddressLabels).toString()).putString("$addressStoragePrefix.coordinates", coordinateJson.toString()).apply()
                                 selectedSavedAddress = null
                                 checkoutMessage = "Address is saved on this device."
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Save as new address") }
-                        if (selectedSavedAddress != null && deliveryAddress.trim().length >= 8 && (deliveryAddress.trim() != selectedSavedAddress || savedAddressLabels[selectedSavedAddress] != newAddressLabel)) {
+                        if (selectedSavedAddress != null && deliveryAddress.trim().length >= 8 && (deliveryAddress.trim() != selectedSavedAddress || savedAddressLabels[selectedSavedAddress] != newAddressLabel || savedAddressCoordinates[selectedSavedAddress]?.first != selectedAddressLatitude || savedAddressCoordinates[selectedSavedAddress]?.second != selectedAddressLongitude)) {
                             OutlinedButton(onClick = {
                                 val oldAddress = selectedSavedAddress
                                 val updatedAddress = deliveryAddress.trim()
@@ -1691,7 +1711,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 savedAddressCoordinates = (savedAddressCoordinates - (oldAddress ?: "") + (updatedAddress to Pair(selectedAddressLatitude, selectedAddressLongitude))).filterKeys { it in savedAddresses }
                                 val coordinateJson = JSONObject()
                                 savedAddressCoordinates.forEach { (key, point) -> coordinateJson.put(key, JSONObject().put("latitude", point.first ?: JSONObject.NULL).put("longitude", point.second ?: JSONObject.NULL)) }
-                                prefs.edit().putString("saved_addresses", JSONArray(savedAddresses).toString()).putString("saved_address_labels", JSONObject(savedAddressLabels).toString()).putString("saved_address_coordinates", coordinateJson.toString()).apply()
+                                prefs.edit().putString("$addressStoragePrefix.addresses", JSONArray(savedAddresses).toString()).putString("$addressStoragePrefix.labels", JSONObject(savedAddressLabels).toString()).putString("$addressStoragePrefix.coordinates", coordinateJson.toString()).apply()
                                 selectedSavedAddress = updatedAddress
                                 checkoutMessage = "Saved address and label updated on this device."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Update selected saved address") }
