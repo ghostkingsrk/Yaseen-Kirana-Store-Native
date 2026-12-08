@@ -1,5 +1,5 @@
 name: Native Android Release
-# Release build validates both signed apps, including shop schedule, pause and holiday enforcement, customer bill details, UPI payment QR, mobile-scoped saved addresses, counter receipt PDF export, and Theme Studio preview.
+# Release build validates both signed apps, including inventory reservation and cancellation restore.
 on:
   push:
     branches: [main, kotlin-feature-parity]
@@ -60,8 +60,8 @@ jobs:
           AAPT=$ANDROID_HOME/build-tools/35.0.0/aapt
           $APKSIGNER verify --verbose "$CUSTOMER_APK"
           $APKSIGNER verify --verbose "$ADMIN_APK"
-          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='25' versionName='1.2.4'"
-          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='25' versionName='1.2.4'"
+          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='26' versionName='1.2.5'"
+          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='26' versionName='1.2.5'"
           CUSTOMER_CERT=$($APKSIGNER verify --print-certs "$CUSTOMER_APK" | grep 'Signer #1 certificate SHA-256 digest')
           ADMIN_CERT=$($APKSIGNER verify --print-certs "$ADMIN_APK" | grep 'Signer #1 certificate SHA-256 digest')
           test -n "$CUSTOMER_CERT" && test "$CUSTOMER_CERT" = "$ADMIN_CERT"
@@ -78,12 +78,12 @@ jobs:
         if: github.ref == 'refs/heads/kotlin-feature-parity'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.2.4-build-${{ github.run_number }}
-          name: Yaseen Kirana Store Android v1.2.4 (Build ${{ github.run_number }})
+          tag_name: android-v1.2.5-build-${{ github.run_number }}
+          name: Yaseen Kirana Store Android v1.2.5 (Build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           body: |
             Signed Yaseen Kirana Store Customer and Admin Android APKs.
-            Version: 1.2.4 (version code 25).
+            Version: 1.2.5 (version code 26).
             Source commit: ${{ github.sha }}
           files: |
             customer/build/outputs/apk/release/customer-release.apk
