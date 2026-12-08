@@ -663,7 +663,57 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
       item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("UPI enabled");Switch(upiEnabled,{upiEnabled=it})}}
       item{OutlinedTextField(upiId,{upiId=it},Modifier.fillMaxWidth(),label={Text("UPI ID")})}
       item{OutlinedTextField(payeeName,{payeeName=it},Modifier.fillMaxWidth(),label={Text("UPI payee name")})}
-      item{Button(enabled=!busy&&shopLatitude.toDoubleOrNull()?.let{it in -90.0..90.0}==true&&shopLongitude.toDoubleOrNull()?.let{it in -180.0..180.0}==true&&deliveryCharge.toDoubleOrNull()!=null&&freeDeliveryMinimum.toDoubleOrNull()!=null&&(minimumDeliveryOrder.isBlank()||minimumDeliveryOrder.toDoubleOrNull()!=null),onClick={val ss=session!!;scope.launch{busy=true;try{val shop=JSONObject().put("shop_open",shopOpen).put("shop_latitude",shopLatitude.toDouble()).put("shop_longitude",shopLongitude.toDouble()).put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled).put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",if(pauseUntil.isBlank())JSONObject.NULL else pauseUntil.trim()).put("opening_time",openingTime).put("closing_time",closingTime).put("extra_prep_minutes",extraPrep.toIntOrNull()?:0).put("customer_notice",customerNotice).put("closed_message",closedMessage).put("holiday_start",if(holidayStart.isBlank())JSONObject.NULL else holidayStart).put("holiday_end",if(holidayEnd.isBlank())JSONObject.NULL else holidayEnd);val delivery=JSONObject().put("delivery_enabled",deliveryEnabled).put("delivery_charge",deliveryCharge.toDouble()).put("free_delivery_minimum",freeDeliveryMinimum.toDouble()).put("minimum_order_amount",minimumDeliveryOrder.toDoubleOrNull()?:JSONObject.NULL);val payment=JSONObject().put("upi_enabled",upiEnabled).put("upi_id",upiId.trim()).put("payee_name",payeeName.trim());val theme=JSONObject().put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim()).put("mode",themeMode);withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",shop,ss);api.adminPatch("store_delivery_settings","1",delivery,ss);api.adminPatch("store_payment_settings","1",payment,ss);api.adminPatch("store_site_theme","1",JSONObject().put("theme",theme),ss)};message="Store settings saved.";loadAll(ss)}catch(ex:Exception){message=ex.message?: "Settings save failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth()){Text("Save Store Settings")}}
+      item{
+       Button(enabled=!busy,onClick={
+        val latitude=shopLatitude.toDoubleOrNull()
+        val longitude=shopLongitude.toDoubleOrNull()
+        val charge=deliveryCharge.toDoubleOrNull()
+        val freeMinimum=freeDeliveryMinimum.toDoubleOrNull()
+        val minOrder=minimumDeliveryOrder.takeIf{it.isNotBlank()}?.toDoubleOrNull()
+        val prepMinutes=extraPrep.toIntOrNull()
+        val timePattern=Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+        val validationError=when{
+         latitude==null||!latitude.isFinite()||latitude !in -90.0..90.0 -> "Shop latitude -90 se 90 ke beech valid number hona chahiye."
+         longitude==null||!longitude.isFinite()||longitude !in -180.0..180.0 -> "Shop longitude -180 se 180 ke beech valid number hona chahiye."
+         charge==null||!charge.isFinite()||charge<0.0 -> "Delivery charge mein zero ya positive amount enter karein."
+         freeMinimum==null||!freeMinimum.isFinite()||freeMinimum<0.0 -> "Free delivery minimum mein valid amount enter karein."
+         !minimumDeliveryOrder.isBlank()&&(minOrder==null||!minOrder.isFinite()||minOrder<0.0) -> "Minimum delivery order blank ya valid positive amount hona chahiye."
+         prepMinutes==null||prepMinutes<0 -> "Extra preparation minutes mein zero ya positive whole number enter karein."
+         !timePattern.matches(openingTime.trim()) -> "Opening time HH:mm format mein enter karein, jaise 09:00."
+         !timePattern.matches(closingTime.trim()) -> "Closing time HH:mm format mein enter karein, jaise 21:00."
+         else -> null
+        }
+        if(validationError!=null){message=validationError}
+        else{
+         val ss=session
+         if(ss==null){message="Admin session nahi mila. Dobara login karein."}
+         else scope.launch{
+          busy=true
+          val savedSections=mutableListOf<String>()
+          try{
+           val shop=JSONObject().put("shop_open",shopOpen).put("shop_latitude",latitude!!).put("shop_longitude",longitude!!).put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled).put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",if(pauseUntil.isBlank())JSONObject.NULL else pauseUntil.trim()).put("opening_time",openingTime.trim()).put("closing_time",closingTime.trim()).put("extra_prep_minutes",prepMinutes!!).put("customer_notice",customerNotice).put("closed_message",closedMessage).put("holiday_start",if(holidayStart.isBlank())JSONObject.NULL else holidayStart.trim()).put("holiday_end",if(holidayEnd.isBlank())JSONObject.NULL else holidayEnd.trim())
+           val delivery=JSONObject().put("delivery_enabled",deliveryEnabled).put("delivery_charge",charge!!).put("free_delivery_minimum",freeMinimum!!).put("minimum_order_amount",minOrder?:JSONObject.NULL)
+           val payment=JSONObject().put("upi_enabled",upiEnabled).put("upi_id",upiId.trim()).put("payee_name",payeeName.trim())
+           val theme=JSONObject().put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim()).put("mode",themeMode)
+           withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",shop,ss)}
+           savedSections.add("Shop")
+           withContext(Dispatchers.IO){api.adminPatch("store_delivery_settings","1",delivery,ss)}
+           savedSections.add("Delivery")
+           withContext(Dispatchers.IO){api.adminPatch("store_payment_settings","1",payment,ss)}
+           savedSections.add("Payment")
+           withContext(Dispatchers.IO){api.adminPatch("store_site_theme","1",JSONObject().put("theme",theme),ss)}
+           savedSections.add("Theme")
+           message="All store settings saved successfully."
+           loadAll(ss)
+          }catch(ex:Exception){
+           message=if(savedSections.isEmpty())"Settings save failed: ${ex.message?: "Please check connection and retry."}" else "Partially saved: ${savedSections.joinToString()}. Remaining settings failed: ${ex.message?: "Please retry."}"
+          }finally{busy=false}
+         }
+        }
+       },modifier=Modifier.fillMaxWidth()){
+        Text(if(busy)"Saving settings..." else "Save Store Settings")
+       }
+      }
      }
      "Notifications"->LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
       item{Text("Customer Broadcast",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
