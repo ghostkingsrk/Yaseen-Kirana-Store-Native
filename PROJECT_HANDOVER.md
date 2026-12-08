@@ -344,3 +344,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - UI availability ticks every 30 seconds; checkout entry is disabled while unavailable and final order submission checks availability again.
 - Both apps are versionCode 22 / 1.2.1; CI assertions updated.
 - [ ] Signed CI and real-device boundary tests pending.
+
+
+## 2026-12-08 continuation — Steps 4 and 5
+- Step 4 shop availability enforcement: Customer app now reads Admin shop open/close, temporary pause, inclusive holiday range, daily schedule, and delivery/pickup toggles; it refreshes availability periodically and rechecks at checkout submission. Corrected signed Release workflow run 47983255098 passed for commit 66d2c5ae9688378de8501a6eca5f7fa384360218.
+- Step 5 saved-address reliability: local saved addresses are now namespaced by the currently registered customer mobile number. Existing legacy unscoped address data is migrated once for the currently saved mobile, preserving labels and map coordinates. Editing a saved address detects map-coordinate-only changes as well as text/label changes.
+- Customer wishlist remains local-device persisted, matching the website's device-local wishlist; no backend schema or cloud-sync behavior was added.
+- Both apps advanced to versionName 1.2.2 / versionCode 23. Step 5 CI run must pass signed APK build, signature, package, version, Firebase checks before Step 5 is marked build-complete. Physical-device checks remain pending.
