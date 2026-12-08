@@ -70,6 +70,20 @@ private fun createOrderQrBitmap(payload: String): android.graphics.Bitmap? = run
     }
 }.getOrNull()
 
+private fun createUpiPaymentPayload(upiId: String, payeeName: String, amount: Double, note: String): String? {
+    if (upiId.isBlank() || !amount.isFinite() || amount <= 0.0) return null
+    return Uri.Builder()
+        .scheme("upi")
+        .authority("pay")
+        .appendQueryParameter("pa", upiId.trim())
+        .appendQueryParameter("pn", payeeName.trim().ifBlank { "Yaseen Kirana Store" })
+        .appendQueryParameter("am", String.format(Locale.US, "%.2f", amount))
+        .appendQueryParameter("cu", "INR")
+        .appendQueryParameter("tn", note.take(80))
+        .build()
+        .toString()
+}
+
 data class MonthlyRationItem(val productId: String, val optionId: String?, val quantity: Int)
 data class CustomerCartLine(val key: String, val product: StoreProduct, val optionId: String?, val customWeightGrams: Int?, val quantity: Int)
 
@@ -719,11 +733,48 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
                             val orderQr = remember(order.optString("id"), order.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + order.optString("id") + "|" + order.optString("order_number")) }
                             orderQr?.let { qr -> Image(bitmap = qr.asImageBitmap(), contentDescription = "Order QR code", modifier = Modifier.size(132.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)) }
-                            if (order.optString("payment_method") == "upi" && order.optString("payment_status") != "paid" && paymentSettings.optString("upi_id").isNotBlank()) {
+                            val orderTotal = order.optDouble("total", 0.0)
+                            val upiPayload = remember(
+                                order.optString("id"), orderTotal, order.optString("payment_method"),
+                                order.optString("payment_status"), paymentSettings.optString("upi_id"),
+                                paymentSettings.optString("payee_name"), paymentSettings.optBoolean("upi_enabled", true)
+                            ) {
+                                if (order.optString("payment_method") == "upi" &&
+                                    order.optString("payment_status") != "paid" &&
+                                    paymentSettings.optBoolean("upi_enabled", true)
+                                ) createUpiPaymentPayload(
+                                    paymentSettings.optString("upi_id"),
+                                    paymentSettings.optString("payee_name", "Yaseen Kirana Store"),
+                                    orderTotal,
+                                    "Yaseen order #" + order.optString("order_number")
+                                ) else null
+                            }
+                            val upiQr = remember(upiPayload) { upiPayload?.let(::createOrderQrBitmap) }
+                            if (upiPayload != null && upiQr != null) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text("UPI PAYMENT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Image(bitmap = upiQr.asImageBitmap(), contentDescription = "UPI payment QR for order total", modifier = Modifier.size(190.dp))
+                                        Text("Scan karke ₹" + String.format(Locale.US, "%.2f", orderTotal) + " pay karein.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(paymentSettings.optString("upi_id"), style = MaterialTheme.typography.bodySmall)
+                                        Text("Payment status Admin confirmation ke baad update hoga.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
+                                }
+                            }
+                            if (order.optString("payment_method") == "upi" && order.optString("payment_status") != "paid" && upiPayload != null) {
                                 OutlinedButton(onClick = {
-                                    val uri = Uri.Builder().scheme("upi").authority("pay").appendQueryParameter("pa", paymentSettings.optString("upi_id")).appendQueryParameter("pn", paymentSettings.optString("payee_name", "Yaseen Kirana Store")).appendQueryParameter("am", order.optString("total")).appendQueryParameter("cu", "INR").appendQueryParameter("tn", "Yaseen order #" + order.optString("order_number")).build()
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { ordersMessage = "UPI app open nahi ho paya." }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Pay now with UPI") }
+                                    val uri = Uri.parse(upiPayload)
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                        .onFailure { ordersMessage = "UPI app open nahi ho paya. QR scan karke payment karein." }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Open UPI App") }
                             }
                             if (order.optString("order_status") == "completed" && (order.optJSONArray("items")?.length() ?: 0) > 0) {
                                 OutlinedButton(onClick = { reviewOrderId = order.optString("id"); reviewProductId = order.optJSONArray("items")?.optJSONObject(0)?.optString("product_id").orEmpty(); reviewRating = 5; reviewText = ""; reviewMessage = "" }, modifier = Modifier.fillMaxWidth()) { Text("Write a product review") }
