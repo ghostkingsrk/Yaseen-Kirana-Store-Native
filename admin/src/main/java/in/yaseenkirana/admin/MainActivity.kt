@@ -683,7 +683,14 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("rounded","square","soft").forEach{value->FilterChip(selected=themeCard==value,onClick={themeCard=value},label={Text(value.replaceFirstChar{it.uppercase()})})}}}
        item{Text("Button shape",fontWeight=FontWeight.SemiBold)}
        item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("rounded","pill","square").forEach{value->FilterChip(selected=themeButton==value,onClick={themeButton=value},label={Text(value.replaceFirstChar{it.uppercase()})})}}}
-       item{OutlinedTextField(themeFont,{themeFont=it},Modifier.fillMaxWidth(),label={Text("Font style (Arial / Georgia / system)")},singleLine=true)}
+       item{Text("Quick theme presets",fontWeight=FontWeight.SemiBold)}
+       item{Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){FilterChip(selected=themePrimary=="#173d32"&&themePattern=="plain",onClick={themePrimary="#173d32";themeAccent="#c9a96e";themeBackground="#f5f3ed";themeMode="light";themePattern="plain";themeCard="rounded";themeButton="rounded";themeFont="Arial"},label={Text("Classic Green")});FilterChip(selected=themePrimary=="#2364aa",onClick={themePrimary="#2364aa";themeAccent="#79c8e8";themeBackground="#f1f7fc";themeMode="light";themePattern="gradient"},label={Text("Ocean Blue")})}
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){FilterChip(selected=themePrimary=="#c85d20",onClick={themePrimary="#c85d20";themeAccent="#f2b544";themeBackground="#fff7ed";themeMode="light";themePattern="shapes"},label={Text("Fresh Orange")});FilterChip(selected=themePrimary=="#7045a5",onClick={themePrimary="#7045a5";themeAccent="#d7b5f5";themeBackground="#f7f3fc";themeMode="light";themePattern="dots"},label={Text("Royal Purple")})}
+        FilterChip(selected=themePrimary=="#24352e",onClick={themePrimary="#24352e";themeAccent="#d4b36d";themeBackground="#202923";themeMode="dark";themePattern="gradient"},label={Text("Midnight Dark")})
+       }}
+       item{Text("Font style",fontWeight=FontWeight.SemiBold)}
+       item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Arial","Georgia","system").forEach{value->FilterChip(selected=themeFont==value,onClick={themeFont=value},label={Text(value)})}}}
        item{Text("Top header text controls",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
        item{OutlinedTextField(headerTagline,{headerTagline=it.take(70)},Modifier.fillMaxWidth(),label={Text("Brand tagline")},singleLine=true)}
        item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Show brand tagline");Switch(headerTaglineEnabled,{headerTaglineEnabled=it})}}
