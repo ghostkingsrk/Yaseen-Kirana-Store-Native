@@ -220,3 +220,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Updating a saved address now detects map-coordinate-only changes, so changing the pin without editing the text/label still enables the update action.
 - Wishlist behavior remains device-local, consistent with the website's localStorage implementation; no schema or Supabase migration was introduced.
 - Release version advanced to 1.2.2 / versionCode 23 for both APKs. CI/device verification pending.
+
+
+## Step 6 — Live delivery marker and Android restock alerts
+- Customer My Orders continues to refresh order data every 15 seconds; the delivery map now plots the courier's latest latitude/longitude as a separate live marker and draws a courier-to-customer segment while retaining the shop-to-customer route.
+- Restock subscription now requires the server's explicit `ok` plus `subscribed`/`already_available` response before showing success.
+- Admin inventory quick edit and category bulk editor trigger the authenticated `restock-notify` action when stock transitions from zero to positive for an available product.
+- The deployed `yaseen-fcm` Edge Function now sends restock alerts to both web and Android customer tokens, rather than web tokens only.
+- Both apps advanced to 1.2.3 / versionCode 24. Build and device verification pending.
