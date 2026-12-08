@@ -282,3 +282,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Follow-up responsive Admin catalogue layout: `8e10f5552c121a2a030f4a804a75331cb7d681de` restructures product cards into a clear name/price/stock/SKU header, visible active/hidden pill, divider, and separated Quick Edit/Pricing/Hide actions. Search matching and every action callback are unchanged.
 - Category layout: `86356909ce4c66665432b9f0779c725e862aad6e` separates category name/storefront order/status from reorder/edit/visibility actions, with consistent card hierarchy and touch-friendly controls. Sorting and all action callbacks are unchanged.
 - The product/category source was re-fetched after both commits and visually reviewed; no fixed-height or half-screen modifier was introduced. These commits need the newest signed Release CI run before being considered build-verified.
+
+
+## Counter Billing UPI QR update — 2026-12-08
+- Added automatic UPI payment QR preview for the live Counter Bill total when UPI is enabled and a UPI ID is configured.
+- Added a separate manual amount generator inside Admin > Counter so staff can enter any positive INR amount and generate a fixed-amount UPI QR.
+- QR payload uses the configured UPI ID and payee name, INR currency, and the entered/bill amount; QR generation is disabled when UPI is disabled, the UPI ID is missing, or the amount is invalid.
+- Build verification for this source change is pending; do not mark the change released until the branch-head signed Release workflow succeeds.
+- Physical scan/payment confirmation remains a device test: scan with a UPI app and verify the displayed payee and amount before accepting payment.
