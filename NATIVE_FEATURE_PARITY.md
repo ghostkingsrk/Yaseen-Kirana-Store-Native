@@ -179,3 +179,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - [x] Pack & Weight Pricing editor now scrolls within its dialog rather than clipping fields below the visible area.
 - [x] Edit Banner form now scrolls within its dialog; Add Product, Create Offer and Order/Bill dialogs already had bounded scrolling.
 - [ ] Signed build and physical-device verification of all long editor forms pending.
+
+
+## Step 13 — Admin payment-status save confirmation — 2026-12-08
+- [x] Admin payment-status update now requests PostgREST `return=representation` and verifies that a matching order row was actually updated.
+- [x] The API rejects blank order IDs and unsupported payment states, and verifies the returned `payment_status` matches the requested state.
+- [x] The Admin dialog only shows “Payment marked as received” after the server confirms the saved row; failures remain visible and do not close the dialog.
+- [x] Customer and Admin release versions advanced together to versionCode 19 / versionName 1.1.8; CI package/version assertions updated.
+- [ ] Signed Release build and real-device payment-status save/reopen verification pending.
