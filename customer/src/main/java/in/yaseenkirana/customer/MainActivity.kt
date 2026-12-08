@@ -199,6 +199,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
     var storeSettings by remember { mutableStateOf(JSONObject()) }
+    var siteTheme by remember { mutableStateOf(JSONObject()) }
     var claimedOfferId by remember { mutableStateOf<String?>(null) }
     var priceOptions by remember { mutableStateOf<Map<String, List<StorePriceOption>>>(emptyMap()) }
     var productPricing by remember { mutableStateOf<Map<String, StoreProductPricing>>(emptyMap()) }
@@ -277,6 +278,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
+
+    LaunchedEffect(Unit) {
+        runCatching { withContext(Dispatchers.IO) { api.publicSiteTheme() } }
+            .onSuccess { siteTheme = it }
+    }
 
     LaunchedEffect(catalogRetry) {
         loading = true
@@ -1191,7 +1197,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("YASEEN KIRANA STORE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                     Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                    Text("Daily essentials • Great value • Home delivery", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (siteTheme.optBoolean("headerTaglineEnabled", true)) {
+                                        Text(siteTheme.optString("headerTagline").ifBlank { "Daily essentials • Great value • Home delivery" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (siteTheme.optBoolean("headerNoteEnabled", true) && siteTheme.optString("headerNote").isNotBlank()) {
+                                        Text(siteTheme.optString("headerNote"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                    }
                                 }
                             }
                         }
@@ -1420,6 +1431,34 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
                 if (!loading && filtered.isEmpty()) item { Text("Koi product nahi mila. Search badal kar dekhein.") }
+                item {
+                    if (siteTheme.optBoolean("homeIntroEnabled", true)) {
+                        ElevatedCard(
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(
+                                    siteTheme.optString("homeIntroEyebrow").ifBlank { "YOUR NEIGHBOURHOOD STORE" },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    siteTheme.optString("homeIntroTitle").ifBlank { "Roz ki zaroorat, ab aasaan shopping." },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    siteTheme.optString("homeIntroDescription").ifBlank { "Quality groceries, daily essentials aur bharosemand shopping — sab ek jagah." },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
