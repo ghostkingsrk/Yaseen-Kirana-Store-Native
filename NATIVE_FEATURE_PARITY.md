@@ -17,9 +17,9 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Customer FCM token registration.
 
 ### Website parity still to implement or verify in native UI
-- [x] Saved delivery addresses (local save, select, edit, remove, and Home/Work/Other labels in checkout; label feature build verification pending). Map-pin selection and cloud sync still pending.
+- [x] Saved delivery addresses (local save, select, edit, remove, Home/Work/Other labels, saved map coordinates, and per-registered-mobile isolation; legacy local addresses migrate once for the currently saved mobile). Updating only the map pin now enables Save Update. Cloud sync remains intentionally out of scope; device verification pending.
 - [x] Checkout current-location capture button with reverse-geocoded address plus GPS coordinates; permission/GPS-denied manual-address fallback. Customer/shop/delivery map still requires live-device verification.
-- [x] Wishlist/favourites (local persistence + saved-product filter; sync and richer wishlist management still pending).
+- [x] Wishlist/favourites (local persistence, saved-product filter, count, clear confirmation, share chooser; matches website's device-local behavior. Cloud sync is not part of website parity).
 - [x] Monthly ration list (device persistence, month archive, pack selection, quantity editing/removal, estimated total and add-entire-list-to-cart; build verification passed, device verification pending).
 - [x] Customer notifications inbox and unread count (website Edge Function actions verified; signed Release build passed, device verification pending).
 - [x] Product review submission from completed orders (server RPC validates eligibility); approved public review cards show average rating and count (signed Customer/Admin Release build passed `47487984807`; real-device display check pending).
@@ -212,3 +212,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Customer-facing closure text uses Admin's configured closed message when supplied, otherwise a clear reason-specific message.
 - Both APK versions advanced together to versionCode 22 / 1.2.1; release workflow assertions updated.
 - [ ] Signed Release CI and physical-device tests pending: manual close, pause expiry, holiday boundaries, before/open/after hours, and refresh after Admin changes settings.
+
+
+## Step 5 — Customer wishlist and saved-address reliability
+- Saved-address storage is now namespaced by the registered customer mobile number, preventing different customer profiles on the same Android device from seeing one another's saved addresses.
+- Existing unscoped address data is migrated once to the currently saved mobile profile; address labels and latitude/longitude are preserved.
+- Updating a saved address now detects map-coordinate-only changes, so changing the pin without editing the text/label still enables the update action.
+- Wishlist behavior remains device-local, consistent with the website's localStorage implementation; no schema or Supabase migration was introduced.
+- Release version advanced to 1.2.2 / versionCode 23 for both APKs. CI/device verification pending.
