@@ -298,3 +298,14 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Save progress is visible. If one of the four existing settings table updates fails after earlier updates succeeded, the UI now reports which sections were saved rather than implying that nothing happened.
 - Successful save still writes the same four existing tables: store_shop_control, store_delivery_settings, store_payment_settings, and store_site_theme, then refreshes admin data.
 - CI build for this fix is pending. Device verification of changing and saving each Settings group remains required.
+
+
+## Full parity inspection and Admin Settings persistence fix — 2026-12-08
+- Inspected active website repository `ghostkingsrk/yaseen-kirana-store-website` (main) Customer storefront and Admin control panel sources alongside Native Customer/Admin Kotlin sources.
+- Confirmed Native project is Kotlin/Jetpack Compose; no Java source files exist in the active native source tree. Customer/Admin launcher XML both reference the shared `@drawable-nodpi/yaseen_main_logo` foreground, and the current PNG asset is present in the branch.
+- Latest signed Release run before this inspection: `47972992708`, branch head `f5ddf748678be99c4ad1e0d9375c43f1348e3cc1`; Customer/Admin Release compilation, signing-key decode, signed APK build, signature/package/version/Firebase verification, and artifact upload all passed. Artifact `yaseen-kirana-store-signed-apks`, ID `16129336910`, 22,259,744 bytes.
+- Root cause found in Native Admin Settings persistence: website settings use Supabase `upsert` (insert-or-update), while Native used PATCH only. If a settings row with id=1 did not exist, PATCH updated zero rows and settings could not be saved. Native also overwrote the full theme JSON with only four color/mode keys.
+- Added `StoreApi.adminUpsertById` using PostgREST `on_conflict=id` and merge-duplicates/return-representation. Admin Settings now upserts Shop, Delivery, Payment and Theme rows, adds `updated_at`, and preserves all existing Theme JSON keys while changing the four native controls. Schedule-time validation is enforced only when schedule is enabled; UPI ID and payee name are validated.
+- New commits: `499a3569dce2a0ce17cd26e3f1d54cf949b11cc0` (upsert API helper), `11a8135cffac07102183cefb48a24243e3b4cfdf` (Admin Settings persistence).
+- The above Settings persistence fix requires a fresh signed Release CI run and APK verification. Do not claim device-level save testing until user confirms changes persist after leaving/reopening Settings and on the website.
+- Full source parity review is still in progress; source inspection does not prove every workflow works on physical devices. FCM delivery, live location, QR scan/payment, Admin screen sizing and launcher rendering remain device tests.
