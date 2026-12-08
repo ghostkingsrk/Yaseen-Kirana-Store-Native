@@ -9,9 +9,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.util.UUID
 import android.content.pm.PackageManager
@@ -60,6 +63,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -74,6 +78,39 @@ private fun createOrderQrBitmap(payload: String): android.graphics.Bitmap? = run
         for (x in 0 until matrix.width) for (y in 0 until matrix.height) setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
     }
 }.getOrNull()
+
+private fun createAdminReceiptBitmap(receipt: String): Bitmap {
+    val lines = receipt.lines().flatMap { line ->
+        if (line.length <= 58) listOf(line) else line.chunked(58)
+    }
+    val width = 720
+    val lineHeight = 38
+    val height = 150 + lines.size * lineHeight
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.rgb(255, 253, 248))
+    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(201, 169, 110)
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+    canvas.drawRoundRect(12f, 12f, width - 12f, height - 12f, 22f, 22f, border)
+    val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(23, 61, 50)
+        textSize = 34f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    canvas.drawText("YASEEN KIRANA STORE", 34f, 65f, heading)
+    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(35, 45, 38)
+        textSize = 23f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+    }
+    lines.forEachIndexed { index, line ->
+        canvas.drawText(line.take(58), 34f, 116f + index * lineHeight, body)
+    }
+    return bitmap
+}
 
 private fun createUpiPaymentPayload(upiId: String, payeeName: String, amount: Double, note: String): String? {
     if (upiId.isBlank() || !amount.isFinite() || amount <= 0.0) return null
