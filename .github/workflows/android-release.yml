@@ -61,7 +61,7 @@ jobs:
           $APKSIGNER verify --verbose "$CUSTOMER_APK"
           $APKSIGNER verify --verbose "$ADMIN_APK"
           $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='20' versionName='1.1.9'"
-          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='18' versionName='1.1.7'"
+          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='20' versionName='1.1.9'"
           CUSTOMER_CERT=$($APKSIGNER verify --print-certs "$CUSTOMER_APK" | grep 'Signer #1 certificate SHA-256 digest')
           ADMIN_CERT=$($APKSIGNER verify --print-certs "$ADMIN_APK" | grep 'Signer #1 certificate SHA-256 digest')
           test -n "$CUSTOMER_CERT" && test "$CUSTOMER_CERT" = "$ADMIN_CERT"
