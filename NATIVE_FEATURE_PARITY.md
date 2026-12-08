@@ -228,3 +228,11 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Admin inventory quick edit and category bulk editor trigger the authenticated `restock-notify` action when stock transitions from zero to positive for an available product.
 - The deployed `yaseen-fcm` Edge Function now sends restock alerts to both web and Android customer tokens, rather than web tokens only.
 - Both apps advanced to 1.2.3 / versionCode 24. Build and device verification pending.
+
+
+## Step 7 — Admin tools and receipt workflow
+- Counter billing now offers a PDF export path using Android's document picker; receipts paginate when the text exceeds one page. The existing text-share action and offline idempotent queue remain unchanged.
+- An unknown scanned barcode now pre-fills the Add Product form's SKU/barcode field instead of stopping at an instruction to open Quick Edit manually.
+- Theme Studio now displays a live preview of primary/accent/background colours and selected light/dark mode, and validates all three HEX values before save.
+- Customer Directory remains derived from order history because the current website/native data model does not provide a separate all-customers directory source; it shows distinct mobiles, names, order count, spend and order history.
+- Both APKs advanced to versionName 1.2.4 / versionCode 25. Build and device verification pending.
