@@ -290,3 +290,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - QR payload uses the configured UPI ID and payee name, INR currency, and the entered/bill amount; QR generation is disabled when UPI is disabled, the UPI ID is missing, or the amount is invalid.
 - Build verification for this source change is pending; do not mark the change released until the branch-head signed Release workflow succeeds.
 - Physical scan/payment confirmation remains a device test: scan with a UPI app and verify the displayed payee and amount before accepting payment.
+
+
+## Admin Settings Save fix — 2026-12-08
+- Reworked the Settings screen Save Store Settings button so it remains actionable whenever the app is not busy; invalid values now show a clear validation message instead of silently disabling the button.
+- Added explicit validation for shop latitude/longitude, delivery charge, free-delivery minimum, optional minimum order, preparation minutes, and opening/closing time format.
+- Save progress is visible. If one of the four existing settings table updates fails after earlier updates succeeded, the UI now reports which sections were saved rather than implying that nothing happened.
+- Successful save still writes the same four existing tables: store_shop_control, store_delivery_settings, store_payment_settings, and store_site_theme, then refreshes admin data.
+- CI build for this fix is pending. Device verification of changing and saving each Settings group remains required.
