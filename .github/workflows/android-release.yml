@@ -2,7 +2,7 @@ name: Native Android Release
 # Release build validates both signed apps, including inventory reservation and cancellation restore.
 on:
   push:
-    branches: [main, kotlin-feature-parity]
+    branches: [main, kotlin-feature-parity, feature/six-customer-admin-features]
   workflow_dispatch:
 permissions:
   contents: write
