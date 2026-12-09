@@ -3,6 +3,8 @@ name: Native Android Release
 on:
   push:
     branches: [main, kotlin-feature-parity, feature/six-customer-admin-features]
+  pull_request:
+    branches: [kotlin-feature-parity]
   workflow_dispatch:
 permissions:
   contents: write
