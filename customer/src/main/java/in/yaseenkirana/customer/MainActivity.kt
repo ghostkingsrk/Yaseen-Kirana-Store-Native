@@ -591,6 +591,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
         val billGrandTotal = bill.optDouble("total", billSubtotal)
         val billAdjustment = billGrandTotal - billSubtotal
+        val billPaymentSettings = storeSettings.optJSONObject("payment") ?: JSONObject()
+        val billUpiEnabled = billPaymentSettings.optBoolean("upi_enabled", false)
+        val billPaymentStatus = bill.optString("payment_status", "pending").lowercase(Locale.ROOT)
+        val billUpiPayload = remember(bill.optString("id"), billGrandTotal, billPaymentStatus, billUpiEnabled, billPaymentSettings.optString("upi_id")) {
+            if (billUpiEnabled && billPaymentStatus != "paid") createUpiPaymentPayload(
+                billPaymentSettings.optString("upi_id"), billPaymentSettings.optString("payee_name"), billGrandTotal,
+                "Yaseen Kirana order " + bill.optString("order_number")
+            ) else null
+        }
+        val billUpiQr = remember(billUpiPayload) { billUpiPayload?.let(::createOrderQrBitmap) }
         AlertDialog(
             onDismissRequest = { selectedBillOrder = null },
             title = { Text("Bill details • #" + bill.optString("order_number"), fontWeight = FontWeight.Bold) },
@@ -633,6 +643,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         }
                     }
                     Text("Payment: " + bill.optString("payment_method").replace("_", " ").uppercase(Locale.ROOT) + " • " + bill.optString("payment_status", "pending").replace("_", " ").uppercase(Locale.ROOT))
+                    if (billUpiQr != null) {
+                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("Scan & Pay via UPI", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Image(bitmap = billUpiQr.asImageBitmap(), contentDescription = "Dynamic UPI QR for exact order bill amount", modifier = Modifier.size(190.dp))
+                                Text("Exact amount: " + money.format(billGrandTotal), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text("UPI ID: " + billPaymentSettings.optString("upi_id"), style = MaterialTheme.typography.bodySmall)
+                                Text("Payment bank se confirm hone ke baad hi Paid maana jayega.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
                     Text("Order status: " + bill.optString("order_status").replace("_", " "), style = MaterialTheme.typography.bodySmall)
                     val revision = bill.optString("bill_revision_note")
                     if (revision.isNotBlank() && revision != "null") Text("Admin note: $revision", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
