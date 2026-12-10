@@ -224,6 +224,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var reviewsLoadError by remember { mutableStateOf(false) }
     var reviewsRetry by remember { mutableIntStateOf(0) }
     var stockAlertBusyProductId by remember { mutableStateOf<String?>(null) }
+    val stockAlertMessages = remember { mutableStateMapOf<String, String>() }
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
     var wishlistOnly by remember { mutableStateOf(false) }
@@ -373,6 +374,42 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
     fun cartKey(productId: String): String { val optionId = selectedOptions[productId]; val customWeight = if (optionId.isNullOrBlank() && productPricing[productId]?.customWeightEnabled == true) customWeights[productId]?.toIntOrNull() else null; val variant = when { !optionId.isNullOrBlank() -> "option:$optionId"; customWeight != null -> "weight:$customWeight"; else -> "default" }; return "$productId::$variant" }
+    fun massInGrams(label: String): Double? {
+        val match = Regex("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(kg|kgs|kilo|kilogram|kilograms|g|gm|gms|gram|grams|किलो|किलोग्राम|ग्राम)\\s*$", RegexOption.IGNORE_CASE).matchEntire(label) ?: return null
+        val amount = match.groupValues[1].toDoubleOrNull() ?: return null
+        val unit = match.groupValues[2].lowercase(Locale.ROOT)
+        return if (unit in setOf("kg","kgs","kilo","kilogram","kilograms","किलो","किलोग्राम")) amount * 1000.0 else amount
+    }
+    fun stockUseForVariant(product: StoreProduct, variant: String, quantity: Int): Double {
+        val selectedLabel = when {
+            variant.startsWith("weight:") -> variant.removePrefix("weight:") + "g"
+            variant.startsWith("option:") -> priceOptions[product.id].orEmpty().firstOrNull { it.id == variant.removePrefix("option:") }?.label ?: product.unit
+            else -> product.unit
+        }
+        val baseGrams = massInGrams(product.unit)
+        val selectedGrams = massInGrams(selectedLabel)
+        return if (baseGrams != null && selectedGrams != null && baseGrams > 0) quantity * selectedGrams / baseGrams else quantity.toDouble()
+    }
+    fun cartStockUsed(productId: String): Double {
+        val product = products.firstOrNull { it.id == productId } ?: return 0.0
+        return cart.entries.filter { it.key.substringBefore("::") == productId }.sumOf { (key, qty) ->
+            stockUseForVariant(product, key.substringAfter("::", "default"), qty)
+        }
+    }
+    fun addProductToCart(productId: String, key: String, quantity: Int = 1): Boolean {
+        val product = products.firstOrNull { it.id == productId } ?: return false
+        val variant = key.substringAfter("::", "default")
+        val used = cartStockUsed(productId)
+        val requested = stockUseForVariant(product, variant, quantity)
+        if (!product.available || product.stockQty <= 0.0 || used + requested > product.stockQty + 0.0001) {
+            val remaining = (product.stockQty - used).coerceAtLeast(0.0)
+            info = if (remaining > 0.0) "Sirf $remaining ${product.unit} stock mein bacha hai. Isse zyada cart mein add nahi kar sakte." else "Is product ka stock khatam ho gaya hai."
+            return false
+        }
+        cart[key] = (cart[key] ?: 0) + quantity
+        info = "${product.nameEn} cart mein add ho gaya. Available stock: ${(product.stockQty - used - requested).coerceAtLeast(0.0)} ${product.unit}."
+        return true
+    }
     fun effectivePrice(product: StoreProduct): Double {
         val pricing = productPricing[product.id]
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
@@ -848,7 +885,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     OutlinedButton(onClick = { val n = (cart[line.key] ?: 1) - 1; if (n <= 0) cart.remove(line.key) else cart[line.key] = n }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text("−") }
                                     Text("${line.quantity}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Button(onClick = { cart[line.key] = (cart[line.key] ?: 0) + 1 }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text("+") }
+                                    Button(onClick = { addProductToCart(line.product.id, line.key, 1) }, enabled = cartStockUsed(line.product.id) + stockUseForVariant(line.product, line.key.substringAfter("::", "default"), 1) <= line.product.stockQty + 0.0001, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text("+") }
                                 }
                             }
                         }
@@ -980,8 +1017,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     val customWeight = line.optInt("custom_weight_grams", 0).takeIf { it > 0 }
                                     val variant = when { optionId != null -> "option:$optionId"; customWeight != null -> "weight:$customWeight"; else -> "default" }
                                     val key = "$productId::$variant"
-                                    cart[key] = (cart[key] ?: 0) + quantity
-                                    added += quantity
+                                    if (addProductToCart(productId, key, quantity)) added += quantity
                                 }
                                 ordersMessage = if (added > 0) added.toString() + " items added to cart. Stock and prices will be checked at checkout." else "Is order ke products abhi available nahi hain."
                                 if (added > 0) activeTab = 3
@@ -1186,7 +1222,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             else {
                                 if (option == null) selectedOptions.remove(p.id) else selectedOptions[p.id] = option.id
                                 val key = "${p.id}::${row.optionId?.let { "option:$it" } ?: "default"}"
-                                cart[key] = (cart[key] ?: 0) + row.quantity
+                                addProductToCart(p.id, key, row.quantity)
                             }
                         }
                         info = if (skipped > 0) skipped.toString() + " product/pack unavailable tha; baaki cart mein add hue." else "Monthly ration ke products cart mein add ho gaye."
@@ -1492,22 +1528,28 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             if (!inStock) {
-                                Text("Stock khatam hai", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(enabled = customerMobile.length >= 10 && stockAlertBusyProductId != p.id, onClick = {
-                                    if (stockAlertBusyProductId == null) scope.launch {
+                                Text("Out of stock • Stock: ${p.stockQty} ${p.unit}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(enabled = stockAlertBusyProductId != p.id, onClick = {
+                                    if (customerMobile.filter(Char::isDigit).length !in 10..15) {
+                                        stockAlertMessages[p.id] = "Pehle My Orders mein registered mobile save karein."
+                                        activeTab = 2
+                                    } else if (stockAlertBusyProductId == null) scope.launch {
                                         stockAlertBusyProductId = p.id
+                                        stockAlertMessages[p.id] = "Stock alert request save ho rahi hai…"
                                         try {
-                                            val result = withContext(Dispatchers.IO) { api.subscribeRestockAlert(p.id, customerMobile) }
-                                            if (!result.optBoolean("ok")) throw IOException(result.optString("error").ifBlank { "Stock alert server ne confirm nahi kiya." })
-                                            info = when {
-                                                result.optBoolean("already_available") -> "Product abhi available hai. Refresh karein."
-                                                result.optBoolean("subscribed") -> "Stock alert save ho gaya. Stock aate hi Android notification bhejne ki koshish hogi."
-                                                else -> throw IOException("Stock alert subscription confirm nahi hui. Dobara try karein.")
+                                            val cleanMobile = customerMobile.filter(Char::isDigit)
+                                            val result = withContext(Dispatchers.IO) { api.subscribeRestockAlert(p.id, cleanMobile) }
+                                            if (!result.optBoolean("ok")) throw IOException(result.optString("error").ifBlank { "Server ne stock alert confirm nahi kiya." })
+                                            stockAlertMessages[p.id] = when {
+                                                result.optBoolean("already_available") -> "Ye product abhi stock mein hai. Product list refresh karein."
+                                                result.optBoolean("subscribed") -> "✓ Request save ho gayi! Stock aate hi notification bheji jayegi."
+                                                else -> throw IOException("Server ne subscription confirm nahi ki. Dobara try karein.")
                                             }
-                                        } catch (e: Exception) { info = e.message ?: "Stock alert set nahi hua." }
+                                        } catch (e: Exception) { stockAlertMessages[p.id] = "Alert save nahi hua: " + (e.message ?: "Dobara try karein.") }
                                         finally { stockAlertBusyProductId = null }
                                     }
-                                }, modifier = Modifier.fillMaxWidth()) { Text(if (stockAlertBusyProductId == p.id) "Setting stock alert…" else if (customerMobile.length >= 10) "Notify me when back in stock" else "Stock alert ke liye My Orders mein mobile save karein") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (stockAlertBusyProductId == p.id) "Saving request…" else "Notify me when back in stock") }
+                                stockAlertMessages[p.id]?.let { Text(it, color = if (it.startsWith("✓")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 OutlinedButton(onClick = { selectedProductDetail = p }, modifier = Modifier.weight(1f)) { Text("View details") }
@@ -1519,8 +1561,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 onClick = {
                                     if (inStock && weightValid) {
                                         val key = cartKey(p.id)
-                                        cart[key] = (cart[key] ?: 0) + 1
-                                        info = "${p.nameEn} cart mein add ho gaya."
+                                        addProductToCart(p.id, key, 1)
                                     }
                                 },
                                 enabled = inStock && weightValid,
@@ -1711,7 +1752,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Surface(shape = RoundedCornerShape(50.dp), color = if (detail.available && detail.stockQty > 0.0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer) { Text("Stock: " + detail.stockQty.toInt() + " • " + if (detail.available && detail.stockQty > 0.0) "Available" else "Unavailable", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (detail.available && detail.stockQty > 0.0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer) }
+                    Surface(shape = RoundedCornerShape(50.dp), color = if (detail.available && detail.stockQty > 0.0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer) { Text("Stock: " + detail.stockQty + " " + detail.unit + " • " + if (detail.available && detail.stockQty > 0.0) "Available" else "Unavailable", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (detail.available && detail.stockQty > 0.0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer) }
                 }
             },
             confirmButton = {
@@ -1728,8 +1769,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         enabled = detail.available && detail.stockQty > 0.0 && validWeight,
                         onClick = {
                             val key = cartKey(detail.id)
-                            cart[key] = (cart[key] ?: 0) + 1
-                            info = "${detail.nameEn} cart mein add ho gaya."
+                            addProductToCart(detail.id, key, 1)
                             selectedProductDetail = null
                         },
                         modifier = Modifier.fillMaxWidth()
