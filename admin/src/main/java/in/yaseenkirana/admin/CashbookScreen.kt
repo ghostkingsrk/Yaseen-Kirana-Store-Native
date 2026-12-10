@@ -189,7 +189,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Details / note") }, singleLine = true)
             OutlinedTextField(expenseAmount, { expenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(14) }, Modifier.fillMaxWidth(), label = { Text("Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
             Button(
-                enabled = !saving && !loading && category.isNotBlank() && description.isNotBlank() && (expenseAmount.toDoubleOrNull() ?: 0.0) > 0.0,
+                enabled = !saving && !loading && category.isNotBlank() && (expenseAmount.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true),
                 onClick = {
                     scope.launch {
                         saving = true
@@ -197,7 +197,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                             ensureDayRow()
                             val amount = expenseAmount.toDouble()
                             val payload = JSONObject().put("business_date", businessDate).put("entry_type", "expense")
-                                .put("category", category.trim()).put("description", description.trim()).put("amount", amount)
+                                .put("category", category.trim()).put("description", description.trim().ifBlank { category.trim() }).put("amount", amount)
                             withContext(Dispatchers.IO) { api.adminInsert("store_cashbook_entries", payload, session) }
                             expenseAmount = ""
                             description = ""
