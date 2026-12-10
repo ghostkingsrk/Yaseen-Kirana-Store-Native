@@ -40,6 +40,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
     var description by remember { mutableStateOf("") }
     var expenseAmount by remember { mutableStateOf("") }
     var totalExpenses by remember { mutableStateOf(0.0) }
+    var confirmVoidEntryId by remember { mutableStateOf<String?>(null) }
 
     suspend fun loadSelectedDate() {
         if (runCatching { LocalDate.parse(businessDate) }.isFailure) {
@@ -228,20 +229,32 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                     }
                     Column {
                         Text("−" + money.format(entry.optDouble("amount")), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                        OutlinedButton(enabled = !saving, onClick = {
-                            scope.launch {
-                                saving = true
-                                try {
-                                    withContext(Dispatchers.IO) {
-                                        api.adminPatch("store_cashbook_entries", entry.optString("id"),
-                                            JSONObject().put("is_voided", true).put("voided_at", OffsetDateTime.now().toString()).put("voided_by", session.userId), session)
-                                    }
-                                    onMessage("Entry void kar di gayi. Record audit ke liye safe rahega.")
-                                    loadSelectedDate()
-                                } catch (e: Exception) { onMessage(e.message ?: "Entry update nahi hui.") }
-                                finally { saving = false }
-                            }
-                        }) { Text("Void") }
+                        OutlinedButton(enabled = !saving, onClick = { confirmVoidEntryId = entry.optString("id") }) { Text("Void") }
+                        if (confirmVoidEntryId == entry.optString("id")) {
+                            AlertDialog(
+                                onDismissRequest = { if (!saving) confirmVoidEntryId = null },
+                                title = { Text("Expense entry void karein?") },
+                                text = { Text("Is entry ko hisaab se hata diya jayega, lekin audit record safe rahega. Yeh action undo nahi hoga.") },
+                                confirmButton = {
+                                    TextButton(enabled = !saving, onClick = {
+                                        scope.launch {
+                                            saving = true
+                                            try {
+                                                withContext(Dispatchers.IO) {
+                                                    api.adminPatch("store_cashbook_entries", entry.optString("id"),
+                                                        JSONObject().put("is_voided", true).put("voided_at", OffsetDateTime.now().toString()).put("voided_by", session.userId), session)
+                                                }
+                                                confirmVoidEntryId = null
+                                                onMessage("Entry void kar di gayi. Record audit ke liye safe rahega.")
+                                                loadSelectedDate()
+                                            } catch (e: Exception) { onMessage(e.message ?: "Entry update nahi hui.") }
+                                            finally { saving = false }
+                                        }
+                                    }) { Text("Void entry") }
+                                },
+                                dismissButton = { TextButton(enabled = !saving, onClick = { confirmVoidEntryId = null }) { Text("Cancel") } }
+                            )
+                        }
                     }
                 }
             }
