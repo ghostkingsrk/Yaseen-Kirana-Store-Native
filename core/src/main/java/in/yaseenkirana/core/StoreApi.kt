@@ -200,6 +200,8 @@ class StoreApi {
   adminRpc("admin_get_sales_report",session,JSONObject().put("p_from",from).put("p_to",to))
  fun adminTable(table:String,select:String,session:StoreSession,filter:String=""):JSONArray =
   JSONArray(call("rest/v1/$table?select=$select$filter",session.accessToken))
+ fun upsertCounterBarcode(barcode:String,name:String,unit:String,price:Double,session:StoreSession):String =
+  call("rest/v1/store_counter_barcode_items?on_conflict=barcode",session.accessToken,"POST",JSONObject().put("barcode",barcode).put("product_name",name).put("unit",unit).put("unit_price",price).toString(),prefer="resolution=merge-duplicates,return=representation")
  fun adminUpsertById(table:String,body:JSONObject,session:StoreSession):String {
   val response=call("rest/v1/$table?on_conflict=id",session.accessToken,"POST",body.toString(),prefer="resolution=merge-duplicates,return=representation")
   val updated=JSONArray(response)
