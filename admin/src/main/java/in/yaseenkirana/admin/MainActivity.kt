@@ -141,12 +141,12 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
 
 
 private fun createShareableUpiQrBitmap(payload: String, amount: Double, customer: String, note: String, upiId: String): Bitmap {
-    val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 900, 900, mapOf(
+    val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 820, 820, mapOf(
         com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.H,
         com.google.zxing.EncodeHintType.MARGIN to 4
     ))
-    val qr = Bitmap.createBitmap(900, 900, Bitmap.Config.ARGB_8888)
-    for (x in 0 until 900) for (y in 0 until 900) qr.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
+    val qr = Bitmap.createBitmap(820, 820, Bitmap.Config.ARGB_8888)
+    for (x in 0 until 820) for (y in 0 until 820) qr.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
     val result = Bitmap.createBitmap(1200, 1480, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(result)
     canvas.drawColor(Color.WHITE)
@@ -163,7 +163,7 @@ private fun createShareableUpiQrBitmap(payload: String, amount: Double, customer
     var qrTop = 445f
     if (customer.isNotBlank()) { sub.color = Color.rgb(32, 40, 32); sub.textSize = 32f; sub.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); canvas.drawText("For: " + customer.take(42), 600f, 420f, sub); qrTop = 500f }
     if (note.isNotBlank()) { sub.color = Color.rgb(98, 107, 99); sub.textSize = 26f; sub.typeface = Typeface.DEFAULT; canvas.drawText(note.take(58), 600f, if (customer.isNotBlank()) 465f else 420f, sub); qrTop = 500f }
-    canvas.drawBitmap(qr, 150f, qrTop, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    canvas.drawBitmap(qr, 190f, qrTop, Paint(Paint.ANTI_ALIAS_FLAG))
     qr.recycle()
     val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 28f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
     canvas.drawText(upiId.take(60), 600f, 1400f, footer)
