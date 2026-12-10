@@ -443,6 +443,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var checkoutMessage by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
     var customerMobile by remember { mutableStateOf(prefs.getString("mobile", "") ?: "") }
+    var editingOrdersMobile by remember { mutableStateOf((prefs.getString("mobile", "") ?: "").filter(Char::isDigit).length != 10) }
     LaunchedEffect(customerMobile) {
         val mobile = customerMobile.filter(Char::isDigit)
         if (mobile.length in 10..15) prefs.edit().putString("mobile", mobile).apply()
