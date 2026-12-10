@@ -513,7 +513,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersError by remember { mutableStateOf(false) }
-    var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
+    var ordersMessage by remember { mutableStateOf("Aapke saved mobile se orders yahan automatically dikhenge.") }
     var pendingInvoicePdf by remember { mutableStateOf("") }
     var pendingInvoiceQr by remember { mutableStateOf<Bitmap?>(null) }
     var pendingInvoiceQrAmount by remember { mutableStateOf(0.0) }
@@ -871,7 +871,22 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             }
             2 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { Text("My Orders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-                item { OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Registered mobile number") }, singleLine = true) }
+                item {
+                    if (customerMobile.filter(Char::isDigit).length == 10) {
+                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Orders linked to this device", fontWeight = FontWeight.SemiBold)
+                                    Text("+91 " + customerMobile.filter(Char::isDigit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                }
+                                TextButton(onClick = { customerMobile = ""; editingOrdersMobile = true }) { Text("Change") }
+                            }
+                        }
+                    }
+                    if (customerMobile.filter(Char::isDigit).length != 10 || editingOrdersMobile) {
+                        OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Registered mobile number (one-time setup)") }, supportingText = { Text("Number is saved on this device; next time orders load automatically.") }, singleLine = true)
+                    }
+                }
                 item {
                     Button(enabled = !ordersLoading && customerMobile.filter(Char::isDigit).length == 10, onClick = {
                         ordersLoading = true
@@ -890,11 +905,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 }
                                 val raw = withContext(Dispatchers.IO) { api.customerOrders(cleanMobile, customerAccessKey) }
                                 customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
-                                ordersMessage = if (customerOrders.isEmpty()) "Is mobile number par koi order nahi mila." else customerOrders.size.toString() + " orders mile."
+                                prefs.edit().putString("mobile", cleanMobile).apply()
+                                editingOrdersMobile = false
+                                ordersMessage = if (customerOrders.isEmpty()) "Is number par abhi koi order nahi mila." else customerOrders.size.toString() + " orders mile."
                             } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders load nahi ho paye. Retry karein." }
                             finally { ordersLoading = false }
                         }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else if (ordersError) "Retry loading orders" else "Find my orders") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else if (ordersError) "Retry loading orders" else if (editingOrdersMobile || customerMobile.filter(Char::isDigit).length != 10) "Save & find my orders" else "Refresh my orders") }
                 }
                 item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
                 items(customerOrders, key = { it.optString("id") }) { order ->
