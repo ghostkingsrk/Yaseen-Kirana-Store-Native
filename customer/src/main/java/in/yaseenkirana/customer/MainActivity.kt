@@ -375,8 +375,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
     fun cartKey(productId: String): String { val optionId = selectedOptions[productId]; val customWeight = if (optionId.isNullOrBlank() && productPricing[productId]?.customWeightEnabled == true) customWeights[productId]?.toIntOrNull() else null; val variant = when { !optionId.isNullOrBlank() -> "option:$optionId"; customWeight != null -> "weight:$customWeight"; else -> "default" }; return "$productId::$variant" }
     fun massInGrams(label: String): Double? {
-        val match = Regex("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(kg|kgs|kilo|kilogram|kilograms|g|gm|gms|gram|grams|किलो|किलोग्राम|ग्राम)\\s*$", RegexOption.IGNORE_CASE).matchEntire(label) ?: return null
-        val amount = match.groupValues[1].toDoubleOrNull() ?: return null
+        val match = Regex("^\\s*([0-9]+(?:\\.[0-9]+)?)?\\s*(kg|kgs|kilo|kilogram|kilograms|g|gm|gms|gram|grams|किलो|किलोग्राम|ग्राम)\\s*$", RegexOption.IGNORE_CASE).matchEntire(label) ?: return null
+        val amount = match.groupValues[1].toDoubleOrNull() ?: 1.0
         val unit = match.groupValues[2].lowercase(Locale.ROOT)
         return if (unit in setOf("kg","kgs","kilo","kilogram","kilograms","किलो","किलोग्राम")) amount * 1000.0 else amount
     }
