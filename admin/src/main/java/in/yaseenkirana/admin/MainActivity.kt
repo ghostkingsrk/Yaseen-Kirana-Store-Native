@@ -670,7 +670,11 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
        if(counterBillTotal>0.0 && counterQrPayableAmount>0.0){
         ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(12.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
          Text("Counter Bill UPI QR",fontWeight=FontWeight.Bold)
-         if(counterBillUpiQr!=null){Image(bitmap=counterBillUpiQr.asImageBitmap(),contentDescription="UPI payment QR for counter bill total",modifier=Modifier.size(190.dp));Text("Scan karke ₹"+ "%.2f".format(Locale.US,counterQrPayableAmount)+" pay karein.",style=MaterialTheme.typography.bodyMedium)}
+         if(counterBillUpiQr!=null){
+          Image(bitmap=counterBillUpiQr.asImageBitmap(),contentDescription="UPI QR for optional payment of counter bill",modifier=Modifier.size(190.dp))
+          Text("Scan karke ₹"+ "%.2f".format(Locale.US,counterQrPayableAmount)+" UPI se pay karein.",style=MaterialTheme.typography.bodyMedium)
+          Text(if(counterMethod=="split")"Split bill mein QR sirf UPI wale hissa ka hai. Baaki payment breakdown alag rahega." else "Yeh optional UPI QR hai. Cash / Card / Udhar selection change nahi hota; customer chahe to isi QR se UPI pay kar sakta hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+         }
          else Text(if(!upiEnabled)"UPI payments Settings mein disabled hain." else if(counterMethod=="split"&&counterQrPayableAmount<=0)"Split payment mein UPI amount enter karein." else "UPI QR ke liye Settings mein valid UPI ID save karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
         }}
        }
