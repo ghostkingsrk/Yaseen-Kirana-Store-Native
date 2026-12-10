@@ -324,14 +324,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
 
-    val searchTerms = query.trim().lowercase(Locale.ROOT).split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
-    val filtered = products.filter { p ->
-        val searchable = listOf(p.nameEn, p.nameHi, p.descriptionHi, p.searchKeywords.orEmpty())
+    val searchTerms = query.trim().lowercase(Locale.ROOT).split(Regex("[\\s,،;]+")).filter { it.isNotBlank() }
+    val filtered = products.mapNotNull { p ->
+        val searchable = listOf(p.nameEn, p.nameHi, p.descriptionHi, p.searchKeywords.orEmpty(), p.sku.orEmpty())
             .joinToString(" ").lowercase(Locale.ROOT)
-        (selectedCategory == null || p.categoryId == selectedCategory) &&
-        (!wishlistOnly || p.id in wishlistIds) &&
-        (searchTerms.isEmpty() || searchTerms.any { term -> searchable.contains(term) })
-    }
+        val matchedTerms = searchTerms.count { term -> searchable.contains(term) }
+        val visible = (selectedCategory == null || p.categoryId == selectedCategory) &&
+            (!wishlistOnly || p.id in wishlistIds) &&
+            (searchTerms.isEmpty() || matchedTerms > 0)
+        if (visible) p to matchedTerms else null
+    }.sortedByDescending { if (searchTerms.isNotEmpty()) it.second else 0 }
+        .map { it.first }
     LaunchedEffect(products, pricingRetry) {
         if (products.isNotEmpty()) {
             // Fetch pricing in small concurrent batches: much faster than one request per
@@ -1301,9 +1304,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             TextButton(onClick = { selectedCategory = null; info = "All categories and products" }) { Text("View all") }
                         }
                     }
-                    categories.chunked(2).forEach { categoryRow ->
+                    categories.chunked(4).forEach { categoryRow ->
                         item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 categoryRow.forEach { c ->
                                     ElevatedCard(
                                         modifier = Modifier.weight(1f).clickable {
@@ -1316,21 +1319,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
                                     ) {
                                         Column(
-                                            Modifier.fillMaxWidth().padding(10.dp),
+                                            Modifier.fillMaxWidth().padding(6.dp),
                                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             if (!c.imageUrl.isNullOrBlank()) {
                                                 AsyncImage(
                                                     model = c.imageUrl,
                                                     contentDescription = if (c.nameHi.isNotBlank()) c.nameHi else c.nameEn,
-                                                    modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(13.dp)),
+                                                    modifier = Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(11.dp)),
                                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                                 )
                                             } else {
                                                 Surface(
-                                                    modifier = Modifier.fillMaxWidth().height(104.dp),
-                                                    shape = RoundedCornerShape(13.dp),
+                                                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                                                    shape = RoundedCornerShape(11.dp),
                                                     color = MaterialTheme.colorScheme.secondaryContainer
                                                 ) {
                                                     Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -1340,20 +1343,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                             }
                                             Text(
                                                 if (c.nameHi.isNotBlank()) c.nameHi else c.nameEn,
-                                                style = MaterialTheme.typography.titleSmall,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 2,
                                                 minLines = 1
                                             )
-                                            Text(
-                                                "Explore products  →",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
+
                                         }
                                     }
                                 }
-                                if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
+                                repeat(4 - categoryRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
