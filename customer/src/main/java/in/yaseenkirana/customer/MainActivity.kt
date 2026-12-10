@@ -410,6 +410,27 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         info = "${product.nameEn} cart mein add ho gaya. Available stock: ${(product.stockQty - used - requested).coerceAtLeast(0.0)} ${product.unit}."
         return true
     }
+    LaunchedEffect(products, cartLoaded) {
+        if (cartLoaded && products.isNotEmpty()) {
+            var adjusted = false
+            for (product in products) {
+                var used = 0.0
+                val keys = cart.keys.filter { it.substringBefore("::") == product.id }.toList()
+                for (key in keys) {
+                    val variant = key.substringAfter("::", "default")
+                    val current = cart[key] ?: continue
+                    val perUnit = stockUseForVariant(product, variant, 1)
+                    val allowed = if (perUnit > 0.0) minOf(current, kotlin.math.floor(((product.stockQty - used).coerceAtLeast(0.0) / perUnit) + 0.0001).toInt()) else current
+                    if (allowed <= 0) { cart.remove(key); adjusted = true }
+                    else {
+                        if (allowed < current) { cart[key] = allowed; adjusted = true }
+                        used += perUnit * allowed
+                    }
+                }
+            }
+            if (adjusted) info = "Cart stock ke hisaab se update kar diya gaya hai."
+        }
+    }
     fun effectivePrice(product: StoreProduct): Double {
         val pricing = productPricing[product.id]
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
@@ -878,6 +899,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Text(if (line.product.nameHi.isNotBlank()) line.product.nameHi else line.product.nameEn, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                                 Text(cartLineLabel(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("${money.format(cartLinePrice(line))} each", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                Text("Store stock: ${line.product.stockQty} ${line.product.unit} • Remaining: ${(line.product.stockQty - cartStockUsed(line.product.id)).coerceAtLeast(0.0)} ${line.product.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1445,6 +1467,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Text("★ ${"%.1f".format(Locale.US, averageRating)} • ${productReviews.size} customer review(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                             val inStock = p.available && p.stockQty > 0.0
+                            Text("Stock: ${p.stockQty} ${p.unit} • Cart mein bacha: ${(p.stockQty - cartStockUsed(p.id)).coerceAtLeast(0.0)} ${p.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             val weightRule = productPricing[p.id]
                             val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
                             val maximumGrams = weightRule?.maxGrams
