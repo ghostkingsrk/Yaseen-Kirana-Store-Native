@@ -512,9 +512,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var ordersError by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
     var pendingInvoicePdf by remember { mutableStateOf("") }
+    var pendingInvoiceQr by remember { mutableStateOf<Bitmap?>(null) }
+    var pendingInvoiceQrAmount by remember { mutableStateOf(0.0) }
     val invoicePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
-            runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf) }
+            runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf, android.graphics.BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), pendingInvoiceQr, pendingInvoiceQrAmount) }
                 .onSuccess { ordersMessage = "Invoice PDF saved successfully." }
                 .onFailure { ordersMessage = "PDF save failed: ${it.message ?: "unknown error"}" }
         }
@@ -609,6 +611,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
+                    Image(painter = painterResource(com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), contentDescription = "Yaseen Kirana Store bill logo", modifier = Modifier.fillMaxWidth().height(92.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Text("Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text("Date: " + bill.optString("created_at").replace("T", " ").take(16), style = MaterialTheme.typography.bodySmall)
                     Text("Customer: " + bill.optString("customer_name").ifBlank { "Customer" } + " • " + customerMobile)
@@ -987,6 +990,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; pdf.append(line.optString("product_name")).append(" x ").append(line.optString("quantity")).append(" = Rs. ").append(line.optString("line_total")).append("\\n") }
                                 pdf.append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you for shopping with us!")
                                 pendingInvoicePdf = pdf.toString()
+                                pendingInvoiceQr = upiQr
+                                pendingInvoiceQrAmount = if (upiQr != null) order.optDouble("total") else 0.0
                                 invoicePdfLauncher.launch("Yaseen_Invoice_${order.optString("order_number").ifBlank { "order" }}.pdf")
                             }, modifier = Modifier.fillMaxWidth()) { Text("Save Invoice as PDF") }
                             val history = order.optJSONArray("status_history") ?: JSONArray()
@@ -2096,16 +2101,21 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
 }
 
 
-private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String) {
+private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0) {
     val document = PdfDocument()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
         textSize = 11f
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
     }
-    val pageWidth = 595
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(23, 61, 50)
+        textSize = 14f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val pageWidth = 420
     val pageHeight = 842
-    val margin = 42f
+    val margin = 28f
     val lineHeight = 17f
     val maxWidth = pageWidth - margin * 2
     val text = rawText.replace("\\n", "\n")
@@ -2126,8 +2136,19 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String) {
     var pageNumber = 1
     var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
     var y = margin
+    if (logo != null && !logo.isRecycled) {
+        val scale = minOf((pageWidth - margin * 2) / logo.width.toFloat(), 112f / logo.height, 1f)
+        val w = (logo.width * scale).toInt().coerceAtLeast(1)
+        val h = (logo.height * scale).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(logo, w, h, true)
+        page.canvas.drawBitmap(scaled, (pageWidth - w) / 2f, y, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        if (scaled !== logo) scaled.recycle()
+        y += h + 22f
+    }
+    page.canvas.drawText("YASEEN KIRANA STORE", margin, y + 12f, titlePaint)
+    y += 30f
     lines.forEach { line ->
-        if (y > pageHeight - margin) {
+        if (y > pageHeight - margin - 30f) {
             document.finishPage(page)
             pageNumber++
             page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
@@ -2135,6 +2156,20 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String) {
         }
         if (line.isNotEmpty()) page.canvas.drawText(line, margin, y, paint)
         y += lineHeight
+    }
+    if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
+        val qrSize = 150
+        if (y + qrSize + 48f > pageHeight - margin) {
+            document.finishPage(page)
+            pageNumber++
+            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+            y = margin
+        }
+        val scaledQr = Bitmap.createScaledBitmap(qr, qrSize, qrSize, true)
+        page.canvas.drawBitmap(scaledQr, (pageWidth - qrSize) / 2f, y + 8f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        if (scaledQr !== qr) scaledQr.recycle()
+        val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+        page.canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 28f, amountPaint)
     }
     document.finishPage(page)
     try {
