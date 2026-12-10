@@ -879,7 +879,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     Text("Orders linked to this device", fontWeight = FontWeight.SemiBold)
                                     Text("+91 " + customerMobile.filter(Char::isDigit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                 }
-                                TextButton(onClick = { customerMobile = ""; editingOrdersMobile = true }) { Text("Change") }
+                                TextButton(onClick = { editingOrdersMobile = true }) { Text("Change") }
                             }
                         }
                     }
