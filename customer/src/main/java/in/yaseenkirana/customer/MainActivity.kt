@@ -431,6 +431,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             if (adjusted) info = "Cart stock ke hisaab se update kar diya gaya hai."
         }
     }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            runCatching { withContext(Dispatchers.IO) { api.products() } }
+                .onSuccess { latestProducts -> products = latestProducts }
+        }
+    }
     fun effectivePrice(product: StoreProduct): Double {
         val pricing = productPricing[product.id]
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
