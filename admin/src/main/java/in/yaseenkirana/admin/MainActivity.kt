@@ -954,54 +954,67 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
 
 
 private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0) {
-    val document = PdfDocument()
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 11f; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL) }
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 15f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val lines = rawText.lines().flatMap { line -> if (line.length <= 48) listOf(line) else line.chunked(48) }
-    val pageWidth = 420
-    val pageHeight = 842
-    val margin = 40f
-    val lineHeight = 18f
-    val firstPageCapacity = ((pageHeight - margin * 2 - if (qr != null && qrAmount > 0.0) 300f else 125f) / lineHeight).toInt()
-    val otherPageCapacity = ((pageHeight - margin * 2) / lineHeight).toInt()
-    var offset = 0
-    var pageIndex = 0
-    while (offset < lines.size || pageIndex == 0) {
-        val capacity = if (pageIndex == 0) firstPageCapacity else otherPageCapacity
-        val pageLines = lines.drop(offset).take(capacity)
-        val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create())
-        val canvas = page.canvas
-        var y = margin + lineHeight
-        if (pageIndex == 0) {
-            if (logo != null && !logo.isRecycled) {
-                val scale = minOf(260f / logo.width, 110f / logo.height, 1f)
-                val logoWidth = (logo.width * scale).toInt().coerceAtLeast(1)
-                val logoHeight = (logo.height * scale).toInt().coerceAtLeast(1)
-                val scaled = Bitmap.createScaledBitmap(logo, logoWidth, logoHeight, true)
-                canvas.drawBitmap(scaled, (pageWidth - logoWidth) / 2f, 24f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                if (scaled !== logo) scaled.recycle()
-            } else canvas.drawText("YASEEN KIRANA STORE", margin, 58f, titlePaint)
-            canvas.drawText("OFFLINE COUNTER BILL", margin, 132f, titlePaint)
-            y = 158f
+    val pageWidth = 320
+    val margin = 18f
+    val contentWidth = pageWidth - margin * 2
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 9.5f; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL) }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val wrappedLines = buildList {
+        rawText.lines().forEach { source ->
+            if (source.isEmpty()) { add(""); return@forEach }
+            var remaining = source
+            while (remaining.isNotEmpty()) {
+                val count = paint.breakText(remaining, true, contentWidth, null).coerceAtLeast(1)
+                var split = count
+                if (count < remaining.length) {
+                    val space = remaining.lastIndexOf(' ', count - 1)
+                    if (space > 0) split = space
+                }
+                add(remaining.substring(0, split).trimEnd())
+                remaining = remaining.substring(split).trimStart()
+            }
         }
-        pageLines.forEach { line -> canvas.drawText(line, margin, y, paint); y += lineHeight }
-        if (pageIndex == 0 && qr != null && qrAmount > 0.0 && !qr.isRecycled) {
-            val qrSize = 150
+    }
+    val lineHeight = 14f
+    val logoHeight = if (logo != null && !logo.isRecycled) minOf(92f, logo.height * (260f / logo.width)) else 0f
+    val qrBlockHeight = if (qr != null && qrAmount > 0.0 && !qr.isRecycled) 174f else 0f
+    val headerHeight = if (logoHeight > 0f) logoHeight + 34f else 48f
+    val pageHeight = (margin * 2 + headerHeight + wrappedLines.size * lineHeight + qrBlockHeight + 20f).toInt().coerceAtLeast(420)
+    val document = PdfDocument()
+    try {
+        val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+        val canvas = page.canvas
+        canvas.drawColor(Color.WHITE)
+        var y = margin
+        if (logo != null && !logo.isRecycled) {
+            val scale = minOf(contentWidth / logo.width, 92f / logo.height)
+            val w = (logo.width * scale).toInt().coerceAtLeast(1)
+            val h = (logo.height * scale).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(logo, w, h, true)
+            canvas.drawBitmap(scaled, (pageWidth - w) / 2f, y, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            if (scaled !== logo) scaled.recycle()
+            y += h + 12f
+        } else {
+            canvas.drawText("YASEEN KIRANA STORE", margin, y + 16f, titlePaint)
+            y += 30f
+        }
+        canvas.drawText("OFFLINE COUNTER BILL", margin, y + 10f, titlePaint)
+        y += 24f
+        wrappedLines.forEach { line -> canvas.drawText(line, margin, y + lineHeight - 3f, paint); y += lineHeight }
+        if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
+            val qrSize = 132
             val scaledQr = Bitmap.createScaledBitmap(qr, qrSize, qrSize, true)
             canvas.drawBitmap(scaledQr, (pageWidth - qrSize) / 2f, y + 8f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             if (scaledQr !== qr) scaledQr.recycle()
-            val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+            val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 11f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
             canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 24f, amountPaint)
         }
-        offset += pageLines.size
         document.finishPage(page)
-        pageIndex++
-        if (pageLines.isEmpty()) break
+        document.writeTo(output)
+    } finally {
+        document.close()
     }
-    document.writeTo(output)
-    document.close()
 }
-
 private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArray {
  val source=context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}?:throw IOException("Selected photo read nahi ho payi.")
  val maxSide=1600
