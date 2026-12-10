@@ -175,6 +175,9 @@ class StoreApi {
    return JSONObject().put("ok",true).put("order_status",saved).put("order",updated)
   }
  }
+ fun adminUpdateOrderPacking(id:String,checklist:JSONArray,bagCount:Int,note:String,session:StoreSession):JSONObject =
+  adminRpc("admin_update_order_packing",session,JSONObject().put("p_order_id",id).put("p_checklist",checklist).put("p_bag_count",bagCount).put("p_note",note))
+
  fun adminEditBill(id:String,items:JSONArray,reason:String,session:StoreSession):JSONObject {
   val result=adminRpc("admin_edit_store_order_bill",session,JSONObject().put("p_order_id",id).put("p_items",items).put("p_reason",reason))
   if(!result.optBoolean("ok")) throw IOException(result.optString("error").ifBlank { "Server ne bill update confirm nahi kiya." })
