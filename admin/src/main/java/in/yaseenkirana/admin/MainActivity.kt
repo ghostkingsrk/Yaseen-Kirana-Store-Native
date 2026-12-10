@@ -223,7 +223,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
      async(Dispatchers.IO){guardedRequest{api.adminTable("store_payment_settings","*",s,"&id=eq.1")}},
      async(Dispatchers.IO){guardedRequest{api.adminTable("store_product_reviews","id,product_id,order_id,customer_mobile,customer_name,rating,review_text,status,created_at",s,"&order=created_at.desc&limit=100")}},
      async(Dispatchers.IO){guardedRequest{api.adminTable("store_inventory_settings","low_stock_threshold",s,"&id=eq.1")}},
-     async(Dispatchers.IO){guardedRequest{api.adminTable("store_counter_sales","id,counter_number,customer_name,customer_mobile,payment_method,payment_status,payment_breakdown,total,created_at",s,"&order=created_at.desc&limit=30")}},
+     async(Dispatchers.IO){guardedRequest{api.adminTable("store_counter_sales","id,counter_number,customer_name,customer_mobile,payment_method,payment_status,payment_breakdown,subtotal,total,previous_balance,created_at",s,"&order=created_at.desc&limit=30")}},
      async(Dispatchers.IO){guardedRequest{api.adminTable("store_site_theme","theme",s,"&id=eq.1")}}
     ).awaitAll()
    }
