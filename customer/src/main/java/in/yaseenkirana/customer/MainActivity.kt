@@ -1794,16 +1794,46 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 val validWeight = rule?.customWeightEnabled != true ||
                     (grams >= minimumGrams && (maximumGrams == null || grams <= maximumGrams) &&
                         stepGrams > 0 && (grams - minimumGrams) % stepGrams == 0)
+                val detailCartKey = cartKey(detail.id)
+                val detailCartQty = cart[detailCartKey] ?: 0
+                val detailVariant = detailCartKey.substringAfter("::", "default")
+                val detailCanAdd = detail.available && detail.stockQty > 0.0 && validWeight &&
+                    cartStockUsed(detail.id) + stockUseForVariant(detail, detailVariant, 1) <= detail.stockQty + 0.0001
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Button(
-                        enabled = detail.available && detail.stockQty > 0.0 && validWeight,
-                        onClick = {
-                            val key = cartKey(detail.id)
-                            addProductToCart(detail.id, key, 1)
-                            selectedProductDetail = null
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if ((cart[cartKey(detail.id)] ?: 0) > 0) "Add more • ${cart[cartKey(detail.id)]}" else "Add to cart") }
+                    if (detailCartQty > 0) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (detailCartQty <= 1) cart.remove(detailCartKey)
+                                    else cart[detailCartKey] = detailCartQty - 1
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                            Text(
+                                detailCartQty.toString(),
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Button(
+                                onClick = { addProductToCart(detail.id, detailCartKey, 1) },
+                                enabled = detailCanAdd,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("+") }
+                        }
+                        Text("Quantity cart mein hai • yahin se kam ya zyada karein", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    } else {
+                        Button(
+                            enabled = detailCanAdd,
+                            onClick = { addProductToCart(detail.id, detailCartKey, 1) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Add to cart") }
+                    }
                     TextButton(onClick = { selectedProductDetail = null }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) { Text("Close") }
                 }
             }
