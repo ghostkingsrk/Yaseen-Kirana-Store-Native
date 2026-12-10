@@ -1588,17 +1588,43 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
                                 }, modifier = Modifier.weight(1f)) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save") }
                             }
-                            Button(
-                                onClick = {
-                                    if (inStock && weightValid) {
-                                        val key = cartKey(p.id)
-                                        addProductToCart(p.id, key, 1)
-                                    }
-                                },
-                                enabled = inStock && weightValid,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if ((cart[cartKey(p.id)] ?: 0) > 0) "Add more • ${cart[cartKey(p.id)]}" else "Add to cart")
+                            val cardCartKey = cartKey(p.id)
+                            val cardCartQty = cart[cardCartKey] ?: 0
+                            val cardVariant = cardCartKey.substringAfter("::", "default")
+                            val cardCanAdd = inStock && weightValid &&
+                                cartStockUsed(p.id) + stockUseForVariant(p, cardVariant, 1) <= p.stockQty + 0.0001
+                            if (cardCartQty > 0) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (cardCartQty <= 1) cart.remove(cardCartKey)
+                                            else cart[cardCartKey] = cardCartQty - 1
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                                    Text(
+                                        cardCartQty.toString(),
+                                        modifier = Modifier.weight(1f),
+                                        textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Button(
+                                        onClick = { addProductToCart(p.id, cardCartKey, 1) },
+                                        enabled = cardCanAdd,
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("+") }
+                                }
+                            } else {
+                                Button(
+                                    onClick = { addProductToCart(p.id, cardCartKey, 1) },
+                                    enabled = cardCanAdd,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Add to cart") }
                             }
                             }
                         }
