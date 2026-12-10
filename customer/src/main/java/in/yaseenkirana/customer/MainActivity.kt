@@ -911,8 +911,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 order.optString("payment_status"), paymentSettings.optString("upi_id"),
                                 paymentSettings.optString("payee_name"), paymentSettings.optBoolean("upi_enabled", true)
                             ) {
-                                if (order.optString("payment_method") == "upi" &&
-                                    order.optString("payment_status") != "paid" &&
+                                if (order.optString("payment_status") != "paid" &&
                                     paymentSettings.optBoolean("upi_enabled", true)
                                 ) createUpiPaymentPayload(
                                     paymentSettings.optString("upi_id"),
@@ -941,7 +940,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     }
                                 }
                             }
-                            if (order.optString("payment_method") == "upi" && order.optString("payment_status") != "paid" && upiPayload != null) {
+                            if (order.optString("payment_status") != "paid" && upiPayload != null) {
                                 OutlinedButton(onClick = {
                                     val uri = Uri.parse(upiPayload)
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
