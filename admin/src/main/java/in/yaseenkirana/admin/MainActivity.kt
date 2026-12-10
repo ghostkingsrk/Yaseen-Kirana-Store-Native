@@ -617,9 +617,11 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
                         val cache=runCatching{JSONObject(prefs.getString("items","{}")?:"{}")}.getOrDefault(JSONObject())
                         var saved=cache.optJSONObject(code)
                         if(saved==null){
-                            saved=withContext(Dispatchers.IO){
-                                api.adminTable("store_counter_barcode_items","barcode,product_name,unit,unit_price",session!!,"&barcode=eq.${java.net.URLEncoder.encode(code,"UTF-8")}&limit=1").optJSONObject(0)
-                            }
+                            saved=runCatching{
+                                withContext(Dispatchers.IO){
+                                    api.adminTable("store_counter_barcode_items","barcode,product_name,unit,unit_price",session!!,"&barcode=eq.${java.net.URLEncoder.encode(code,"UTF-8")}&limit=1").optJSONObject(0)
+                                }
+                            }.getOrNull()
                         }
                         val savedRow=saved
                         if(savedRow!=null){
