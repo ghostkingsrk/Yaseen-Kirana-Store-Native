@@ -621,11 +621,12 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
                                 api.adminTable("store_counter_barcode_items","barcode,product_name,unit,unit_price",session!!,"&barcode=eq.${java.net.URLEncoder.encode(code,"UTF-8")}&limit=1").optJSONObject(0)
                             }
                         }
-                        if(saved!=null){
-                            cache.put(code,JSONObject(saved.toString()));prefs.edit().putString("items",cache.toString()).apply()
-                            counterLines=counterLines+JSONObject().put("product_name",saved.optString("product_name")).put("unit",saved.optString("unit","piece")).put("quantity",1).put("unit_price",saved.optDouble("unit_price")).put("is_custom",true)
-                            message="Saved barcode: ${saved.optString("product_name")} bill mein add ho gaya."
-                            runCatching{withContext(Dispatchers.IO){api.upsertCounterBarcode(code,saved.optString("product_name"),saved.optString("unit","piece"),saved.optDouble("unit_price"),session!!)}}
+                        val savedRow=saved
+                        if(savedRow!=null){
+                            cache.put(code,JSONObject(savedRow.toString()));prefs.edit().putString("items",cache.toString()).apply()
+                            counterLines=counterLines+JSONObject().put("product_name",savedRow.optString("product_name")).put("unit",savedRow.optString("unit","piece")).put("quantity",1).put("unit_price",savedRow.optDouble("unit_price")).put("is_custom",true)
+                            message="Saved barcode: ${savedRow.optString("product_name")} bill mein add ho gaya."
+                            runCatching{withContext(Dispatchers.IO){api.upsertCounterBarcode(code,savedRow.optString("product_name"),savedRow.optString("unit","piece"),savedRow.optDouble("unit_price"),session!!)}}
                         }else{
                             counterCustomName="";counterCustomUnit="piece";counterCustomQty="1";counterCustomPrice=""
                             val openFoodFacts=withContext(Dispatchers.IO){lookupOpenFoodFactsBarcode(code)}
