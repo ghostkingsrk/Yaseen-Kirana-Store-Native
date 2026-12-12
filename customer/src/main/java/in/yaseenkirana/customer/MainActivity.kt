@@ -351,8 +351,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         val option = priceOptions[product.id].orEmpty().firstOrNull { it.id == line.optionId }
         if (option != null) return option.price
         val pricing = productPricing[product.id]
-        if (line.customWeightGrams != null && pricing?.ratePerKg != null) return pricing.ratePerKg * line.customWeightGrams / 1000.0
-        if (line.customWeightGrams == null && pricing?.customWeightEnabled == true && pricing.ratePerKg != null) return pricing.ratePerKg * pricing.minGrams / 1000.0
+        val ratePerKg = pricing?.ratePerKg
+        if (line.customWeightGrams != null && ratePerKg != null) return ratePerKg * line.customWeightGrams / 1000.0
+        if (line.customWeightGrams == null && pricing?.customWeightEnabled == true && ratePerKg != null) return ratePerKg * pricing.minGrams / 1000.0
         return pricing?.singleUnitPrice ?: product.price
     }
     fun cartLineLabel(product: StoreProduct, line: StoreCartLine): String {
@@ -366,8 +367,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         val option = priceOptions[product.id].orEmpty().firstOrNull { it.id == line.optionId }
         if (option != null) return option.price * line.quantity
         val pricing = productPricing[product.id]
-        if (pricing?.customWeightEnabled == true && pricing.ratePerKg != null) {
-            return pricing.ratePerKg * (line.customWeightGrams ?: pricing.minGrams) / 1000.0 * line.quantity
+        val ratePerKg = pricing?.ratePerKg
+        if (pricing?.customWeightEnabled == true && ratePerKg != null) {
+            return ratePerKg * (line.customWeightGrams ?: pricing.minGrams) / 1000.0 * line.quantity
         }
         val singlePrice = pricing?.singleUnitPrice
         val bundleQty = pricing?.bundleQuantity
