@@ -282,7 +282,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(Unit) {
         val linkedMobile = prefs.getString("mobile", null)
         val linkedOrderId = prefs.getString("notification_order_id", null)
-        if (!linkedMobile.isNullOrBlank() && linkedOrderId.isNotBlank()) {
+        if (!linkedMobile.isNullOrBlank() && !linkedOrderId.isNullOrBlank()) {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                 prefs.edit().putString("pending_fcm_token", token).apply()
                 Thread {
