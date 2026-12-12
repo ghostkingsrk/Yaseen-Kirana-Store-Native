@@ -804,6 +804,11 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
     if (detailProduct != null) {
         val product = detailProduct!!
+        val detailPricing = productPricing[product.id]
+        val detailGrams = customWeights[product.id]?.toIntOrNull() ?: detailPricing?.minGrams ?: 100
+        val detailWeightValid = selectedOptions[product.id] != null || detailPricing?.customWeightEnabled != true ||
+            (detailGrams >= detailPricing.minGrams && (detailPricing.maxGrams == null || detailGrams <= detailPricing.maxGrams) &&
+                detailPricing.stepGrams > 0 && (detailGrams - detailPricing.minGrams) % detailPricing.stepGrams == 0)
         AlertDialog(
             onDismissRequest = { detailProduct = null },
             title = { Text(product.nameHi.ifBlank { product.nameEn }, fontWeight = FontWeight.Bold) },
@@ -812,6 +817,31 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     if (!product.imageUrl.isNullOrBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.nameHi.ifBlank { product.nameEn }, modifier = Modifier.fillMaxWidth().height(180.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     if (!product.brand.isNullOrBlank()) Text("Brand: ${product.brand}", style = MaterialTheme.typography.labelMedium)
                     Text(product.descriptionHi.ifBlank { product.nameEn })
+                    if (priceOptions[product.id].orEmpty().isNotEmpty()) {
+                        Box {
+                            OutlinedButton(onClick = { expandedOptionsFor = product.id }) {
+                                Text("Choose pack: " + (priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }?.label
+                                    ?: if (detailPricing?.customWeightEnabled == true) "Loose weight" else "Select"))
+                            }
+                            DropdownMenu(expanded = expandedOptionsFor == product.id, onDismissRequest = { expandedOptionsFor = null }) {
+                                if (detailPricing?.customWeightEnabled == true) {
+                                    DropdownMenuItem(text = { Text("Loose weight (by grams)") }, onClick = { selectedOptions.remove(product.id); expandedOptionsFor = null })
+                                }
+                                priceOptions[product.id].orEmpty().forEach { option ->
+                                    DropdownMenuItem(text = { Text(option.label + " • " + money.format(option.price)) }, onClick = { selectedOptions[product.id] = option.id; expandedOptionsFor = null })
+                                }
+                            }
+                        }
+                    }
+                    if (detailPricing?.customWeightEnabled == true && selectedOptions[product.id] == null) {
+                        OutlinedTextField(customWeights[product.id] ?: detailPricing.minGrams.toString(), { customWeights[product.id] = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), label = { Text("Weight in grams (min " + detailPricing.minGrams + ")") }, singleLine = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(detailPricing.minGrams, 250, 500, 750, 1000).distinct().filter { grams ->
+                                grams >= detailPricing.minGrams && (detailPricing.maxGrams == null || grams <= detailPricing.maxGrams) &&
+                                    detailPricing.stepGrams > 0 && (grams - detailPricing.minGrams) % detailPricing.stepGrams == 0
+                            }.forEach { grams -> FilterChip(selected = detailGrams == grams, onClick = { customWeights[product.id] = grams.toString() }, label = { Text(if (grams >= 1000 && grams % 1000 == 0) (grams / 1000).toString() + " kg" else grams.toString() + " g") }) }
+                        }
+                    }
                     Text("Price: ${money.format(effectivePrice(product))} / ${effectiveLabel(product)}", fontWeight = FontWeight.Bold)
                     Text(if (product.available) "Available" else "Currently unavailable", color = if (product.available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                     Divider()
@@ -828,7 +858,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             },
             confirmButton = {
-                Button(enabled = product.available, onClick = {
+                Button(enabled = product.available && detailWeightValid, onClick = {
                     cart[product.id] = (cart[product.id] ?: 0) + 1
                     info = "${product.nameEn} cart mein add ho gaya."
                     detailProduct = null
