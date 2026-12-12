@@ -593,6 +593,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             if (productPricing[p.id]?.customWeightEnabled == true) {
                                 val pricing = productPricing[p.id]!!
                                 OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                val quickWeights = (listOf(pricing.minGrams, 250, 500, 750, 1000).distinct()).filter { grams -> grams >= pricing.minGrams && (pricing.maxGrams == null || grams <= pricing.maxGrams) && pricing.stepGrams > 0 && (grams - pricing.minGrams) % pricing.stepGrams == 0 }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(quickWeights) { grams -> FilterChip(selected = (customWeights[p.id]?.toIntOrNull() ?: pricing.minGrams) == grams, onClick = { customWeights[p.id] = grams.toString() }, label = { Text(if (grams >= 1000 && grams % 1000 == 0) "${grams / 1000} kg" else "${grams} g") }) }
+                                }
                                 Text("₹${money.format(effectivePrice(p))} for ${effectiveLabel(p)}", style = MaterialTheme.typography.bodySmall)
                             }
                             if (priceOptions[p.id].orEmpty().isNotEmpty() && productPricing[p.id]?.customWeightEnabled != true) {
