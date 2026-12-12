@@ -5,12 +5,21 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
 import android.net.Uri
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.speech.RecognizerIntent
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,6 +52,72 @@ import java.text.NumberFormat
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+
+
+private val grocerySearchAliases = mapOf(
+    "atta" to listOf("aata", "aataa", "आटा", "flour", "wheat flour"),
+    "aata" to listOf("atta", "आटा", "flour"),
+    "sugar" to listOf("chini", "cheeni", "shakkar", "sakkar", "चीनी", "शक्कर"),
+    "chini" to listOf("sugar", "cheeni", "shakkar", "चीनी"),
+    "shakkar" to listOf("sugar", "chini", "शक्कर", "चीनी"),
+    "dal" to listOf("daal", "दाल", "pulse", "pulses"),
+    "daal" to listOf("dal", "दाल", "pulses"),
+    "rice" to listOf("chawal", "chaval", "चावल"),
+    "chawal" to listOf("rice", "चावल"),
+    "oil" to listOf("tel", "तेल"),
+    "salt" to listOf("namak", "नमक"),
+    "turmeric" to listOf("haldi", "हल्दी"),
+    "haldi" to listOf("turmeric", "हल्दी"),
+    "coriander" to listOf("dhania", "धनिया"),
+    "jeera" to listOf("cumin", "जीरा"),
+    "gehu" to listOf("gehun", "गेहूं", "गेहूँ", "wheat"),
+    "ghee" to listOf("घी", "clarified butter"),
+    "milk" to listOf("doodh", "दूध"),
+    "tea" to listOf("chai", "चाय"),
+    "soap" to listOf("sabun", "साबुन"),
+    "biscuit" to listOf("cookie", "बिस्कुट"),
+    "onion" to listOf("pyaz", "प्याज"),
+    "potato" to listOf("aloo", "आलू"),
+    "tomato" to listOf("tamatar", "टमाटर"),
+    "paneer" to listOf("पनीर"),
+    "curd" to listOf("dahi", "दही", "yogurt")
+)
+private fun normalizeGroceryText(value:String):String =
+    value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}\\s]")," ").replace(Regex("\\s+")," ").trim()
+private fun editDistanceAtMostOne(a:String,b:String):Boolean {
+    if(kotlin.math.abs(a.length-b.length)>1)return false
+    if(a==b)return true
+    var i=0;var j=0;var edits=0
+    while(i<a.length&&j<b.length){
+        if(a[i]==b[j]){i++;j++}else{edits++;if(edits>1)return false;if(a.length>b.length)i++ else if(b.length>a.length)j++ else {i++;j++}}
+    }
+    if(i<a.length||j<b.length)edits++
+    return edits<=1
+}
+private fun matchesGrocerySearch(product:StoreProduct,query:String):Boolean {
+    val terms=normalizeGroceryText(query).split(" ").filter{it.isNotBlank()}
+    if(terms.isEmpty())return true
+    val words=normalizeGroceryText(listOf(product.nameEn,product.nameHi,product.descriptionHi,product.brand.orEmpty()).joinToString(" ")).split(" ").filter{it.isNotBlank()}
+    return terms.all { term ->
+        val variants=(grocerySearchAliases[term]?:emptyList())+term
+        variants.any { alias -> words.any { word -> word.contains(alias)||alias.contains(word)||(minOf(word.length,alias.length)>=4&&editDistanceAtMostOne(word,alias)) } }
+    }
+}
+private fun compressPhotoBase64(context:android.content.Context,uri:Uri):String {
+    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it,null,bounds) }
+    if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Photo read nahi ho payi.")
+    val sample=maxOf(1,maxOf(bounds.outWidth,bounds.outHeight)/2048)
+    val options=BitmapFactory.Options().apply{inSampleSize=sample}
+    val source=context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it,null,options) }?:throw IOException("Photo open nahi hui.")
+    val scale=minOf(1f,1024f/maxOf(source.width,source.height).toFloat())
+    val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true) else source
+    val out=ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.JPEG,82,out)
+    if(bitmap!==source)bitmap.recycle()
+    source.recycle()
+    return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+}
 
 class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
