@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.speech.RecognizerIntent
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
