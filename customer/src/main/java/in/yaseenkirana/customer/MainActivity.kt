@@ -104,6 +104,15 @@ private fun matchesGrocerySearch(product:StoreProduct,query:String):Boolean {
         variants.any { alias -> words.any { word -> word.contains(alias)||alias.contains(word)||(minOf(word.length,alias.length)>=4&&editDistanceAtMostOne(word,alias)) } }
     }
 }
+private fun compressPhotoBitmapBase64(source:Bitmap):String {
+    val scale=minOf(1f,1024f/maxOf(source.width,source.height).toFloat())
+    val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true) else source
+    val out=ByteArrayOutputStream()
+    if(!bitmap.compress(Bitmap.CompressFormat.JPEG,82,out))throw IOException("Photo compress nahi ho payi.")
+    if(bitmap!==source)bitmap.recycle()
+    return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+}
+
 private fun compressPhotoBase64(context:android.content.Context,uri:Uri):String {
     val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
     context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it,null,bounds) }
@@ -196,6 +205,24 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     selectedCategory = null
                     photoSearchMessage = if (matches.isEmpty()) "Is photo se exact matching product nahi mila. Dusri photo try karein." else "${matches.size} matching products mile. Photo match ko confirm karke product choose karein."
                 } catch (e: Exception) { photoSearchMessage = e.message ?: "Photo search nahi ho payi."; photoSearchActive = false }
+                finally { photoSearchBusy = false }
+            }
+        }
+    }
+    val cameraPhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) {
+            photoSearchBusy = true
+            photoSearchMessage = "Camera photo se products match ho rahe hain…"
+            scope.launch {
+                try {
+                    val encoded = withContext(Dispatchers.Default) { compressPhotoBitmapBase64(bitmap) }
+                    val matches = withContext(Dispatchers.IO) { api.searchProductsByPhoto(encoded, products) }
+                    photoMatches = matches
+                    photoSearchActive = true
+                    query = ""
+                    selectedCategory = null
+                    photoSearchMessage = if (matches.isEmpty()) "Is photo se exact matching product nahi mila. Dusri photo try karein." else "${matches.size} matching products mile. Photo match ko confirm karke product choose karein."
+                } catch (e: Exception) { photoSearchMessage = e.message ?: "Camera photo search nahi ho payi."; photoSearchActive = false }
                 finally { photoSearchBusy = false }
             }
         }
@@ -454,7 +481,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                             runCatching { voiceLauncher.launch(intent) }.onFailure { photoSearchMessage = "Voice search is device par available nahi hai." }
                         }) { Text("🎙️") }
-                        IconButton(onClick = { photoPicker.launch("image/*") }, enabled = !photoSearchBusy) { Text(if (photoSearchBusy) "…" else "📷") }
+                        IconButton(onClick = { photoPicker.launch("image/*") }, enabled = !photoSearchBusy) { Text("📁") }
+                        IconButton(onClick = { cameraPhoto.launch(null) }, enabled = !photoSearchBusy) { Text(if (photoSearchBusy) "…" else "📷") }
                     }
                 }
                 item {
