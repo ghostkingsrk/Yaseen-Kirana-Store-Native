@@ -247,7 +247,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
    Column(Modifier.weight(1f)){Text("📦 Counter Bill Packaging",fontWeight=FontWeight.Bold);Text("Saved counter bills ki item-wise packing verify karein.",style=MaterialTheme.typography.bodySmall)}
-   TextButton(enabled=!loading,onClick={loadSales}){Text(if(loading)"Loading…" else "Refresh")}
+   TextButton(enabled=!loading,onClick={loadSales()}){Text(if(loading)"Loading…" else "Refresh")}
   }
   if(sales.isEmpty()&&!loading)Text("Abhi koi counter bill nahi mila.",style=MaterialTheme.typography.bodySmall)
   LazyColumn(Modifier.heightIn(max=260.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -264,7 +264,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
        scope.launch{
         loading=true
         try{
-         val items=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","*",session,"&sale_id=eq.\${sale.optString("id")}&order=created_at.asc")}
+         val items=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","*",session,"&sale_id=eq.${sale.optString("id")}&order=created_at.asc")}
          val saved=sale.optJSONArray("packing_checklist")?:JSONArray()
          val byId=(0 until saved.length()).mapNotNull{saved.optJSONObject(it)}.associateBy{it.optString("item_id")}
          draft=(0 until items.length()).mapNotNull{items.optJSONObject(it)?.let{item->
@@ -317,7 +317,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
       try{
        val checklist=JSONArray();draft.forEach{checklist.put(JSONObject().put("item_id",it.optString("item_id")).put("packed_quantity",it.optDouble("packed_quantity")))}
        val result=withContext(Dispatchers.IO){api.adminRpc("admin_update_counter_sale_packing",ss,JSONObject().put("p_sale_id",id).put("p_checklist",checklist).put("p_bag_count",bags.toInt()).put("p_note",note))}
-       onMessage(if(result.optBoolean("packing_complete"))"✓ Counter bill #\${sale.optString("counter_number")} packing verified." else "Counter packing progress save hua; kuch items pending hain.")
+       onMessage(if(result.optBoolean("packing_complete"))"✓ Counter bill #${sale.optString("counter_number")} packing verified." else "Counter packing progress save hua; kuch items pending hain.")
        selectedSale=null;loadSales()
       }catch(e:Exception){onMessage(e.message?: "Counter packing save nahi hui")}
       finally{saving=false}
