@@ -9,9 +9,10 @@ import android.location.LocationListener
 import android.location.LocationManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.ui.platform.LocalContext
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -94,7 +95,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
  }else{
   Scaffold(topBar={TopAppBar(title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!busy){Text("Refresh")};TextButton(onClick={session=null;password=""}){Text("Logout")}})},bottomBar={NavigationBar{adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t},icon={Text(when(t){"Orders"->"▣";"Products"->"▤";"Categories"->"▦";"Banners"->"▧";else->"★"})},label={Text(t)})}}}){pad->
    Column(Modifier.fillMaxSize().padding(pad)){
-    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){adminTabs.drop(5).forEach{t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(t)})}}
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=12.dp, vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){adminTabs.drop(5).forEach{t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(t)})}}
     Text(message,Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=5.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
     when(tab){
      "Orders"->LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
