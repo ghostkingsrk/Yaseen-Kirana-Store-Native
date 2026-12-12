@@ -100,7 +100,8 @@ private fun matchesGrocerySearch(product:StoreProduct,query:String):Boolean {
     if(terms.isEmpty())return true
     val words=normalizeGroceryText(listOf(product.nameEn,product.nameHi,product.descriptionHi,product.brand.orEmpty()).joinToString(" ")).split(" ").filter{it.isNotBlank()}
     return terms.all { term ->
-        val variants=(grocerySearchAliases[term]?:emptyList())+term
+        val reverseVariants=grocerySearchAliases.filterValues { aliases -> aliases.any { normalizeGroceryText(it)==term } }.keys
+        val variants=(grocerySearchAliases[term]?:emptyList())+reverseVariants+term
         variants.any { alias -> words.any { word -> word.contains(alias)||alias.contains(word)||(minOf(word.length,alias.length)>=4&&editDistanceAtMostOne(word,alias)) } }
     }
 }
