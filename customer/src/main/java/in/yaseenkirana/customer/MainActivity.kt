@@ -693,9 +693,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             confirmButton = {
                 Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (!slotAvailability.enabled || (selectedSlotId != null && slotAvailability.slots.any { it.id == selectedSlotId && it.remaining > 0 })) && (if (orderType == "pickup" && !slotAvailability.enabled) pickupTime.isNotBlank() else true) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
                     prefs.edit().putString("mobile", customerMobile).apply()
-                    FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                        Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
-                    }
                     checkoutBusy = true
                     checkoutMessage = ""
                     scope.launch {
@@ -725,8 +722,23 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val result = withContext(Dispatchers.IO) {
                                 val placed = api.placeOrder(payload)
                                 val orderId = placed.optString("order_id")
-                                if (orderId.isNotBlank()) api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                if (orderId.isNotBlank()) {
+                                    api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                    prefs.edit().putString("mobile", customerMobile)
+                                        .putString("notification_order_id", orderId).apply()
+                                }
                                 placed
+                            }
+                            val linkedOrderId = result.optString("order_id")
+                            if (linkedOrderId.isNotBlank()) {
+                                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                                    Thread {
+                                        runCatching {
+                                            api.registerFcmToken(token, role = "customer", customerMobile = customerMobile,
+                                                orderId = linkedOrderId, accessKey = customerAccessKey)
+                                        }
+                                    }.start()
+                                }
                             }
                             if (paymentMethod == "upi") {
                                 val upiUri = Uri.Builder().scheme("upi").authority("pay")
