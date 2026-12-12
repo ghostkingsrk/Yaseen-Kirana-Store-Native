@@ -234,6 +234,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val productHeaderIndex = 3 + (if (loading) 1 else 0) + (if (banners.isNotEmpty()) 1 else 0) + (if (offers.isNotEmpty()) 1 else 0) + (if (categories.isNotEmpty()) 1 else 0)
 
     LaunchedEffect(Unit) {
+        val linkedMobile = prefs.getString("mobile", null)
+        val linkedOrderId = prefs.getString("notification_order_id", null)
+        if (!linkedMobile.isNullOrBlank() && !linkedOrderId.isNullOrBlank()) {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                Thread {
+                    runCatching {
+                        api.registerFcmToken(token, role = "customer", customerMobile = linkedMobile,
+                            orderId = linkedOrderId, accessKey = customerAccessKey)
+                    }
+                }.start()
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
         try {
             val result = withContext(Dispatchers.IO) {
                 listOf(api.products(), api.categories(), api.banners(), api.offers(), api.publicStoreSettings())
