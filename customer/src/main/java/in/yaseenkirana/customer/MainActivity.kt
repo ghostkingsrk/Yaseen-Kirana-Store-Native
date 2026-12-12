@@ -148,6 +148,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
+    var festivalCampaigns by remember { mutableStateOf(emptyList<StoreFestivalCampaign>()) }
     var storeSettings by remember { mutableStateOf(JSONObject()) }
     var claimedOfferId by remember { mutableStateOf<String?>(null) }
     var priceOptions by remember { mutableStateOf<Map<String, List<StorePriceOption>>>(emptyMap()) }
@@ -285,6 +286,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf("home_delivery") }
+    var slotAvailability by remember { mutableStateOf(StoreSlotAvailability(false, 7, emptyList())) }
+    var selectedSlotId by remember { mutableStateOf<String?>(null) }
+    var slotLoading by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var feedbackType by remember { mutableStateOf("service") }
+    var feedbackRating by remember { mutableIntStateOf(5) }
+    var feedbackText by remember { mutableStateOf("") }
+    var feedbackBusy by remember { mutableStateOf(false) }
     val deliveryFeeEstimate = if (orderType == "home_delivery" && payableCartTotal < deliverySettings.optDouble("free_delivery_minimum", 800.0)) deliverySettings.optDouble("delivery_charge", 20.0) else 0.0
     var paymentMethod by remember { mutableStateOf("cash") }
     var customerOrders by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -295,6 +304,18 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
+
+    LaunchedEffect(orderType, showCheckout) {
+        if (showCheckout) {
+            slotLoading = true
+            selectedSlotId = null
+            try { slotAvailability = withContext(Dispatchers.IO) { api.availableSlots(orderType) } }
+            catch (e: Exception) { slotAvailability = StoreSlotAvailability(false, 7, emptyList()); checkoutMessage = e.message ?: "Time slots load nahi ho paye." }
+            finally { slotLoading = false }
+        }
+    }
+
+    LaunchedEffect(Unit) { runCatching { festivalCampaigns = withContext(Dispatchers.IO) { api.festivalCampaigns() } } }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
 
@@ -449,6 +470,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         OutlinedTextField(budgetLimit, { budgetLimit = it.filter { ch -> ch.isDigit() || ch == '.' }.take(8) }, Modifier.weight(1f), label = { Text("Max budget ₹") }, singleLine = true)
                     }
                 }
+                item { OutlinedButton(onClick = { showFeedbackDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("⭐ Share your shopping feedback") } }
                 if (photoSearchMessage.isNotBlank()) item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(photoSearchMessage, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
@@ -457,6 +479,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                if (festivalCampaigns.isNotEmpty()) item {
+                    Text("Festival Shopping", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(festivalCampaigns, key = { it.id }) { campaign ->
+                            ElevatedCard(Modifier.width(250.dp).clickable { photoSearchActive = false; query = ""; selectedCategory = null; info = "${campaign.title}: ${campaign.productIds.size} special products"; photoMatches = campaign.productIds.map { StorePhotoMatch(it, 1.0, "Festival selection") }; photoSearchActive = true }) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (!campaign.imageUrl.isNullOrBlank()) AsyncImage(model = campaign.imageUrl, contentDescription = campaign.title, modifier = Modifier.fillMaxWidth().height(110.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    Text(campaign.title, fontWeight = FontWeight.Bold)
+                                    campaign.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                    Text("${campaign.productIds.size} selected products • ${campaign.endDate}", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
                 if (banners.isNotEmpty()) item {
                     Text("Offers & Highlights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -572,7 +609,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                     if (orderType == "home_delivery") {
                         OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
-                    } else {
+                    }
+                    if (slotLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (slotAvailability.enabled) {
+                        Text(if (orderType == "pickup") "Choose store pickup time" else "Choose home delivery time", fontWeight = FontWeight.SemiBold)
+                        slotAvailability.slots.groupBy { it.slotDate }.forEach { (date, slots) ->
+                            Text(date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            slots.forEach { slot -> FilterChip(selected = selectedSlotId == slot.id, onClick = { selectedSlotId = slot.id }, label = { Text("${slot.startTime}–${slot.endTime} • ${slot.remaining} left") }) }
+                        }
+                        if (slotAvailability.slots.isEmpty()) Text("Abhi koi available slot nahi hai. Baad mein try karein.", color = MaterialTheme.colorScheme.error)
+                    } else if (orderType == "pickup") {
                         OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
                     }
                     Text("Payment")
@@ -589,7 +635,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             },
             confirmButton = {
-                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
+                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (!slotAvailability.enabled || (selectedSlotId != null && slotAvailability.slots.any { it.id == selectedSlotId && it.remaining > 0 })) && (if (orderType == "pickup" && !slotAvailability.enabled) pickupTime.isNotBlank() else true) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
                     prefs.edit().putString("mobile", customerMobile).apply()
                     FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                         Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
@@ -616,6 +662,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_items", itemsJson)
                                 .put("p_claim_offer", claimedOfferId != null)
                                 .put("p_offer_id", claimedOfferId ?: JSONObject.NULL)
+                                .put("p_delivery_slot_id", selectedSlotId ?: JSONObject.NULL)
                                 .put("p_customer_latitude", lastKnownCoordinates().first?.let{it} ?: JSONObject.NULL)
                                 .put("p_customer_longitude", lastKnownCoordinates().second?.let{it} ?: JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
@@ -650,6 +697,19 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             },
             dismissButton = { TextButton(onClick = { showCheckout = false }, enabled = !checkoutBusy) { Text("Cancel") } }
         )
+    }
+    if (showFeedbackDialog) {
+        AlertDialog(onDismissRequest = { if (!feedbackBusy) showFeedbackDialog = false }, title = { Text("Shopping feedback") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Aapka feedback hamari dukaan ko behtar banata hai.")
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("service", "delivery", "product", "suggestion", "other").forEach { type -> FilterChip(selected = feedbackType == type, onClick = { feedbackType = type }, label = { Text(type.replaceFirstChar { it.uppercase() }) }) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { (1..5).forEach { rating -> FilterChip(selected = feedbackRating == rating, onClick = { feedbackRating = rating }, label = { Text("★".repeat(rating)) }) } }
+                OutlinedTextField(feedbackText, { feedbackText = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Your feedback") }, minLines = 3)
+            }
+        }, confirmButton = { Button(enabled = !feedbackBusy && feedbackText.trim().length >= 3, onClick = {
+            feedbackBusy = true
+            scope.launch { try { withContext(Dispatchers.IO) { api.submitFeedback(customerName.ifBlank { "Customer" }, customerMobile, feedbackType, feedbackRating, feedbackText.trim()) }; feedbackText = ""; showFeedbackDialog = false; info = "Thank you! Aapka feedback submit ho gaya." } catch (e: Exception) { info = e.message ?: "Feedback submit nahi hua." } finally { feedbackBusy = false } }
+        }) { Text(if (feedbackBusy) "Submitting…" else "Submit feedback") } }, dismissButton = { TextButton(onClick = { showFeedbackDialog = false }, enabled = !feedbackBusy) { Text("Cancel") } })
     }
     if (complaintOrder != null) {
         val order = complaintOrder!!
