@@ -156,6 +156,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val selectedOptions = remember { mutableStateMapOf<String, String>() }
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var brandFilter by remember { mutableStateOf<String?>(null) }
+    var budgetLimit by remember { mutableStateOf("") }
+    var showBrandMenu by remember { mutableStateOf(false) }
+    var photoSearchActive by remember { mutableStateOf(false) }
+    var photoSearchBusy by remember { mutableStateOf(false) }
+    var photoSearchMessage by remember { mutableStateOf("") }
+    var photoMatches by remember { mutableStateOf(emptyList<StorePhotoMatch>()) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(0) }
     val homeListState = rememberLazyListState()
@@ -167,6 +174,30 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) { query = spoken; selectedCategory = null; photoSearchActive = false }
+        }
+    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            photoSearchBusy = true
+            photoSearchMessage = "Photo se products match ho rahe hain…"
+            scope.launch {
+                try {
+                    val encoded = withContext(Dispatchers.IO) { compressPhotoBase64(context, uri) }
+                    val matches = withContext(Dispatchers.IO) { api.searchProductsByPhoto(encoded, products) }
+                    photoMatches = matches
+                    photoSearchActive = true
+                    query = ""
+                    selectedCategory = null
+                    photoSearchMessage = if (matches.isEmpty()) "Is photo se exact matching product nahi mila. Dusri photo try karein." else "${matches.size} matching products mile. Photo match ko confirm karke product choose karein."
+                } catch (e: Exception) { photoSearchMessage = e.message ?: "Photo search nahi ho payi."; photoSearchActive = false }
+                finally { photoSearchBusy = false }
+            }
+        }
+    }
     val productHeaderIndex = 3 + (if (loading) 1 else 0) + (if (banners.isNotEmpty()) 1 else 0) + (if (offers.isNotEmpty()) 1 else 0) + (if (categories.isNotEmpty()) 1 else 0)
 
     LaunchedEffect(Unit) {
@@ -187,8 +218,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
 
     val filtered = products.filter { p ->
+        val minPackPrice = priceOptions[p.id].orEmpty().map { it.price }.plus(p.price).filter { it > 0 }.minOrNull() ?: p.price
         (selectedCategory == null || p.categoryId == selectedCategory) &&
-        (query.isBlank() || p.nameEn.contains(query, true) || p.nameHi.contains(query, true) || p.descriptionHi.contains(query, true))
+        (query.isBlank() || matchesGrocerySearch(p, query)) &&
+        (brandFilter == null || p.brand.equals(brandFilter, ignoreCase = true)) &&
+        (budgetLimit.toDoubleOrNull()?.let { minPackPrice <= it } ?: true) &&
+        (!photoSearchActive || photoMatches.any { it.productId == p.id })
     }
     LaunchedEffect(products) {
         if (products.isNotEmpty()) {
@@ -386,7 +421,40 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Ghar ki shopping ab aur aasaan", style = MaterialTheme.typography.bodyMedium)
                 }
-                item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true) }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedTextField(query, { query = it; photoSearchActive = false }, Modifier.weight(1f), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true)
+                        IconButton(onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Product ka naam boliye")
+                            }
+                            runCatching { voiceLauncher.launch(intent) }.onFailure { photoSearchMessage = "Voice search is device par available nahi hai." }
+                        }) { Text("🎙️") }
+                        IconButton(onClick = { photoPicker.launch("image/*") }, enabled = !photoSearchBusy) { Text(if (photoSearchBusy) "…" else "📷") }
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Box {
+                            OutlinedButton(onClick = { showBrandMenu = true }) { Text(brandFilter ?: "All brands") }
+                            DropdownMenu(expanded = showBrandMenu, onDismissRequest = { showBrandMenu = false }) {
+                                DropdownMenuItem(text = { Text("All brands") }, onClick = { brandFilter = null; showBrandMenu = false })
+                                products.mapNotNull { it.brand?.trim()?.takeIf { brand -> brand.isNotBlank() } }.distinct().sorted().forEach { brand ->
+                                    DropdownMenuItem(text = { Text(brand) }, onClick = { brandFilter = brand; showBrandMenu = false })
+                                }
+                            }
+                        }
+                        OutlinedTextField(budgetLimit, { budgetLimit = it.filter { ch -> ch.isDigit() || ch == '.' }.take(8) }, Modifier.weight(1f), label = { Text("Max budget ₹") }, singleLine = true)
+                    }
+                }
+                if (photoSearchMessage.isNotBlank()) item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(photoSearchMessage, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        if (photoSearchActive) TextButton(onClick = { photoSearchActive = false; photoMatches = emptyList(); photoSearchMessage = "" }) { Text("Clear photo") }
+                    }
+                }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if (banners.isNotEmpty()) item {
@@ -449,6 +517,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (!p.brand.isNullOrBlank()) Text("Brand: ${p.brand}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                             if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
