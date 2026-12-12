@@ -126,6 +126,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=counterMethod=="cash",onClick={counterMethod="cash"},label={Text("Cash")});FilterChip(selected=counterMethod=="upi",onClick={counterMethod="upi"},label={Text("UPI")});FilterChip(selected=counterMethod=="card",onClick={counterMethod="card"},label={Text("Card")})}
       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=counterPayment=="paid",onClick={counterPayment="paid"},label={Text("Paid")});FilterChip(selected=counterPayment=="pending",onClick={counterPayment="pending"},label={Text("Pending")})}
       Button(enabled=counterLines.isNotEmpty()&&!busy,onClick={val s=session!!;scope.launch{busy=true;try{val arr=JSONArray();counterLines.forEach{arr.put(it)};val result=withContext(Dispatchers.IO){api.createCounterSale(java.util.UUID.randomUUID().toString(),counterName,counterMobile,counterMethod,counterPayment,"Counter APK",arr,s)};message="Counter bill #${result.optString("counter_number")} saved.";counterLines=emptyList();counterName="";counterMobile=""}catch(e:Exception){message=e.message?: "Counter bill save nahi hua"}finally{busy=false}}},modifier=Modifier.fillMaxWidth()){Text("Save Counter Bill")}
+      AdminCounterPackingPanel(api,session!!){message=it}
      }
      "Inventory"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("Low Stock & Expiry Alerts",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};items(products.filter{it.optDouble("stock_qty")<=5||(!it.isNull("expires_on")&&it.optString("expires_on").isNotBlank())}){p->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(p.optString("name_hi").ifBlank{p.optString("name_en")},fontWeight=FontWeight.Bold);Text("Stock: ${p.optString("stock_qty")} • ${p.optString("unit")}");if(p.optString("expires_on").isNotBlank())Text("Expiry: ${p.optString("expires_on")}")}}}}
      "Reports"->Column(Modifier.padding(16.dp)){var from by remember{mutableStateOf("2026-12-01")};var to by remember{mutableStateOf("2026-12-31")};OutlinedTextField(from,{from=it},label={Text("From (YYYY-MM-DD)")});OutlinedTextField(to,{to=it},label={Text("To (YYYY-MM-DD)")});Button(onClick={scope.launch{try{report=withContext(Dispatchers.IO){api.adminSalesReport(from,to,session!!)};message="Sales report loaded"}catch(e:Exception){message=e.message?: "Report error"}}}){Text("Load Sales Report")};report?.let{Text(it.toString())}}
@@ -219,6 +220,112 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
   item{Divider()}
   item{Text("Existing slots",fontWeight=FontWeight.Bold)}
   items(rows,key={it.optString("id")}){slot->ElevatedCard(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(slot.optString("slot_date")+" • "+slot.optString("start_time").take(5)+"–"+slot.optString("end_time").take(5),fontWeight=FontWeight.Bold);Text(slot.optString("order_type").replace("_"," ")+" • Capacity "+slot.optString("capacity"),style=MaterialTheme.typography.bodySmall)};TextButton(enabled=slot.optBoolean("is_active",true),onClick={scope.launch{try{withContext(Dispatchers.IO){api.adminPatch("store_delivery_slots",slot.optString("id"),JSONObject().put("is_active",false),session)};onMessage("Slot deactivated.");load()}catch(e:Exception){onMessage(e.message?:"Slot update failed")}}}){Text("Deactivate")}}}}
+ }
+}
+
+
+@Composable private fun AdminCounterPackingPanel(api:StoreApi,session:StoreSession,onMessage:(String)->Unit){
+ val scope=rememberCoroutineScope()
+ var sales by remember{mutableStateOf(emptyList<JSONObject>())}
+ var selectedSale by remember{mutableStateOf<JSONObject?>(null)}
+ var draft by remember{mutableStateOf(emptyList<JSONObject>())}
+ var bags by remember{mutableStateOf("0")}
+ var note by remember{mutableStateOf("")}
+ var loading by remember{mutableStateOf(false)}
+ var saving by remember{mutableStateOf(false)}
+ fun loadSales(){
+  scope.launch{
+   loading=true
+   try{
+    val data=withContext(Dispatchers.IO){api.adminTable("store_counter_sales","*",session,"&order=created_at.desc&limit=30")}
+    sales=(0 until data.length()).mapNotNull{data.optJSONObject(it)}
+   }catch(e:Exception){onMessage(e.message?: "Counter bills load nahi hue")}
+   finally{loading=false}
+  }
+ }
+ LaunchedEffect(session.userId){loadSales()}
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("📦 Counter Bill Packaging",fontWeight=FontWeight.Bold);Text("Saved counter bills ki item-wise packing verify karein.",style=MaterialTheme.typography.bodySmall)}
+   TextButton(enabled=!loading,onClick={loadSales}){Text(if(loading)"Loading…" else "Refresh")}
+  }
+  if(sales.isEmpty()&&!loading)Text("Abhi koi counter bill nahi mila.",style=MaterialTheme.typography.bodySmall)
+  LazyColumn(Modifier.heightIn(max=260.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+   items(sales){sale->
+    ElevatedCard(Modifier.fillMaxWidth()){
+     Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+      Column(Modifier.weight(1f)){
+       Text("Bill #"+sale.optString("counter_number"),fontWeight=FontWeight.SemiBold)
+       Text(sale.optString("customer_name").ifBlank{"Walk-in Customer"}+" • ₹"+sale.optString("total"),style=MaterialTheme.typography.bodySmall)
+       Text(if(sale.optString("packing_verified_at").isNotBlank())"✓ Packing verified" else "Packing pending",style=MaterialTheme.typography.labelSmall,color=if(sale.optString("packing_verified_at").isNotBlank())MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+      }
+      Button(enabled=!loading,onClick={
+       selectedSale=sale;draft=emptyList();bags=sale.optInt("packing_bag_count",0).toString();note=sale.optString("packing_note")
+       scope.launch{
+        loading=true
+        try{
+         val items=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","*",session,"&sale_id=eq.\${sale.optString("id")}&order=created_at.asc")}
+         val saved=sale.optJSONArray("packing_checklist")?:JSONArray()
+         val byId=(0 until saved.length()).mapNotNull{saved.optJSONObject(it)}.associateBy{it.optString("item_id")}
+         draft=(0 until items.length()).mapNotNull{items.optJSONObject(it)?.let{item->
+          val id=item.optString("id");val old=byId[id]
+          JSONObject().put("item_id",id).put("product_name",item.optString("product_name")).put("unit",item.optString("unit")).put("ordered_quantity",item.optDouble("quantity")).put("packed_quantity",old?.optDouble("packed_quantity")?:0.0)
+         }}
+        }catch(e:Exception){selectedSale=null;onMessage(e.message?: "Counter bill items load nahi hue")}
+        finally{loading=false}
+       }
+      }){Text("Verify")}
+     }
+    }
+   }
+  }
+ }
+ if(selectedSale!=null){
+  val sale=selectedSale!!
+  AlertDialog(
+   onDismissRequest={if(!saving)selectedSale=null},
+   title={Text("📦 Counter Bill #"+sale.optString("counter_number"))},
+   text={
+    Column(Modifier.heightIn(max=480.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     if(loading)Text("Bill items load ho rahe hain…")
+     else{
+      Text("Har item ki packed quantity verify karein.")
+      draft.forEachIndexed{index,row->
+       val ordered=row.optDouble("ordered_quantity");val packed=row.optDouble("packed_quantity")
+       ElevatedCard(Modifier.fillMaxWidth()){
+        Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+         Text(row.optString("product_name"),fontWeight=FontWeight.SemiBold)
+         Text("Ordered: "+ordered+" "+row.optString("unit"),style=MaterialTheme.typography.bodySmall)
+         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+          Checkbox(checked=ordered>0&&packed==ordered,onCheckedChange={checked->draft=draft.mapIndexed{i,x->if(i==index)JSONObject(x.toString()).put("packed_quantity",if(checked)ordered else 0.0)else x}})
+          Text("Fully packed")
+          OutlinedTextField(packed.toString().removeSuffix(".0"),{v->val n=v.toDoubleOrNull();if(n!=null&&n>=0&&n<=ordered)draft=draft.mapIndexed{i,x->if(i==index)JSONObject(x.toString()).put("packed_quantity",n)else x}},Modifier.weight(1f),label={Text("Packed qty")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+         }
+        }
+       }
+      }
+      OutlinedTextField(bags,{bags=it.filter(Char::isDigit).take(4)},Modifier.fillMaxWidth(),label={Text("Theli / katte ki ginti")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+      OutlinedTextField(note,{note=it.take(300)},Modifier.fillMaxWidth(),label={Text("Packing note (optional)")})
+     }
+    }
+   },
+   confirmButton={
+    Button(enabled=!saving&&!loading&&draft.isNotEmpty()&&draft.all{it.optDouble("packed_quantity")>=0&&it.optDouble("packed_quantity")<=it.optDouble("ordered_quantity")}&&bags.toIntOrNull()!=null&&(bags.toIntOrNull()?:-1)<=1000,onClick={
+     val id=sale.optString("id");val ss=session
+     scope.launch{
+      saving=true
+      try{
+       val checklist=JSONArray();draft.forEach{checklist.put(JSONObject().put("item_id",it.optString("item_id")).put("packed_quantity",it.optDouble("packed_quantity")))}
+       val result=withContext(Dispatchers.IO){api.adminRpc("admin_update_counter_sale_packing",ss,JSONObject().put("p_sale_id",id).put("p_checklist",checklist).put("p_bag_count",bags.toInt()).put("p_note",note))}
+       onMessage(if(result.optBoolean("packing_complete"))"✓ Counter bill #\${sale.optString("counter_number")} packing verified." else "Counter packing progress save hua; kuch items pending hain.")
+       selectedSale=null;loadSales()
+      }catch(e:Exception){onMessage(e.message?: "Counter packing save nahi hui")}
+      finally{saving=false}
+     }
+    }){Text(if(saving)"Saving…" else "Save Packing Verification")}
+   },
+   dismissButton={TextButton(enabled=!saving,onClick={selectedSale=null}){Text("Close")}}
+  )
  }
 }
 
