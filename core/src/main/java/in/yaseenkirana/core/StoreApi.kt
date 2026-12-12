@@ -11,7 +11,14 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 data class StoreSession(val accessToken:String,val refreshToken:String,val userId:String)
-data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean,val stockQty:Double=0.0,val expiresOn:String?=null,val searchKeywords:String?=null,val sku:String?=null)
+data class StoreDeliverySlot(val id:String,val slotDate:String,val startTime:String,val endTime:String,val capacity:Int,val remaining:Int) {
+ fun displayLabel():String = "$slotDate • $startTime–$endTime • $remaining left"
+}
+data class StoreSlotAvailability(val enabled:Boolean,val advanceDays:Int,val slots:List<StoreDeliverySlot>)
+data class StoreFestivalCampaign(val id:String,val title:String,val subtitle:String?,val imageUrl:String?,val startDate:String,val endDate:String,val productIds:Set<String>)
+data class StoreProductReview(val id:String,val productId:String,val customerName:String,val rating:Int,val reviewText:String,val createdAt:String)
+data class StorePhotoMatch(val productId:String,val confidence:Double,val reason:String)
+data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean,val stockQty:Double=0.0,val expiresOn:String?=null,val searchKeywords:String?=null,val sku:String?=null,val brand:String?=null)
 data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?)
 data class StoreBanner(val id:String,val title:String?,val subtitle:String?,val imageUrl:String,val mobileImageUrl:String?,val linkUrl:String?)
 data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double,val code:String?=null,val startsAt:String?=null,val endsAt:String?=null)
@@ -49,8 +56,8 @@ class StoreApi {
   return rows.optJSONObject(0)?.optJSONObject("theme")?:JSONObject()
  }
  fun products():List<StoreProduct> {
-  val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available,stock_qty,expires_on,search_keywords,sku&is_available=eq.true&order=sort_order.asc,name_en.asc"))
-  return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true),o.optDouble("stock_qty",0.0),o.optString("expires_on").takeIf{v->v.isNotBlank() && v!="null"},o.optString("search_keywords").takeIf{v->v.isNotBlank() && v!="null"},o.optString("sku").takeIf{v->v.isNotBlank() && v!="null"}) } }
+  val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available,stock_qty,expires_on,search_keywords,sku,brand&is_available=eq.true&order=sort_order.asc,name_en.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true),o.optDouble("stock_qty",0.0),o.optString("expires_on").takeIf{v->v.isNotBlank() && v!="null"},o.optString("search_keywords").takeIf{v->v.isNotBlank() && v!="null"},o.optString("sku").takeIf{v->v.isNotBlank() && v!="null"},o.optString("brand").takeIf{v->v.isNotBlank() && v!="null"}) } }
  }
  fun approvedProductReviews():JSONArray = JSONArray(call("rest/v1/store_product_reviews?select=product_id,rating,customer_name,review_text,created_at&status=eq.approved&order=created_at.desc&limit=500"))
  fun categories():List<StoreCategory> {
@@ -237,4 +244,58 @@ class StoreApi {
  }
  fun adminDelete(table:String,id:String,session:StoreSession):String =
   call("rest/v1/$table?id=eq.$id",session.accessToken,"PATCH",JSONObject().put("is_active",false).toString())
+ private fun indiaToday():String = java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata") }.format(java.util.Date())
+
+
+
+ fun availableSlots(orderType:String,token:String?=null):StoreSlotAvailability {
+  val body=JSONObject().put("p_order_type",orderType).put("p_from",indiaToday())
+  val result=JSONObject(call("rest/v1/rpc/get_available_store_slots",token,"POST",body.toString()))
+  val array=result.optJSONArray("slots")?:JSONArray()
+  val slots=(0 until array.length()).mapNotNull { i->array.optJSONObject(i)?.let { o->
+   StoreDeliverySlot(o.optString("id"),o.optString("slot_date"),o.optString("start_time").take(5),o.optString("end_time").take(5),o.optInt("capacity"),o.optInt("remaining"))
+  }}
+  return StoreSlotAvailability(result.optBoolean("enabled"),result.optInt("advance_days",7),slots)
+ }
+
+
+ fun festivalCampaigns():List<StoreFestivalCampaign> {
+  val today=indiaToday()
+  val path="rest/v1/store_festival_campaigns?select=id,title,subtitle,image_url,start_date,end_date,sort_order,store_festival_campaign_products(product_id)&is_active=eq.true&start_date=lte.$today&end_date=gte.$today&order=sort_order.asc"
+  val rows=JSONArray(call(path))
+  return (0 until rows.length()).mapNotNull { i->rows.optJSONObject(i)?.let { o->
+   val links=o.optJSONArray("store_festival_campaign_products")?:JSONArray()
+   val ids=(0 until links.length()).mapNotNull { j->links.optJSONObject(j)?.optString("product_id")?.takeIf{v->v.isNotBlank()} }.toSet()
+   StoreFestivalCampaign(o.getString("id"),o.optString("title"),o.optString("subtitle").takeIf{v->v.isNotBlank()},o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("start_date"),o.optString("end_date"),ids)
+  }}
+ }
+
+
+ fun productReviews(productId:String):List<StoreProductReview> {
+  val rows=JSONArray(call("rest/v1/store_product_reviews?select=id,product_id,customer_name,rating,review_text,created_at&product_id=eq.$productId&status=eq.approved&order=created_at.desc&limit=20"))
+  return (0 until rows.length()).mapNotNull { i->rows.optJSONObject(i)?.let{o->
+   StoreProductReview(o.optString("id"),o.optString("product_id"),o.optString("customer_name","Customer"),o.optInt("rating"),o.optString("review_text"),o.optString("created_at"))
+  }}
+ }
+
+
+ fun submitFeedback(name:String,mobile:String,type:String,rating:Int,message:String,orderId:String?=null):JSONObject =
+  JSONObject(call("rest/v1/rpc/submit_store_customer_feedback",method="POST",body=JSONObject().put("p_customer_name",name).put("p_customer_mobile",if(mobile.isBlank()) JSONObject.NULL else mobile).put("p_feedback_type",type).put("p_rating",rating).put("p_message",message).put("p_order_id",orderId?:JSONObject.NULL).toString()))
+
+
+ fun searchProductsByPhoto(imageBase64:String,products:List<StoreProduct>):List<StorePhotoMatch> {
+  val catalogue=JSONArray()
+  products.take(250).forEach { p->catalogue.put(JSONObject().put("id",p.id).put("name_en",p.nameEn).put("name_hi",p.nameHi).put("brand",p.brand?: "").put("category","").put("keywords",JSONArray())) }
+  val payload=JSONObject().put("image_base64",imageBase64).put("mime_type","image/jpeg").put("products",catalogue)
+  val result=JSONObject(call("functions/v1/store-photo-search",method="POST",body=payload.toString()))
+  val matches=result.optJSONArray("matches")?:JSONArray()
+  return (0 until matches.length()).mapNotNull { i->matches.optJSONObject(i)?.let{o->StorePhotoMatch(o.optString("product_id"),o.optDouble("confidence"),o.optString("reason"))} }
+ }
+
+ fun adminUpsertSettings(table:String,body:JSONObject,session:StoreSession):JSONObject {
+  val response=call("rest/v1/$table?on_conflict=id",session.accessToken,"POST",body.toString(),"resolution=merge-duplicates,return=representation")
+  val rows=JSONArray(response)
+  if(rows.length()==0)throw IOException("Settings $table save verify nahi hua: database ne koi row return nahi ki.")
+  return rows.getJSONObject(0)
+ }
 }
