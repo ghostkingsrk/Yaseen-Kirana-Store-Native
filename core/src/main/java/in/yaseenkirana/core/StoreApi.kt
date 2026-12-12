@@ -85,11 +85,14 @@ class StoreApi {
   val raw=call("rest/v1/rpc/admin_list_store_orders",session.accessToken,"POST","{}")
   return if(raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("orders")?:JSONArray().put(JSONObject(raw))
  }
- fun submitComplaint(orderId:String,orderNumber:String,mobile:String,itemName:String,type:String,description:String):JSONObject {
-  val body=MultipartBody.Builder().setType(MultipartBody.FORM)
+ fun submitComplaint(orderId:String,orderNumber:String,mobile:String,accessKey:String,itemName:String,type:String,description:String,photoBytes:ByteArray?=null):JSONObject {
+  val builder=MultipartBody.Builder().setType(MultipartBody.FORM)
    .addFormDataPart("order_id",orderId).addFormDataPart("order_number",orderNumber)
-   .addFormDataPart("mobile",mobile).addFormDataPart("item_name",itemName)
-   .addFormDataPart("complaint_type",type).addFormDataPart("description",description).build()
+   .addFormDataPart("mobile",mobile).addFormDataPart("access_key",accessKey)
+   .addFormDataPart("item_name",itemName).addFormDataPart("complaint_type",type)
+   .addFormDataPart("description",description)
+  photoBytes?.let { builder.addFormDataPart("photo","complaint.jpg",it.toRequestBody("image/jpeg".toMediaType())) }
+  val body=builder.build()
   val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/functions/v1/store-complaints")
    .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
    .addHeader("Authorization","Bearer ${StoreConfig.SUPABASE_PUBLISHABLE_KEY}").post(body).build()
