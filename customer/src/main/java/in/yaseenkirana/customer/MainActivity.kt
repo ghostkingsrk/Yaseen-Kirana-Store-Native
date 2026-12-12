@@ -336,6 +336,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
+    var reviewTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var reviewRating by remember { mutableIntStateOf(5) }
+    var reviewText by remember { mutableStateOf("") }
+    var reviewBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(orderType, showCheckout) {
         if (showCheckout) {
@@ -429,6 +433,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val line = itemArray.optJSONObject(i) ?: JSONObject()
                                 Text(line.optString("product_name") + " × " + line.optString("quantity") + " • ₹" + line.optString("line_total"))
                                 TextButton(onClick = { complaintOrder = order; complaintItemName = line.optString("product_name"); complaintDescription = ""; complaintType = "damaged" }) { Text("Report an issue") }
+                                if (order.optString("order_status") in listOf("delivered", "completed") && line.optString("product_id").isNotBlank()) {
+                                    TextButton(onClick = { reviewTarget = order.optString("id") to line.optString("product_id"); reviewRating = 5; reviewText = "" }) { Text("Write a review") }
+                                }
                             }
                             if (order.optString("order_status") in listOf("accepted", "processing")) {
                                 OutlinedButton(onClick = {
@@ -752,6 +759,40 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             feedbackBusy = true
             scope.launch { try { withContext(Dispatchers.IO) { api.submitFeedback(customerName.ifBlank { "Customer" }, customerMobile, feedbackType, feedbackRating, feedbackText.trim()) }; feedbackText = ""; showFeedbackDialog = false; info = "Thank you! Aapka feedback submit ho gaya." } catch (e: Exception) { info = e.message ?: "Feedback submit nahi hua." } finally { feedbackBusy = false } }
         }) { Text(if (feedbackBusy) "Submitting…" else "Submit feedback") } }, dismissButton = { TextButton(onClick = { showFeedbackDialog = false }, enabled = !feedbackBusy) { Text("Cancel") } })
+    }
+    if (reviewTarget != null) {
+        AlertDialog(
+            onDismissRequest = { if (!reviewBusy) reviewTarget = null },
+            title = { Text("Rate this product") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Aapka verified order review submit karega.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (1..5).forEach { rating ->
+                            FilterChip(selected = reviewRating == rating, onClick = { reviewRating = rating }, label = { Text("★".repeat(rating)) })
+                        }
+                    }
+                    OutlinedTextField(reviewText, { reviewText = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Your review (optional)") }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !reviewBusy && customerMobile.filter(Char::isDigit).length >= 10, onClick = {
+                    val target = reviewTarget ?: return@Button
+                    reviewBusy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { api.submitProductReview(target.first, target.second, customerMobile, reviewRating, reviewText.trim()) }
+                            reviewTarget = null
+                            reviewText = ""
+                            info = "Thank you! Aapka product review submit ho gaya; approval ke baad dikhega."
+                        } catch (e: Exception) {
+                            info = e.message ?: "Review submit nahi ho paya."
+                        } finally { reviewBusy = false }
+                    }
+                }) { Text(if (reviewBusy) "Submitting…" else "Submit review") }
+            },
+            dismissButton = { TextButton(onClick = { reviewTarget = null }, enabled = !reviewBusy) { Text("Cancel") } }
+        )
     }
     if (detailProduct != null) {
         val product = detailProduct!!
