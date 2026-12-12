@@ -29,6 +29,7 @@ import com.yaseen.kirana.core.*
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
@@ -55,6 +56,33 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
  val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope()
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editBrand by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
  var tab by remember{mutableStateOf("Orders")};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
+ LaunchedEffect(session?.accessToken) {
+  val activeSession = session ?: return@LaunchedEffect
+  val fcmPrefs = context.getSharedPreferences("store_fcm", android.content.Context.MODE_PRIVATE)
+  while (true) {
+   FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+    val lastToken = fcmPrefs.getString("registered_token", null)
+    val lastAt = fcmPrefs.getLong("registered_at", 0L)
+    val pendingToken = fcmPrefs.getString("pending_token", null)
+    if (lastToken != token || System.currentTimeMillis() - lastAt >= 6 * 60 * 60 * 1000L || pendingToken == token) {
+     scope.launch {
+      val registered = runCatching {
+       withContext(Dispatchers.IO) { api.registerFcmToken(token, role = "admin", session = activeSession) }
+      }.isSuccess
+      if (registered) {
+       fcmPrefs.edit().putString("registered_token", token)
+        .putLong("registered_at", System.currentTimeMillis())
+        .remove("pending_token").apply()
+      } else {
+       fcmPrefs.edit().putString("pending_token", token).apply()
+      }
+     }
+    }
+   }
+   delay(6 * 60 * 60 * 1000L)
+  }
+ }
+
  var orders by remember{mutableStateOf(emptyList<JSONObject>())};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())}
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var otp by remember{mutableStateOf("")};var packingOrder by remember{mutableStateOf<JSONObject?>(null)};var packingDraft by remember{mutableStateOf(emptyList<JSONObject>())};var packingBags by remember{mutableStateOf("0")};var packingNote by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")}
  var trackingOrderId by remember{mutableStateOf<String?>(null)};var counterMenu by remember{mutableStateOf(false)};var counterPackingOpen by remember{mutableStateOf(false)};var counterProduct by remember{mutableStateOf<JSONObject?>(null)};var counterQty by remember{mutableStateOf("1")};var counterWeightGrams by remember{mutableStateOf("")};var counterPricing by remember{mutableStateOf<StoreProductPricing?>(null)};var counterName by remember{mutableStateOf("")};var counterMobile by remember{mutableStateOf("")};var counterMethod by remember{mutableStateOf("cash")};var counterPayment by remember{mutableStateOf("paid")};var counterLines by remember{mutableStateOf(emptyList<JSONObject>())};var report by remember{mutableStateOf<JSONObject?>(null)};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
@@ -89,7 +117,7 @@ private val adminTabs=listOf("Orders","Products","Categories","Banners","Offers"
    Spacer(Modifier.height(26.dp));Text("Secure Admin Login",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
    OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true)
    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true)
-   Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth().padding(top=14.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
+   Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};session=s;loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth().padding(top=14.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
    Text(message,Modifier.padding(top=12.dp),color=MaterialTheme.colorScheme.error)
   }
  }else{
