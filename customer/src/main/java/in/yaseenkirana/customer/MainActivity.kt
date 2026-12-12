@@ -1116,7 +1116,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 complaintHistoryError = false
                                 scope.launch {
                                     try {
-                                        val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number")) }
+                                        val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number"), customerAccessKey) }
                                         complaintHistory = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                                         complaintHistoryError = false
                                     } catch (e: Exception) {
@@ -1134,7 +1134,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         complaintHistoryError = false
                                         scope.launch {
                                             try {
-                                                val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number")) }
+                                                val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number"), customerAccessKey) }
                                                 complaintHistory = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                                             } catch (e: Exception) { ordersMessage = e.message ?: "Complaint history load nahi hui."; complaintHistoryError = true }
                                             finally { complaintHistoryLoading = false }
@@ -2198,7 +2198,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 if (photoBytes != null && photoBytes.size > 5 * 1024 * 1024) throw IOException("Photo 5 MB se chhoti honi chahiye.")
                 val photoMime = complaintPhotoUri?.let { context.contentResolver.getType(it) ?: "image/jpeg" } ?: "image/jpeg"
                 if (photoBytes != null && photoMime !in listOf("image/jpeg","image/png","image/webp")) throw IOException("Sirf JPG, PNG ya WEBP photo attach karein.")
-                val result = withContext(Dispatchers.IO) { api.submitComplaint(order.optString("id"), order.optString("order_number"), customerMobile, complaintItemName, complaintType, complaintDescription.trim(), photoBytes, photoMime) }
+                val result = withContext(Dispatchers.IO) { api.submitComplaint(order.optString("id"), order.optString("order_number"), customerMobile, complaintItemName, complaintType, complaintDescription.trim(), customerAccessKey, photoBytes, photoMime) }
                 ordersMessage = "Complaint #${result.optJSONObject("complaint")?.optString("complaint_number")} submitted successfully."
                 complaintOrder = null
                 complaintPhotoUri = null
