@@ -105,6 +105,10 @@ private fun matchesGrocerySearch(product:StoreProduct,query:String):Boolean {
         variants.any { alias -> words.any { word -> word.contains(alias)||alias.contains(word)||(minOf(word.length,alias.length)>=4&&editDistanceAtMostOne(word,alias)) } }
     }
 }
+private data class StoreCartLine(val productId:String,val optionId:String?,val customWeightGrams:Int?,val quantity:Int)
+private data class StoreCartLineEntry(val key:String,val line:StoreCartLine,val product:StoreProduct)
+private fun storeCartLineKey(productId:String,optionId:String?,grams:Int?) = productId + "|" + (optionId ?: "") + "|" + (grams?.toString() ?: "")
+
 private fun compressPhotoBitmapBase64(source:Bitmap):String {
     val scale=minOf(1f,1024f/maxOf(source.width,source.height).toFloat())
     val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true) else source
@@ -114,7 +118,7 @@ private fun compressPhotoBitmapBase64(source:Bitmap):String {
     return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
 }
 
-private fun compressPhotoBase64(context:android.content.Context,uri:Uri):String {
+private fun compressPhotoBytes(context:android.content.Context,uri:Uri):ByteArray {
     val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
     context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it,null,bounds) }
     if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Photo read nahi ho payi.")
@@ -124,11 +128,13 @@ private fun compressPhotoBase64(context:android.content.Context,uri:Uri):String 
     val scale=minOf(1f,1024f/maxOf(source.width,source.height).toFloat())
     val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true) else source
     val out=ByteArrayOutputStream()
-    bitmap.compress(Bitmap.CompressFormat.JPEG,82,out)
+    if(!bitmap.compress(Bitmap.CompressFormat.JPEG,82,out))throw IOException("Photo compress nahi ho payi.")
     if(bitmap!==source)bitmap.recycle()
     source.recycle()
-    return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+    return out.toByteArray()
 }
+private fun compressPhotoBase64(context:android.content.Context,uri:Uri):String =
+    Base64.encodeToString(compressPhotoBytes(context,uri),Base64.NO_WRAP)
 
 class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -183,11 +189,51 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val homeListState = rememberLazyListState()
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
     var loading by remember { mutableStateOf(true) }
-    val cart = remember { mutableStateMapOf<String, Int>() }
+    val cartLines = remember { mutableStateMapOf<String, StoreCartLine>() }
     var cartLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> cart[key] = obj.optInt(key).coerceAtLeast(0) } }; runCatching { val options = JSONObject(prefs.getString("cart_options", "{}") ?: "{}"); options.keys().forEach { selectedOptions[it] = options.optString(it) } }; runCatching { val weights = JSONObject(prefs.getString("cart_weights", "{}") ?: "{}"); weights.keys().forEach { customWeights[it] = weights.optString(it) } }; cartLoaded = true; if (!initialOrderId.isNullOrBlank()) activeTab = 2 }
-    LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
-    LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
+    LaunchedEffect(Unit) {
+        runCatching { val options = JSONObject(prefs.getString("cart_options", "{}") ?: "{}"); options.keys().forEach { selectedOptions[it] = options.optString(it) } }
+        runCatching { val weights = JSONObject(prefs.getString("cart_weights", "{}") ?: "{}"); weights.keys().forEach { customWeights[it] = weights.optString(it) } }
+        runCatching {
+            val savedV2 = prefs.getString("cart_v2", null)
+            if (!savedV2.isNullOrBlank()) {
+                val array = JSONArray(savedV2)
+                for (i in 0 until array.length()) {
+                    val row = array.optJSONObject(i) ?: continue
+                    val productId = row.optString("product_id")
+                    val optionId = if (row.isNull("option_id")) null else row.optString("option_id").takeIf { it.isNotBlank() }
+                    val grams = if (row.isNull("custom_weight_grams")) null else row.optInt("custom_weight_grams")
+                    val quantity = row.optInt("quantity").coerceAtLeast(0)
+                    if (productId.isNotBlank() && quantity > 0) cartLines[storeCartLineKey(productId, optionId, grams)] = StoreCartLine(productId, optionId, grams, quantity)
+                }
+            } else {
+                val saved = prefs.getString("cart", null)
+                if (!saved.isNullOrBlank()) {
+                    val old = JSONObject(saved)
+                    old.keys().forEach { productId ->
+                        val quantity = old.optInt(productId).coerceAtLeast(0)
+                        val optionId = selectedOptions[productId]
+                        val grams = if (optionId == null) customWeights[productId]?.toIntOrNull() else null
+                        if (quantity > 0) cartLines[storeCartLineKey(productId, optionId, grams)] = StoreCartLine(productId, optionId, grams, quantity)
+                    }
+                }
+            }
+        }
+        cartLoaded = true
+        if (!initialOrderId.isNullOrBlank()) activeTab = 2
+    }
+    LaunchedEffect(cartLines.toMap(), cartLoaded) {
+        if (cartLoaded) prefs.edit().putString("cart_v2", JSONArray().apply {
+            cartLines.values.forEach { line ->
+                put(JSONObject().put("product_id", line.productId).put("option_id", line.optionId ?: JSONObject.NULL)
+                    .put("custom_weight_grams", line.customWeightGrams ?: JSONObject.NULL).put("quantity", line.quantity))
+            }
+        }.toString()).remove("cart").apply()
+    }
+    LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) {
+        if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString())
+            .putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply()
+    }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -301,23 +347,57 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         if (pricing?.customWeightEnabled == true) return (customWeights[product.id]?.toIntOrNull() ?: pricing.minGrams).toString() + " g"
         return product.unit
     }
-    fun effectiveLineTotal(product: StoreProduct, quantity: Int): Double {
+    fun cartLineUnitPrice(product: StoreProduct, line: StoreCartLine): Double {
+        val option = priceOptions[product.id].orEmpty().firstOrNull { it.id == line.optionId }
+        if (option != null) return option.price
         val pricing = productPricing[product.id]
-        if (selectedOptions[product.id] != null) return effectivePrice(product) * quantity
-        if (pricing?.customWeightEnabled == true && pricing.ratePerKg != null) return effectivePrice(product) * quantity
+        if (line.customWeightGrams != null && pricing?.ratePerKg != null) return pricing.ratePerKg * line.customWeightGrams / 1000.0
+        if (line.customWeightGrams == null && pricing?.customWeightEnabled == true && pricing.ratePerKg != null) return pricing.ratePerKg * pricing.minGrams / 1000.0
+        return pricing?.singleUnitPrice ?: product.price
+    }
+    fun cartLineLabel(product: StoreProduct, line: StoreCartLine): String {
+        val option = priceOptions[product.id].orEmpty().firstOrNull { it.id == line.optionId }
+        if (option != null) return option.label
+        val pricing = productPricing[product.id]
+        if (line.customWeightGrams != null || pricing?.customWeightEnabled == true) return (line.customWeightGrams ?: pricing?.minGrams ?: 100).toString() + " g"
+        return product.unit
+    }
+    fun cartLineTotal(product: StoreProduct, line: StoreCartLine): Double {
+        val option = priceOptions[product.id].orEmpty().firstOrNull { it.id == line.optionId }
+        if (option != null) return option.price * line.quantity
+        val pricing = productPricing[product.id]
+        if (pricing?.customWeightEnabled == true && pricing.ratePerKg != null) {
+            return pricing.ratePerKg * (line.customWeightGrams ?: pricing.minGrams) / 1000.0 * line.quantity
+        }
         val singlePrice = pricing?.singleUnitPrice
         val bundleQty = pricing?.bundleQuantity
         val bundlePrice = pricing?.bundlePrice
-        if (pricing?.mode == "quantity" && singlePrice != null && bundleQty != null && bundlePrice != null && selectedOptions[product.id] == null) {
-            val bundleCount = quantity / bundleQty
-            val remainder = quantity % bundleQty
+        if (pricing?.mode == "quantity" && singlePrice != null && bundleQty != null && bundlePrice != null) {
+            val bundleCount = line.quantity / bundleQty
+            val remainder = line.quantity % bundleQty
             return bundleCount * bundlePrice + remainder * singlePrice
         }
-        return effectivePrice(product) * quantity
+        return product.price * line.quantity
     }
-    val cartProducts = products.filter { (cart[it.id] ?: 0) > 0 }
-    val cartCount = cart.values.sum()
-    val cartTotal = cartProducts.sumOf { effectiveLineTotal(it, cart[it.id] ?: 0) }
+    fun addToCart(product: StoreProduct) {
+        val optionId = selectedOptions[product.id]
+        val pricing = productPricing[product.id]
+        val grams = if (optionId == null && pricing?.customWeightEnabled == true) customWeights[product.id]?.toIntOrNull() ?: pricing.minGrams else null
+        val key = storeCartLineKey(product.id, optionId, grams)
+        val old = cartLines[key]
+        cartLines[key] = StoreCartLine(product.id, optionId, grams, (old?.quantity ?: 0) + 1)
+    }
+    fun cartQuantityFor(productId: String) = cartLines.values.filter { it.productId == productId }.sumOf { it.quantity }
+    fun adjustCartLine(key: String, delta: Int) {
+        val line = cartLines[key] ?: return
+        val next = line.quantity + delta
+        if (next <= 0) cartLines.remove(key) else cartLines[key] = line.copy(quantity = next)
+    }
+    val cartLineItems = cartLines.entries.mapNotNull { (key, line) ->
+        products.firstOrNull { it.id == line.productId }?.let { StoreCartLineEntry(key, line, it) }
+    }
+    val cartCount = cartLines.values.sumOf { it.quantity }
+    val cartTotal = cartLineItems.sumOf { cartLineTotal(it.product, it.line) }
     val claimedOffer = offers.firstOrNull { it.id == claimedOfferId }
     val payableCartTotal = cartTotal + (claimedOffer?.rewardPrice ?: 0.0)
     val shopSettings = storeSettings.optJSONObject("shop") ?: JSONObject()
@@ -352,7 +432,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintItemName by remember { mutableStateOf("") }
     var complaintType by remember { mutableStateOf("damaged") }
     var complaintDescription by remember { mutableStateOf("") }
+    var complaintPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var complaintBusy by remember { mutableStateOf(false) }
+    val complaintPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> complaintPhotoUri = uri }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
     var reviewTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -393,23 +475,24 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         when (activeTab) {
             3 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Text("Your Cart", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-                if (cartProducts.isEmpty()) item { Text("Cart abhi khaali hai. Home se products add karein.") }
-                items(cartProducts, key = { it.id }) { p ->
+                if (cartLineItems.isEmpty()) item { Text("Cart abhi khaali hai. Home se products add karein.") }
+                items(cartLineItems, key = { it.key }) { entry ->
+                    val p = entry.product
+                    val line = entry.line
                     ElevatedCard(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) {
-                                Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, fontWeight = FontWeight.SemiBold)
-                                Text(if (productPricing[p.id]?.mode == "quantity" && productPricing[p.id]?.bundleQuantity != null) "₹${money.format(productPricing[p.id]?.singleUnitPrice ?: p.price)} each • ${productPricing[p.id]?.bundleQuantity} for ₹${money.format(productPricing[p.id]?.bundlePrice ?: 0.0)}" else "${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { val n = (cart[p.id] ?: 1) - 1; if (n <= 0) cart.remove(p.id) else cart[p.id] = n }) { Text("−") }
-                                Text("${cart[p.id] ?: 0}", Modifier.padding(top = 12.dp))
-                                Button(onClick = { cart[p.id] = (cart[p.id] ?: 0) + 1 }) { Text("+") }
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, fontWeight = FontWeight.SemiBold)
+                            Text("${cartLineLabel(p, line)} • ${money.format(cartLineUnitPrice(p, line))} each", style = MaterialTheme.typography.bodySmall)
+                            Text("Line total: ${money.format(cartLineTotal(p, line))}", fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                OutlinedButton(onClick = { adjustCartLine(entry.key, -1) }) { Text("−") }
+                                Text("${line.quantity}")
+                                Button(onClick = { adjustCartLine(entry.key, 1) }) { Text("+") }
                             }
                         }
                     }
                 }
-                if (cartProducts.isNotEmpty()) {
+                if (cartLineItems.isNotEmpty()) {
                     if (claimedOffer != null) item { Text("Claimed offer: ${claimedOffer.title} • Reward price ${money.format(claimedOffer.rewardPrice)}", color = MaterialTheme.colorScheme.primary) }
                     item { Text("Total: ${money.format(payableCartTotal)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                     item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, Modifier.fillMaxWidth()) { Text("Proceed to Checkout") } }
@@ -451,7 +534,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             for (i in 0 until itemArray.length()) {
                                 val line = itemArray.optJSONObject(i) ?: JSONObject()
                                 Text(line.optString("product_name") + " × " + line.optString("quantity") + " • ₹" + line.optString("line_total"))
-                                TextButton(onClick = { complaintOrder = order; complaintItemName = line.optString("product_name"); complaintDescription = ""; complaintType = "damaged" }) { Text("Report an issue") }
+                                TextButton(onClick = { complaintOrder = order; complaintItemName = line.optString("product_name"); complaintDescription = ""; complaintType = "damaged"; complaintPhotoUri = null }) { Text("Report an issue") }
                                 if (order.optString("order_status") in listOf("delivered", "completed") && line.optString("product_id").isNotBlank()) {
                                     TextButton(onClick = { reviewTarget = order.optString("id") to line.optString("product_id"); reviewRating = 5; reviewText = "" }) { Text("Write a review") }
                                 }
@@ -654,8 +737,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val weightStep = weightRule?.stepGrams ?: 50
                             val weightValid = selectedOptions[p.id] != null || weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = { if (p.available && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
-                                Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
+                            Button(onClick = { if (p.available && weightValid) { addToCart(p); info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
+                                val quantityInCart = cartQuantityFor(p.id)
+                                Text(if (quantityInCart > 0) "Add more • $quantityInCart" else "Add to cart")
                             }
                             }
                         }
@@ -706,18 +790,20 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             },
             confirmButton = {
-                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (!slotAvailability.enabled || (selectedSlotId != null && slotAvailability.slots.any { it.id == selectedSlotId && it.remaining > 0 })) && (if (orderType == "pickup" && !slotAvailability.enabled) pickupTime.isNotBlank() else true) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
+                Button(enabled = !checkoutBusy && cartLineItems.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (!slotAvailability.enabled || (selectedSlotId != null && slotAvailability.slots.any { it.id == selectedSlotId && it.remaining > 0 })) && (if (orderType == "pickup" && !slotAvailability.enabled) pickupTime.isNotBlank() else true) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
                     prefs.edit().putString("mobile", customerMobile).apply()
                     checkoutBusy = true
                     checkoutMessage = ""
                     scope.launch {
                         try {
                             val itemsJson = JSONArray()
-                            cartProducts.forEach { p ->
-                                val line = JSONObject().put("product_id", p.id).put("quantity", cart[p.id] ?: 0)
-                                val selectedOptionId = selectedOptions[p.id]
-                                if (selectedOptionId != null) line.put("option_id", selectedOptionId)
-                                else if (productPricing[p.id]?.customWeightEnabled == true) line.put("custom_weight_grams", customWeights[p.id]?.toIntOrNull() ?: productPricing[p.id]?.minGrams ?: 100)
+                            cartLineItems.forEach { entry ->
+                                val line = JSONObject().put("product_id", entry.product.id).put("quantity", entry.line.quantity)
+                                entry.line.optionId?.let { line.put("option_id", it) }
+                                if (entry.line.customWeightGrams != null) line.put("custom_weight_grams", entry.line.customWeightGrams)
+                                else if (entry.line.optionId == null && productPricing[entry.product.id]?.customWeightEnabled == true) {
+                                    line.put("custom_weight_grams", productPricing[entry.product.id]?.minGrams ?: 100)
+                                }
                                 itemsJson.put(line)
                             }
                             val payload = JSONObject()
@@ -765,7 +851,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     .build()
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, upiUri)) }
                             }
-                            cart.clear()
+                            cartLines.clear()
                             selectedOptions.clear()
                             customWeights.clear()
                             claimedOfferId = null
@@ -887,7 +973,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             },
             confirmButton = {
                 Button(enabled = product.available && detailWeightValid, onClick = {
-                    cart[product.id] = (cart[product.id] ?: 0) + 1
+                    addToCart(product)
                     info = "${product.nameEn} cart mein add ho gaya."
                     detailProduct = null
                 }) { Text("Add to cart") }
@@ -903,15 +989,24 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 Text("Issue type")
                 listOf("damaged" to "Damaged", "wrong_item" to "Wrong item", "missing_item" to "Missing item", "quality" to "Quality", "expiry" to "Expiry", "other" to "Other").forEach { (value,label) -> FilterChip(selected = complaintType == value, onClick = { complaintType = value }, label = { Text(label) }) }
                 OutlinedTextField(complaintDescription, { complaintDescription = it }, Modifier.fillMaxWidth(), label = { Text("Describe the issue") }, minLines = 3)
+                OutlinedButton(onClick = { complaintPhotoPicker.launch("image/*") }, enabled = !complaintBusy, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (complaintPhotoUri == null) "Attach complaint photo (optional)" else "Change complaint photo")
+                }
+                if (complaintPhotoUri != null) Text("Photo attached. It will be sent with your complaint.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }, confirmButton = { Button(enabled = !complaintBusy && complaintDescription.trim().length >= 5, onClick = {
             complaintBusy = true
             scope.launch { try {
-                val result = withContext(Dispatchers.IO) { api.submitComplaint(order.optString("id"), order.optString("order_number"), customerMobile, complaintItemName, complaintType, complaintDescription.trim()) }
+                val photoBytes = complaintPhotoUri?.let { uri -> withContext(Dispatchers.IO) { compressPhotoBytes(context, uri) } }
+                val result = withContext(Dispatchers.IO) {
+                    api.submitComplaint(order.optString("id"), order.optString("order_number"), customerMobile, customerAccessKey,
+                        complaintItemName, complaintType, complaintDescription.trim(), photoBytes)
+                }
                 ordersMessage = "Complaint #${result.optJSONObject("complaint")?.optString("complaint_number")} submitted successfully."
                 complaintOrder = null
+                complaintPhotoUri = null
             } catch (ex: Exception) { ordersMessage = ex.message ?: "Complaint submit nahi hui." } finally { complaintBusy = false } }
-        }) { Text(if (complaintBusy) "Submitting..." else "Submit complaint") } }, dismissButton = { TextButton(onClick = { complaintOrder = null }, enabled = !complaintBusy) { Text("Cancel") } })
+        }) { Text(if (complaintBusy) "Submitting..." else "Submit complaint") } }, dismissButton = { TextButton(onClick = { complaintOrder = null; complaintPhotoUri = null }, enabled = !complaintBusy) { Text("Cancel") } })
     }
 }
 
