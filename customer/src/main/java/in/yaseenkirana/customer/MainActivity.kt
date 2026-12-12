@@ -176,6 +176,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var photoSearchMessage by remember { mutableStateOf("") }
     var photoMatches by remember { mutableStateOf(emptyList<StorePhotoMatch>()) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var detailProduct by remember { mutableStateOf<StoreProduct?>(null) }
+    var detailReviews by remember { mutableStateOf(emptyList<StoreProductReview>()) }
+    var reviewsLoading by remember { mutableStateOf(false) }
     var activeTab by remember { mutableIntStateOf(0) }
     val homeListState = rememberLazyListState()
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
@@ -345,6 +348,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
 
     LaunchedEffect(Unit) { runCatching { festivalCampaigns = withContext(Dispatchers.IO) { api.festivalCampaigns() } } }
+    LaunchedEffect(detailProduct?.id) { val id = detailProduct?.id; if (id != null) { reviewsLoading = true; detailReviews = try { withContext(Dispatchers.IO) { api.productReviews(id) } } catch (_: Exception) { emptyList() }; reviewsLoading = false } else { detailReviews = emptyList() } }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
 
@@ -579,7 +583,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    ElevatedCard(Modifier.fillMaxWidth().clickable { detailProduct = p }, shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -748,6 +752,41 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             feedbackBusy = true
             scope.launch { try { withContext(Dispatchers.IO) { api.submitFeedback(customerName.ifBlank { "Customer" }, customerMobile, feedbackType, feedbackRating, feedbackText.trim()) }; feedbackText = ""; showFeedbackDialog = false; info = "Thank you! Aapka feedback submit ho gaya." } catch (e: Exception) { info = e.message ?: "Feedback submit nahi hua." } finally { feedbackBusy = false } }
         }) { Text(if (feedbackBusy) "Submitting…" else "Submit feedback") } }, dismissButton = { TextButton(onClick = { showFeedbackDialog = false }, enabled = !feedbackBusy) { Text("Cancel") } })
+    }
+    if (detailProduct != null) {
+        val product = detailProduct!!
+        AlertDialog(
+            onDismissRequest = { detailProduct = null },
+            title = { Text(product.nameHi.ifBlank { product.nameEn }, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!product.imageUrl.isNullOrBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.nameHi.ifBlank { product.nameEn }, modifier = Modifier.fillMaxWidth().height(180.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    if (!product.brand.isNullOrBlank()) Text("Brand: ${product.brand}", style = MaterialTheme.typography.labelMedium)
+                    Text(product.descriptionHi.ifBlank { product.nameEn })
+                    Text("Price: ${money.format(effectivePrice(product))} / ${effectiveLabel(product)}", fontWeight = FontWeight.Bold)
+                    Text(if (product.available) "Available" else "Currently unavailable", color = if (product.available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    Divider()
+                    Text("Customer reviews", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (reviewsLoading) Text("Reviews load ho rahe hain…")
+                    else if (detailReviews.isEmpty()) Text("Abhi is product ke approved reviews nahi hain.")
+                    else detailReviews.forEach { review ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${review.customerName} • ${"★".repeat(review.rating.coerceIn(1,5))}", fontWeight = FontWeight.SemiBold)
+                            Text(review.reviewText, style = MaterialTheme.typography.bodySmall)
+                            Divider()
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = product.available, onClick = {
+                    cart[product.id] = (cart[product.id] ?: 0) + 1
+                    info = "${product.nameEn} cart mein add ho gaya."
+                    detailProduct = null
+                }) { Text("Add to cart") }
+            },
+            dismissButton = { TextButton(onClick = { detailProduct = null }) { Text("Close") } }
+        )
     }
     if (complaintOrder != null) {
         val order = complaintOrder!!
