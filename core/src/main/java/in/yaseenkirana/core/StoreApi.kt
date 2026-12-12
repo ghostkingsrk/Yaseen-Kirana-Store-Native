@@ -104,10 +104,11 @@ class StoreApi {
   val raw=call("rest/v1/rpc/admin_list_store_orders",session.accessToken,"POST","{}")
   return if(raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("orders")?:JSONArray().put(JSONObject(raw))
  }
- fun submitComplaint(orderId:String,orderNumber:String,mobile:String,itemName:String,type:String,description:String,photoBytes:ByteArray?=null,photoMimeType:String="image/jpeg"):JSONObject {
+ fun submitComplaint(orderId:String,orderNumber:String,mobile:String,itemName:String,type:String,description:String,accessKey:String,photoBytes:ByteArray?=null,photoMimeType:String="image/jpeg"):JSONObject {
+  require(accessKey.length >= 32) { "Customer device access key missing. My Orders refresh karein." }
   val builder=MultipartBody.Builder().setType(MultipartBody.FORM)
    .addFormDataPart("order_id",orderId).addFormDataPart("order_number",orderNumber)
-   .addFormDataPart("mobile",mobile).addFormDataPart("item_name",itemName)
+   .addFormDataPart("mobile",mobile).addFormDataPart("access_key",accessKey).addFormDataPart("item_name",itemName)
    .addFormDataPart("complaint_type",type).addFormDataPart("description",description)
   if(photoBytes!=null) builder.addFormDataPart("photo","complaint_photo",photoBytes.toRequestBody(photoMimeType.toMediaType()))
   val body=builder.build()
@@ -116,7 +117,10 @@ class StoreApi {
    .addHeader("Authorization","Bearer ${StoreConfig.SUPABASE_PUBLISHABLE_KEY}").post(body).build()
   http.newCall(request).execute().use { response -> val raw=response.body?.string().orEmpty();if(!response.isSuccessful)throw IOException("Complaint API ${response.code}: $raw");return JSONObject(raw) }
  }
- fun customerComplaintHistory(mobile:String,orderNumber:String):JSONArray = JSONArray(call("functions/v1/store-complaints",method="POST",body=JSONObject().put("action","customer-list").put("mobile",mobile).put("order_number",orderNumber).toString()).let { JSONObject(it).optJSONArray("complaints") ?: JSONArray() })
+ fun customerComplaintHistory(mobile:String,orderNumber:String,accessKey:String):JSONArray {
+  require(accessKey.length >= 32) { "Customer device access key missing. My Orders refresh karein." }
+  return JSONArray(call("functions/v1/store-complaints",method="POST",body=JSONObject().put("action","customer-list").put("mobile",mobile).put("order_number",orderNumber).put("access_key",accessKey).toString()).let { JSONObject(it).optJSONArray("complaints") ?: JSONArray() })
+}
  fun adminComplaints(session:StoreSession):JSONArray {
   val response=JSONObject(call("functions/v1/store-complaints",session.accessToken,"POST",JSONObject().put("action","admin-list").toString()))
   return response.optJSONArray("complaints") ?: throw IOException("Complaints API response mein complaints list missing hai: ${response.optString("error").ifBlank { "invalid response" }}")
