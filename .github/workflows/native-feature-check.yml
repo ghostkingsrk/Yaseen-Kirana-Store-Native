@@ -1,0 +1,43 @@
+name: Native Android feature validation
+on:
+  push:
+    branches: [main, feature/native-smart-shopping]
+    paths:
+      - '**/*.kt'
+      - '**/*.kts'
+      - '**/*.xml'
+      - '.github/workflows/native-feature-check.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**/*.kt'
+      - '**/*.kts'
+      - '**/*.xml'
+      - '.github/workflows/native-feature-check.yml'
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Prepare Firebase config
+        env:
+          CUSTOMER_JSON: ${{ secrets.CUSTOMER_GOOGLE_SERVICES_JSON }}
+          ADMIN_JSON: ${{ secrets.ADMIN_GOOGLE_SERVICES_JSON }}
+        run: |
+          test -n "$CUSTOMER_JSON"
+          test -n "$ADMIN_JSON"
+          printf '%s' "$CUSTOMER_JSON" > customer/google-services.json
+          printf '%s' "$ADMIN_JSON" > admin/google-services.json
+          python3 -m json.tool customer/google-services.json >/dev/null
+          python3 -m json.tool admin/google-services.json >/dev/null
+      - name: Compile both APKs
+        run: gradle :customer:assembleDebug :admin:assembleDebug
