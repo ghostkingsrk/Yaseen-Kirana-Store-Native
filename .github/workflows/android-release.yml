@@ -2,9 +2,9 @@ name: Native Android Release
 # Release build validates both signed apps, including inventory reservation and cancellation restore.
 on:
   push:
-    branches: [main, kotlin-feature-parity, feature/six-customer-admin-features]
+    branches: [main]
   pull_request:
-    branches: [kotlin-feature-parity]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
@@ -77,7 +77,7 @@ jobs:
             admin/build/outputs/apk/release/admin-release.apk
           if-no-files-found: error
       - name: Publish public APK downloads
-        if: github.ref == 'refs/heads/kotlin-feature-parity'
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.2.6-build-${{ github.run_number }}
