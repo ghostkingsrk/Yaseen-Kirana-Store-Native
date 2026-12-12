@@ -271,20 +271,24 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
     fun effectivePrice(product: StoreProduct): Double {
+        val selectedOption = priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }
+        if (selectedOption != null) return selectedOption.price
         val pricing = productPricing[product.id]
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
         val weightRate = pricing?.ratePerKg
         if (pricing?.customWeightEnabled == true && weightRate != null) return weightRate * grams / 1000.0
-        val selectedId = selectedOptions[product.id]
-        return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedId }?.price ?: product.price
+        return product.price
     }
     fun effectiveLabel(product: StoreProduct): String {
+        val selectedOption = priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }
+        if (selectedOption != null) return selectedOption.label
         val pricing = productPricing[product.id]
         if (pricing?.customWeightEnabled == true) return (customWeights[product.id]?.toIntOrNull() ?: pricing.minGrams).toString() + " g"
-        return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }?.label ?: product.unit
+        return product.unit
     }
     fun effectiveLineTotal(product: StoreProduct, quantity: Int): Double {
         val pricing = productPricing[product.id]
+        if (selectedOptions[product.id] != null) return effectivePrice(product) * quantity
         if (pricing?.customWeightEnabled == true && pricing.ratePerKg != null) return effectivePrice(product) * quantity
         val singlePrice = pricing?.singleUnitPrice
         val bundleQty = pricing?.bundleQuantity
@@ -601,7 +605,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
                                 Text(if (p.available) "Available" else "Out of stock", color = MaterialTheme.colorScheme.primary)
                             }
-                            if (productPricing[p.id]?.customWeightEnabled == true) {
+                            if (productPricing[p.id]?.customWeightEnabled == true && selectedOptions[p.id] == null) {
                                 val pricing = productPricing[p.id]!!
                                 OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 val maxGrams = pricing.maxGrams
@@ -614,12 +618,15 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 }
                                 Text("₹${money.format(effectivePrice(p))} for ${effectiveLabel(p)}", style = MaterialTheme.typography.bodySmall)
                             }
-                            if (priceOptions[p.id].orEmpty().isNotEmpty() && productPricing[p.id]?.customWeightEnabled != true) {
+                            if (priceOptions[p.id].orEmpty().isNotEmpty()) {
                                 Box {
                                     OutlinedButton(onClick = { expandedOptionsFor = p.id }) {
-                                        Text("Choose pack: " + (priceOptions[p.id].orEmpty().firstOrNull { it.id == selectedOptions[p.id] }?.label ?: "Select"))
+                                        Text("Choose pack: " + (priceOptions[p.id].orEmpty().firstOrNull { it.id == selectedOptions[p.id] }?.label ?: if (productPricing[p.id]?.customWeightEnabled == true) "Loose weight" else "Select"))
                                     }
                                     DropdownMenu(expanded = expandedOptionsFor == p.id, onDismissRequest = { expandedOptionsFor = null }) {
+                                        if (productPricing[p.id]?.customWeightEnabled == true) {
+                                            DropdownMenuItem(text = { Text("Loose weight (by grams)") }, onClick = { selectedOptions.remove(p.id); expandedOptionsFor = null })
+                                        }
                                         priceOptions[p.id].orEmpty().forEach { option ->
                                             DropdownMenuItem(text = { Text("${option.label} • ${money.format(option.price)}") }, onClick = { selectedOptions[p.id] = option.id; expandedOptionsFor = null })
                                         }
@@ -630,7 +637,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
                             val maximumGrams = weightRule?.maxGrams
                             val weightStep = weightRule?.stepGrams ?: 50
-                            val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
+                            val weightValid = selectedOptions[p.id] != null || weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             Button(onClick = { if (p.available && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
                                 Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
@@ -696,8 +703,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val itemsJson = JSONArray()
                             cartProducts.forEach { p ->
                                 val line = JSONObject().put("product_id", p.id).put("quantity", cart[p.id] ?: 0)
-                                selectedOptions[p.id]?.let { line.put("option_id", it) }
-                                if (productPricing[p.id]?.customWeightEnabled == true) line.put("custom_weight_grams", customWeights[p.id]?.toIntOrNull() ?: productPricing[p.id]?.minGrams ?: 100)
+                                val selectedOptionId = selectedOptions[p.id]
+                                if (selectedOptionId != null) line.put("option_id", selectedOptionId)
+                                else if (productPricing[p.id]?.customWeightEnabled == true) line.put("custom_weight_grams", customWeights[p.id]?.toIntOrNull() ?: productPricing[p.id]?.minGrams ?: 100)
                                 itemsJson.put(line)
                             }
                             val payload = JSONObject()
