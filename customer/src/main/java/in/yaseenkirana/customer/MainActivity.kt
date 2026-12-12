@@ -5,12 +5,22 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
 import android.net.Uri
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.speech.RecognizerIntent
+import android.util.Base64
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,6 +54,82 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
+
+private val grocerySearchAliases = mapOf(
+    "atta" to listOf("aata", "aataa", "आटा", "flour", "wheat flour"),
+    "aata" to listOf("atta", "आटा", "flour"),
+    "sugar" to listOf("chini", "cheeni", "shakkar", "sakkar", "चीनी", "शक्कर"),
+    "chini" to listOf("sugar", "cheeni", "shakkar", "चीनी"),
+    "shakkar" to listOf("sugar", "chini", "शक्कर", "चीनी"),
+    "dal" to listOf("daal", "दाल", "pulse", "pulses"),
+    "daal" to listOf("dal", "दाल", "pulses"),
+    "rice" to listOf("chawal", "chaval", "चावल"),
+    "chawal" to listOf("rice", "चावल"),
+    "oil" to listOf("tel", "तेल"),
+    "salt" to listOf("namak", "नमक"),
+    "turmeric" to listOf("haldi", "हल्दी"),
+    "haldi" to listOf("turmeric", "हल्दी"),
+    "coriander" to listOf("dhania", "धनिया"),
+    "jeera" to listOf("cumin", "जीरा"),
+    "gehu" to listOf("gehun", "गेहूं", "गेहूँ", "wheat"),
+    "ghee" to listOf("घी", "clarified butter"),
+    "milk" to listOf("doodh", "दूध"),
+    "tea" to listOf("chai", "चाय"),
+    "soap" to listOf("sabun", "साबुन"),
+    "biscuit" to listOf("cookie", "बिस्कुट"),
+    "onion" to listOf("pyaz", "प्याज"),
+    "potato" to listOf("aloo", "आलू"),
+    "tomato" to listOf("tamatar", "टमाटर"),
+    "paneer" to listOf("पनीर"),
+    "curd" to listOf("dahi", "दही", "yogurt")
+)
+private fun normalizeGroceryText(value:String):String =
+    value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}\\s]")," ").replace(Regex("\\s+")," ").trim()
+private fun editDistanceAtMostOne(a:String,b:String):Boolean {
+    if(kotlin.math.abs(a.length-b.length)>1)return false
+    if(a==b)return true
+    var i=0;var j=0;var edits=0
+    while(i<a.length&&j<b.length){
+        if(a[i]==b[j]){i++;j++}else{edits++;if(edits>1)return false;if(a.length>b.length)i++ else if(b.length>a.length)j++ else {i++;j++}}
+    }
+    if(i<a.length||j<b.length)edits++
+    return edits<=1
+}
+private fun matchesGrocerySearch(product:StoreProduct,query:String):Boolean {
+    val terms=normalizeGroceryText(query).split(" ").filter{it.isNotBlank()}
+    if(terms.isEmpty())return true
+    val words=normalizeGroceryText(listOf(product.nameEn,product.nameHi,product.descriptionHi,product.brand.orEmpty()).joinToString(" ")).split(" ").filter{it.isNotBlank()}
+    return terms.all { term ->
+        val reverseVariants=grocerySearchAliases.filterValues { aliases -> aliases.any { normalizeGroceryText(it)==term } }.keys
+        val variants=(grocerySearchAliases[term]?:emptyList())+reverseVariants+term
+        variants.any { alias -> words.any { word -> word.contains(alias)||alias.contains(word)||(minOf(word.length,alias.length)>=4&&editDistanceAtMostOne(word,alias)) } }
+    }
+}
+private fun compressPhotoBitmapBase64(source:Bitmap):String {
+    val scale=minOf(1f,1024f/maxOf(source.width,source.height).toFloat())
+    val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true) else source
+    val out=ByteArrayOutputStream()
+    if(!bitmap.compress(Bitmap.CompressFormat.JPEG,82,out))throw IOException("Photo compress nahi ho payi.")
+    if(bitmap!==source)bitmap.recycle()
+    return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+}
+
+private fun compressPhotoBase64(context:android.content.Context,uri:Uri):String {
+    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it,null,bounds) }
+    if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Photo read nahi ho payi.")
+    val sample=maxOf(1,maxOf(bounds.outWidth,bounds.outHeight)/2048)
+    val options=BitmapFactory.Options().apply{inSampleSize=sample}
+    val source=context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it,null,options) }?:throw IOException("Photo open nahi hui.")
+    val scale=minOf(1f,1024f/maxOf(source.width,source.height).toFloat())
+    val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true) else source
+    val out=ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.JPEG,82,out)
+    if(bitmap!==source)bitmap.recycle()
+    source.recycle()
+    return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+}
+
 class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +159,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
+    var festivalCampaigns by remember { mutableStateOf(emptyList<StoreFestivalCampaign>()) }
     var storeSettings by remember { mutableStateOf(JSONObject()) }
     var claimedOfferId by remember { mutableStateOf<String?>(null) }
     var priceOptions by remember { mutableStateOf<Map<String, List<StorePriceOption>>>(emptyMap()) }
@@ -81,7 +168,17 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val selectedOptions = remember { mutableStateMapOf<String, String>() }
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var brandFilter by remember { mutableStateOf<String?>(null) }
+    var budgetLimit by remember { mutableStateOf("") }
+    var showBrandMenu by remember { mutableStateOf(false) }
+    var photoSearchActive by remember { mutableStateOf(false) }
+    var photoSearchBusy by remember { mutableStateOf(false) }
+    var photoSearchMessage by remember { mutableStateOf("") }
+    var photoMatches by remember { mutableStateOf(emptyList<StorePhotoMatch>()) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var detailProduct by remember { mutableStateOf<StoreProduct?>(null) }
+    var detailReviews by remember { mutableStateOf(emptyList<StoreProductReview>()) }
+    var reviewsLoading by remember { mutableStateOf(false) }
     var activeTab by remember { mutableIntStateOf(0) }
     val homeListState = rememberLazyListState()
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
@@ -92,7 +189,64 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) { query = spoken; selectedCategory = null; photoSearchActive = false }
+        }
+    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            photoSearchBusy = true
+            photoSearchMessage = "Photo se products match ho rahe hain…"
+            scope.launch {
+                try {
+                    val encoded = withContext(Dispatchers.IO) { compressPhotoBase64(context, uri) }
+                    val matches = withContext(Dispatchers.IO) { api.searchProductsByPhoto(encoded, products) }
+                    photoMatches = matches
+                    photoSearchActive = true
+                    query = ""
+                    selectedCategory = null
+                    photoSearchMessage = if (matches.isEmpty()) "Is photo se exact matching product nahi mila. Dusri photo try karein." else "${matches.size} matching products mile. Photo match ko confirm karke product choose karein."
+                } catch (e: Exception) { photoSearchMessage = e.message ?: "Photo search nahi ho payi."; photoSearchActive = false }
+                finally { photoSearchBusy = false }
+            }
+        }
+    }
+    val cameraPhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) {
+            photoSearchBusy = true
+            photoSearchMessage = "Camera photo se products match ho rahe hain…"
+            scope.launch {
+                try {
+                    val encoded = withContext(Dispatchers.Default) { compressPhotoBitmapBase64(bitmap) }
+                    val matches = withContext(Dispatchers.IO) { api.searchProductsByPhoto(encoded, products) }
+                    photoMatches = matches
+                    photoSearchActive = true
+                    query = ""
+                    selectedCategory = null
+                    photoSearchMessage = if (matches.isEmpty()) "Is photo se exact matching product nahi mila. Dusri photo try karein." else "${matches.size} matching products mile. Photo match ko confirm karke product choose karein."
+                } catch (e: Exception) { photoSearchMessage = e.message ?: "Camera photo search nahi ho payi."; photoSearchActive = false }
+                finally { photoSearchBusy = false }
+            }
+        }
+    }
     val productHeaderIndex = 3 + (if (loading) 1 else 0) + (if (banners.isNotEmpty()) 1 else 0) + (if (offers.isNotEmpty()) 1 else 0) + (if (categories.isNotEmpty()) 1 else 0)
+
+    LaunchedEffect(Unit) {
+        val linkedMobile = prefs.getString("mobile", null)
+        val linkedOrderId = prefs.getString("notification_order_id", null)
+        if (!linkedMobile.isNullOrBlank() && !linkedOrderId.isNullOrBlank()) {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                Thread {
+                    runCatching {
+                        api.registerFcmToken(token, role = "customer", customerMobile = linkedMobile,
+                            orderId = linkedOrderId, accessKey = customerAccessKey)
+                    }
+                }.start()
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -112,8 +266,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     }
 
     val filtered = products.filter { p ->
+        val minPackPrice = priceOptions[p.id].orEmpty().map { it.price }.plus(p.price).filter { it > 0 }.minOrNull() ?: p.price
         (selectedCategory == null || p.categoryId == selectedCategory) &&
-        (query.isBlank() || p.nameEn.contains(query, true) || p.nameHi.contains(query, true) || p.descriptionHi.contains(query, true))
+        (query.isBlank() || matchesGrocerySearch(p, query)) &&
+        (brandFilter == null || p.brand.equals(brandFilter, ignoreCase = true)) &&
+        (budgetLimit.toDoubleOrNull()?.let { minPackPrice <= it } ?: true) &&
+        (!photoSearchActive || photoMatches.any { it.productId == p.id })
     }
     LaunchedEffect(products) {
         if (products.isNotEmpty()) {
@@ -128,20 +286,24 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         }
     }
     fun effectivePrice(product: StoreProduct): Double {
+        val selectedOption = priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }
+        if (selectedOption != null) return selectedOption.price
         val pricing = productPricing[product.id]
         val grams = customWeights[product.id]?.toIntOrNull() ?: pricing?.minGrams ?: 100
         val weightRate = pricing?.ratePerKg
         if (pricing?.customWeightEnabled == true && weightRate != null) return weightRate * grams / 1000.0
-        val selectedId = selectedOptions[product.id]
-        return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedId }?.price ?: product.price
+        return product.price
     }
     fun effectiveLabel(product: StoreProduct): String {
+        val selectedOption = priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }
+        if (selectedOption != null) return selectedOption.label
         val pricing = productPricing[product.id]
         if (pricing?.customWeightEnabled == true) return (customWeights[product.id]?.toIntOrNull() ?: pricing.minGrams).toString() + " g"
-        return priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }?.label ?: product.unit
+        return product.unit
     }
     fun effectiveLineTotal(product: StoreProduct, quantity: Int): Double {
         val pricing = productPricing[product.id]
+        if (selectedOptions[product.id] != null) return effectivePrice(product) * quantity
         if (pricing?.customWeightEnabled == true && pricing.ratePerKg != null) return effectivePrice(product) * quantity
         val singlePrice = pricing?.singleUnitPrice
         val bundleQty = pricing?.bundleQuantity
@@ -175,6 +337,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf("home_delivery") }
+    var slotAvailability by remember { mutableStateOf(StoreSlotAvailability(false, 7, emptyList())) }
+    var selectedSlotId by remember { mutableStateOf<String?>(null) }
+    var slotLoading by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var feedbackType by remember { mutableStateOf("service") }
+    var feedbackRating by remember { mutableIntStateOf(5) }
+    var feedbackText by remember { mutableStateOf("") }
+    var feedbackBusy by remember { mutableStateOf(false) }
     val deliveryFeeEstimate = if (orderType == "home_delivery" && payableCartTotal < deliverySettings.optDouble("free_delivery_minimum", 800.0)) deliverySettings.optDouble("delivery_charge", 20.0) else 0.0
     var paymentMethod by remember { mutableStateOf("cash") }
     var customerOrders by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -185,6 +355,23 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Registered mobile number daal kar apne orders dekhein.") }
+    var reviewTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var reviewRating by remember { mutableIntStateOf(5) }
+    var reviewText by remember { mutableStateOf("") }
+    var reviewBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(orderType, showCheckout) {
+        if (showCheckout) {
+            slotLoading = true
+            selectedSlotId = null
+            try { slotAvailability = withContext(Dispatchers.IO) { api.availableSlots(orderType) } }
+            catch (e: Exception) { slotAvailability = StoreSlotAvailability(false, 7, emptyList()); checkoutMessage = e.message ?: "Time slots load nahi ho paye." }
+            finally { slotLoading = false }
+        }
+    }
+
+    LaunchedEffect(Unit) { runCatching { festivalCampaigns = withContext(Dispatchers.IO) { api.festivalCampaigns() } } }
+    LaunchedEffect(detailProduct?.id) { val id = detailProduct?.id; if (id != null) { reviewsLoading = true; detailReviews = try { withContext(Dispatchers.IO) { api.productReviews(id) } } catch (_: Exception) { emptyList() }; reviewsLoading = false } else { detailReviews = emptyList() } }
 
     LaunchedEffect(activeTab, customerMobile) { if (activeTab == 2 && customerMobile.length >= 10) { while (true) { try { val raw = withContext(Dispatchers.IO) { api.customerOrders(customerMobile, customerAccessKey) }; customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.sortedByDescending { it.optString("id") == initialOrderId }; ordersMessage = "Orders updated automatically." } catch (_: Exception) { }; delay(15000) } } }
 
@@ -265,6 +452,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 val line = itemArray.optJSONObject(i) ?: JSONObject()
                                 Text(line.optString("product_name") + " × " + line.optString("quantity") + " • ₹" + line.optString("line_total"))
                                 TextButton(onClick = { complaintOrder = order; complaintItemName = line.optString("product_name"); complaintDescription = ""; complaintType = "damaged" }) { Text("Report an issue") }
+                                if (order.optString("order_status") in listOf("delivered", "completed") && line.optString("product_id").isNotBlank()) {
+                                    TextButton(onClick = { reviewTarget = order.optString("id") to line.optString("product_id"); reviewRating = 5; reviewText = "" }) { Text("Write a review") }
+                                }
                             }
                             if (order.optString("order_status") in listOf("accepted", "processing")) {
                                 OutlinedButton(onClick = {
@@ -311,9 +501,59 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Ghar ki shopping ab aur aasaan", style = MaterialTheme.typography.bodyMedium)
                 }
-                item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true) }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedTextField(query, { query = it; photoSearchActive = false }, Modifier.weight(1f), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true)
+                        IconButton(onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Product ka naam boliye")
+                            }
+                            runCatching { voiceLauncher.launch(intent) }.onFailure { photoSearchMessage = "Voice search is device par available nahi hai." }
+                        }) { Text("🎙️") }
+                        IconButton(onClick = { photoPicker.launch("image/*") }, enabled = !photoSearchBusy) { Text("📁") }
+                        IconButton(onClick = { cameraPhoto.launch(null) }, enabled = !photoSearchBusy) { Text(if (photoSearchBusy) "…" else "📷") }
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Box {
+                            OutlinedButton(onClick = { showBrandMenu = true }) { Text(brandFilter ?: "All brands") }
+                            DropdownMenu(expanded = showBrandMenu, onDismissRequest = { showBrandMenu = false }) {
+                                DropdownMenuItem(text = { Text("All brands") }, onClick = { brandFilter = null; showBrandMenu = false })
+                                products.mapNotNull { it.brand?.trim()?.takeIf { brand -> brand.isNotBlank() } }.distinct().sorted().forEach { brand ->
+                                    DropdownMenuItem(text = { Text(brand) }, onClick = { brandFilter = brand; showBrandMenu = false })
+                                }
+                            }
+                        }
+                        OutlinedTextField(budgetLimit, { budgetLimit = it.filter { ch -> ch.isDigit() || ch == '.' }.take(8) }, Modifier.weight(1f), label = { Text("Max budget ₹") }, singleLine = true)
+                    }
+                }
+                item { OutlinedButton(onClick = { showFeedbackDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("⭐ Share your shopping feedback") } }
+                if (photoSearchMessage.isNotBlank()) item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(photoSearchMessage, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        if (photoSearchActive) TextButton(onClick = { photoSearchActive = false; photoMatches = emptyList(); photoSearchMessage = "" }) { Text("Clear photo") }
+                    }
+                }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                if (festivalCampaigns.isNotEmpty()) item {
+                    Text("Festival Shopping", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(festivalCampaigns, key = { it.id }) { campaign ->
+                            ElevatedCard(Modifier.width(250.dp).clickable { photoSearchActive = false; query = ""; selectedCategory = null; info = "${campaign.title}: ${campaign.productIds.size} special products"; photoMatches = campaign.productIds.map { StorePhotoMatch(it, 1.0, "Festival selection") }; photoSearchActive = true }) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (!campaign.imageUrl.isNullOrBlank()) AsyncImage(model = campaign.imageUrl, contentDescription = campaign.title, modifier = Modifier.fillMaxWidth().height(110.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    Text(campaign.title, fontWeight = FontWeight.Bold)
+                                    campaign.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                    Text("${campaign.productIds.size} selected products • ${campaign.endDate}", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
                 if (banners.isNotEmpty()) item {
                     Text("Offers & Highlights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -369,27 +609,39 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    ElevatedCard(Modifier.fillMaxWidth().clickable { detailProduct = p }, shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) AsyncImage(model = p.imageUrl, contentDescription = p.nameHi.ifBlank { p.nameEn }, modifier = Modifier.size(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(if (p.nameHi.isNotBlank()) p.nameHi else p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (!p.brand.isNullOrBlank()) Text("Brand: ${p.brand}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                             if (p.descriptionHi.isNotBlank()) Text(p.descriptionHi, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("${money.format(effectivePrice(p))} / ${effectiveLabel(p)}")
                                 Text(if (p.available) "Available" else "Out of stock", color = MaterialTheme.colorScheme.primary)
                             }
-                            if (productPricing[p.id]?.customWeightEnabled == true) {
+                            if (productPricing[p.id]?.customWeightEnabled == true && selectedOptions[p.id] == null) {
                                 val pricing = productPricing[p.id]!!
                                 OutlinedTextField(value = customWeights[p.id] ?: pricing.minGrams.toString(), onValueChange = { customWeights[p.id] = it.filter(Char::isDigit).take(5) }, label = { Text("Weight in grams (min ${pricing.minGrams})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                val maxGrams = pricing.maxGrams
+                                val quickWeights = listOf(pricing.minGrams, 250, 500, 750, 1000).distinct().filter { grams ->
+                                    grams >= pricing.minGrams && (maxGrams == null || grams <= maxGrams) &&
+                                        pricing.stepGrams > 0 && (grams - pricing.minGrams) % pricing.stepGrams == 0
+                                }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(quickWeights) { grams -> FilterChip(selected = (customWeights[p.id]?.toIntOrNull() ?: pricing.minGrams) == grams, onClick = { customWeights[p.id] = grams.toString() }, label = { Text(if (grams >= 1000 && grams % 1000 == 0) "${grams / 1000} kg" else "${grams} g") }) }
+                                }
                                 Text("₹${money.format(effectivePrice(p))} for ${effectiveLabel(p)}", style = MaterialTheme.typography.bodySmall)
                             }
-                            if (priceOptions[p.id].orEmpty().isNotEmpty() && productPricing[p.id]?.customWeightEnabled != true) {
+                            if (priceOptions[p.id].orEmpty().isNotEmpty()) {
                                 Box {
                                     OutlinedButton(onClick = { expandedOptionsFor = p.id }) {
-                                        Text("Choose pack: " + (priceOptions[p.id].orEmpty().firstOrNull { it.id == selectedOptions[p.id] }?.label ?: "Select"))
+                                        Text("Choose pack: " + (priceOptions[p.id].orEmpty().firstOrNull { it.id == selectedOptions[p.id] }?.label ?: if (productPricing[p.id]?.customWeightEnabled == true) "Loose weight" else "Select"))
                                     }
                                     DropdownMenu(expanded = expandedOptionsFor == p.id, onDismissRequest = { expandedOptionsFor = null }) {
+                                        if (productPricing[p.id]?.customWeightEnabled == true) {
+                                            DropdownMenuItem(text = { Text("Loose weight (by grams)") }, onClick = { selectedOptions.remove(p.id); expandedOptionsFor = null })
+                                        }
                                         priceOptions[p.id].orEmpty().forEach { option ->
                                             DropdownMenuItem(text = { Text("${option.label} • ${money.format(option.price)}") }, onClick = { selectedOptions[p.id] = option.id; expandedOptionsFor = null })
                                         }
@@ -400,7 +652,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
                             val maximumGrams = weightRule?.maxGrams
                             val weightStep = weightRule?.stepGrams ?: 50
-                            val weightValid = weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
+                            val weightValid = selectedOptions[p.id] != null || weightRule?.customWeightEnabled != true || (chosenGrams >= weightRule.minGrams && (maximumGrams == null || chosenGrams <= maximumGrams) && weightStep > 0 && (chosenGrams - weightRule.minGrams) % weightStep == 0)
                             if (!weightValid) Text("Weight allowed range/step se match nahi karta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             Button(onClick = { if (p.available && weightValid) { cart[p.id] = (cart[p.id] ?: 0) + 1; info = "${p.nameEn} cart mein add ho gaya." } }, enabled = p.available && weightValid) {
                                 Text(if ((cart[p.id] ?: 0) > 0) "Add more • ${cart[p.id]}" else "Add to cart")
@@ -428,7 +680,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                     if (orderType == "home_delivery") {
                         OutlinedTextField(deliveryAddress, { deliveryAddress = it }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
-                    } else {
+                    }
+                    if (slotLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (slotAvailability.enabled) {
+                        Text(if (orderType == "pickup") "Choose store pickup time" else "Choose home delivery time", fontWeight = FontWeight.SemiBold)
+                        slotAvailability.slots.groupBy { it.slotDate }.forEach { (date, slots) ->
+                            Text(date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            slots.forEach { slot -> FilterChip(selected = selectedSlotId == slot.id, onClick = { selectedSlotId = slot.id }, label = { Text("${slot.startTime}–${slot.endTime} • ${slot.remaining} left") }) }
+                        }
+                        if (slotAvailability.slots.isEmpty()) Text("Abhi koi available slot nahi hai. Baad mein try karein.", color = MaterialTheme.colorScheme.error)
+                    } else if (orderType == "pickup") {
                         OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
                     }
                     Text("Payment")
@@ -445,11 +706,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             },
             confirmButton = {
-                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
+                Button(enabled = !checkoutBusy && cartProducts.isNotEmpty() && shopIsOpen && (if (orderType == "home_delivery") homeDeliveryAvailable else pickupAvailable) && (!slotAvailability.enabled || (selectedSlotId != null && slotAvailability.slots.any { it.id == selectedSlotId && it.remaining > 0 })) && (if (orderType == "pickup" && !slotAvailability.enabled) pickupTime.isNotBlank() else true) && (paymentMethod != "upi" || (upiAvailable && paymentSettings.optString("upi_id").isNotBlank())), onClick = {
                     prefs.edit().putString("mobile", customerMobile).apply()
-                    FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                        Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = customerMobile) } }.start()
-                    }
                     checkoutBusy = true
                     checkoutMessage = ""
                     scope.launch {
@@ -457,8 +715,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             val itemsJson = JSONArray()
                             cartProducts.forEach { p ->
                                 val line = JSONObject().put("product_id", p.id).put("quantity", cart[p.id] ?: 0)
-                                selectedOptions[p.id]?.let { line.put("option_id", it) }
-                                if (productPricing[p.id]?.customWeightEnabled == true) line.put("custom_weight_grams", customWeights[p.id]?.toIntOrNull() ?: productPricing[p.id]?.minGrams ?: 100)
+                                val selectedOptionId = selectedOptions[p.id]
+                                if (selectedOptionId != null) line.put("option_id", selectedOptionId)
+                                else if (productPricing[p.id]?.customWeightEnabled == true) line.put("custom_weight_grams", customWeights[p.id]?.toIntOrNull() ?: productPricing[p.id]?.minGrams ?: 100)
                                 itemsJson.put(line)
                             }
                             val payload = JSONObject()
@@ -472,13 +731,29 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_items", itemsJson)
                                 .put("p_claim_offer", claimedOfferId != null)
                                 .put("p_offer_id", claimedOfferId ?: JSONObject.NULL)
+                                .put("p_delivery_slot_id", selectedSlotId ?: JSONObject.NULL)
                                 .put("p_customer_latitude", lastKnownCoordinates().first?.let{it} ?: JSONObject.NULL)
                                 .put("p_customer_longitude", lastKnownCoordinates().second?.let{it} ?: JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
                                 val placed = api.placeOrder(payload)
                                 val orderId = placed.optString("order_id")
-                                if (orderId.isNotBlank()) api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                if (orderId.isNotBlank()) {
+                                    api.bindCustomerOrderAccess(orderId, customerMobile, customerAccessKey)
+                                    prefs.edit().putString("mobile", customerMobile)
+                                        .putString("notification_order_id", orderId).apply()
+                                }
                                 placed
+                            }
+                            val linkedOrderId = result.optString("order_id")
+                            if (linkedOrderId.isNotBlank()) {
+                                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                                    Thread {
+                                        runCatching {
+                                            api.registerFcmToken(token, role = "customer", customerMobile = customerMobile,
+                                                orderId = linkedOrderId, accessKey = customerAccessKey)
+                                        }
+                                    }.start()
+                                }
                             }
                             if (paymentMethod == "upi") {
                                 val upiUri = Uri.Builder().scheme("upi").authority("pay")
@@ -505,6 +780,119 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }) { Text(if (checkoutBusy) "Please wait..." else "Confirm order") }
             },
             dismissButton = { TextButton(onClick = { showCheckout = false }, enabled = !checkoutBusy) { Text("Cancel") } }
+        )
+    }
+    if (showFeedbackDialog) {
+        AlertDialog(onDismissRequest = { if (!feedbackBusy) showFeedbackDialog = false }, title = { Text("Shopping feedback") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Aapka feedback hamari dukaan ko behtar banata hai.")
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("service", "delivery", "product", "suggestion", "other").forEach { type -> FilterChip(selected = feedbackType == type, onClick = { feedbackType = type }, label = { Text(type.replaceFirstChar { it.uppercase() }) }) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { (1..5).forEach { rating -> FilterChip(selected = feedbackRating == rating, onClick = { feedbackRating = rating }, label = { Text("★".repeat(rating)) }) } }
+                OutlinedTextField(feedbackText, { feedbackText = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Your feedback") }, minLines = 3)
+            }
+        }, confirmButton = { Button(enabled = !feedbackBusy && feedbackText.trim().length >= 3, onClick = {
+            feedbackBusy = true
+            scope.launch { try { withContext(Dispatchers.IO) { api.submitFeedback(customerName.ifBlank { "Customer" }, customerMobile, feedbackType, feedbackRating, feedbackText.trim()) }; feedbackText = ""; showFeedbackDialog = false; info = "Thank you! Aapka feedback submit ho gaya." } catch (e: Exception) { info = e.message ?: "Feedback submit nahi hua." } finally { feedbackBusy = false } }
+        }) { Text(if (feedbackBusy) "Submitting…" else "Submit feedback") } }, dismissButton = { TextButton(onClick = { showFeedbackDialog = false }, enabled = !feedbackBusy) { Text("Cancel") } })
+    }
+    if (reviewTarget != null) {
+        AlertDialog(
+            onDismissRequest = { if (!reviewBusy) reviewTarget = null },
+            title = { Text("Rate this product") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Aapka verified order review submit karega.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (1..5).forEach { rating ->
+                            FilterChip(selected = reviewRating == rating, onClick = { reviewRating = rating }, label = { Text("★".repeat(rating)) })
+                        }
+                    }
+                    OutlinedTextField(reviewText, { reviewText = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Your review (optional)") }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !reviewBusy && customerMobile.filter(Char::isDigit).length >= 10, onClick = {
+                    val target = reviewTarget ?: return@Button
+                    reviewBusy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { api.submitProductReview(target.first, target.second, customerMobile, reviewRating, reviewText.trim()) }
+                            reviewTarget = null
+                            reviewText = ""
+                            info = "Thank you! Aapka product review submit ho gaya; approval ke baad dikhega."
+                        } catch (e: Exception) {
+                            info = e.message ?: "Review submit nahi ho paya."
+                        } finally { reviewBusy = false }
+                    }
+                }) { Text(if (reviewBusy) "Submitting…" else "Submit review") }
+            },
+            dismissButton = { TextButton(onClick = { reviewTarget = null }, enabled = !reviewBusy) { Text("Cancel") } }
+        )
+    }
+    if (detailProduct != null) {
+        val product = detailProduct!!
+        val detailPricing = productPricing[product.id]
+        val detailMaxGrams = detailPricing?.maxGrams
+        val detailGrams = customWeights[product.id]?.toIntOrNull() ?: detailPricing?.minGrams ?: 100
+        val detailWeightValid = selectedOptions[product.id] != null || detailPricing?.customWeightEnabled != true ||
+            (detailGrams >= detailPricing.minGrams && (detailMaxGrams == null || detailGrams <= detailMaxGrams) &&
+                detailPricing.stepGrams > 0 && (detailGrams - detailPricing.minGrams) % detailPricing.stepGrams == 0)
+        AlertDialog(
+            onDismissRequest = { detailProduct = null },
+            title = { Text(product.nameHi.ifBlank { product.nameEn }, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!product.imageUrl.isNullOrBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.nameHi.ifBlank { product.nameEn }, modifier = Modifier.fillMaxWidth().height(180.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    if (!product.brand.isNullOrBlank()) Text("Brand: ${product.brand}", style = MaterialTheme.typography.labelMedium)
+                    Text(product.descriptionHi.ifBlank { product.nameEn })
+                    if (priceOptions[product.id].orEmpty().isNotEmpty()) {
+                        Box {
+                            OutlinedButton(onClick = { expandedOptionsFor = product.id }) {
+                                Text("Choose pack: " + (priceOptions[product.id].orEmpty().firstOrNull { it.id == selectedOptions[product.id] }?.label
+                                    ?: if (detailPricing?.customWeightEnabled == true) "Loose weight" else "Select"))
+                            }
+                            DropdownMenu(expanded = expandedOptionsFor == product.id, onDismissRequest = { expandedOptionsFor = null }) {
+                                if (detailPricing?.customWeightEnabled == true) {
+                                    DropdownMenuItem(text = { Text("Loose weight (by grams)") }, onClick = { selectedOptions.remove(product.id); expandedOptionsFor = null })
+                                }
+                                priceOptions[product.id].orEmpty().forEach { option ->
+                                    DropdownMenuItem(text = { Text(option.label + " • " + money.format(option.price)) }, onClick = { selectedOptions[product.id] = option.id; expandedOptionsFor = null })
+                                }
+                            }
+                        }
+                    }
+                    if (detailPricing?.customWeightEnabled == true && selectedOptions[product.id] == null) {
+                        OutlinedTextField(customWeights[product.id] ?: detailPricing.minGrams.toString(), { customWeights[product.id] = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), label = { Text("Weight in grams (min " + detailPricing.minGrams + ")") }, singleLine = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(detailPricing.minGrams, 250, 500, 750, 1000).distinct().filter { grams ->
+                                grams >= detailPricing.minGrams && (detailMaxGrams == null || grams <= detailMaxGrams) &&
+                                    detailPricing.stepGrams > 0 && (grams - detailPricing.minGrams) % detailPricing.stepGrams == 0
+                            }.forEach { grams -> FilterChip(selected = detailGrams == grams, onClick = { customWeights[product.id] = grams.toString() }, label = { Text(if (grams >= 1000 && grams % 1000 == 0) (grams / 1000).toString() + " kg" else grams.toString() + " g") }) }
+                        }
+                    }
+                    Text("Price: ${money.format(effectivePrice(product))} / ${effectiveLabel(product)}", fontWeight = FontWeight.Bold)
+                    Text(if (product.available) "Available" else "Currently unavailable", color = if (product.available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    Divider()
+                    Text("Customer reviews", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (reviewsLoading) Text("Reviews load ho rahe hain…")
+                    else if (detailReviews.isEmpty()) Text("Abhi is product ke approved reviews nahi hain.")
+                    else detailReviews.forEach { review ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${review.customerName} • ${"★".repeat(review.rating.coerceIn(1,5))}", fontWeight = FontWeight.SemiBold)
+                            Text(review.reviewText, style = MaterialTheme.typography.bodySmall)
+                            Divider()
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = product.available && detailWeightValid, onClick = {
+                    cart[product.id] = (cart[product.id] ?: 0) + 1
+                    info = "${product.nameEn} cart mein add ho gaya."
+                    detailProduct = null
+                }) { Text("Add to cart") }
+            },
+            dismissButton = { TextButton(onClick = { detailProduct = null }) { Text("Close") } }
         )
     }
     if (complaintOrder != null) {

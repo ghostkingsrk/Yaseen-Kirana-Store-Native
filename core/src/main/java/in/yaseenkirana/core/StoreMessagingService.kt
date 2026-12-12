@@ -16,9 +16,20 @@ class StoreMessagingService : FirebaseMessagingService() {
         super.onNewToken(token)
         // Customer registration is public-token based. Admin registration is completed after secure login.
         if (!packageName.endsWith(".admin")) {
-            Thread {
-                runCatching { StoreApi().registerFcmToken(token, role = "customer") }
-            }.start()
+            val customerPrefs = getSharedPreferences("yaseen_customer", Context.MODE_PRIVATE)
+            val mobile = customerPrefs.getString("mobile", null)
+            val orderId = customerPrefs.getString("notification_order_id", null)
+            val accessKey = customerPrefs.getString("order_access_key", null)
+            if (!mobile.isNullOrBlank() && !orderId.isNullOrBlank() && !accessKey.isNullOrBlank()) {
+                Thread {
+                    runCatching {
+                        StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile,
+                            orderId = orderId, accessKey = accessKey)
+                    }
+                }.start()
+            } else {
+                customerPrefs.edit().putString("pending_fcm_token", token).apply()
+            }
         } else {
             getSharedPreferences("store_fcm", Context.MODE_PRIVATE).edit().putString("pending_token", token).apply()
         }

@@ -8,10 +8,21 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 data class StoreSession(val accessToken:String,val refreshToken:String,val userId:String)
-data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean)
+data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean,val brand:String?=null)
+data class StoreDeliverySlot(val id:String,val slotDate:String,val startTime:String,val endTime:String,val capacity:Int,val remaining:Int) {
+ fun displayLabel():String = "$slotDate • $startTime–$endTime • $remaining left"
+}
+data class StoreSlotAvailability(val enabled:Boolean,val advanceDays:Int,val slots:List<StoreDeliverySlot>)
+data class StoreFestivalCampaign(val id:String,val title:String,val subtitle:String?,val imageUrl:String?,val startDate:String,val endDate:String,val productIds:Set<String>)
+data class StoreProductReview(val id:String,val productId:String,val customerName:String,val rating:Int,val reviewText:String,val createdAt:String)
+data class StorePhotoMatch(val productId:String,val confidence:Double,val reason:String)
 data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?)
 data class StoreBanner(val id:String,val title:String?,val subtitle:String?,val imageUrl:String,val mobileImageUrl:String?,val linkUrl:String?)
 data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double)
@@ -34,8 +45,8 @@ class StoreApi {
   return JSONObject().put("shop",shop).put("delivery",delivery).put("payment",payment)
  }
  fun products():List<StoreProduct> {
-  val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available&is_available=eq.true&order=sort_order.asc,name_en.asc"))
-  return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true)) } }
+  val a=JSONArray(call("rest/v1/store_products?select=id,name_en,name_hi,description_hi,price,mrp,unit,image_url,category_id,is_available,brand&is_available=eq.true&order=sort_order.asc,name_en.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true),o.optString("brand").takeIf{v->v.isNotBlank()}) } }
  }
  fun categories():List<StoreCategory> {
   val a=JSONArray(call("rest/v1/store_categories?select=id,name_en,name_hi,image_url&is_active=eq.true&order=sort_order.asc"))
@@ -59,9 +70,11 @@ class StoreApi {
   val o=a.getJSONObject(0)
   return StoreProductPricing(o.optString("pricing_mode","weight"),o.optBoolean("custom_weight_enabled"),if(o.isNull("custom_weight_rate_per_kg"))null else o.optDouble("custom_weight_rate_per_kg"),o.optInt("custom_weight_min_grams",100),if(o.isNull("custom_weight_max_grams"))null else o.optInt("custom_weight_max_grams"),o.optInt("custom_weight_step_grams",50),if(o.isNull("single_unit_price"))null else o.optDouble("single_unit_price"),if(o.isNull("bundle_quantity"))null else o.optInt("bundle_quantity"),if(o.isNull("bundle_price"))null else o.optDouble("bundle_price"))
  }
- fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null):JSONObject {
+ fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null,orderId:String?=null,accessKey:String?=null):JSONObject {
   val payload=JSONObject().put("action","register").put("role",role).put("platform","android").put("token",token)
   if(customerMobile!=null) payload.put("customer_mobile",customerMobile)
+  if(orderId!=null) payload.put("order_id",orderId)
+  if(accessKey!=null) payload.put("access_key",accessKey)
   return JSONObject(call("functions/v1/yaseen-fcm",session?.accessToken,"POST",payload.toString()))
  }
  fun signIn(email:String,password:String):StoreSession {
@@ -87,7 +100,52 @@ class StoreApi {
  fun bindCustomerOrderAccess(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/bind_customer_order_access",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun customerOrders(mobile:String,accessKey:String)=JSONArray(call("rest/v1/rpc/get_customer_store_orders_secure",method="POST",body=JSONObject().put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun cancelOrder(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/customer_cancel_store_order_secure",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
- fun placeOrder(payload:JSONObject)=JSONObject(call("rest/v1/rpc/place_store_order_with_offer",method="POST",body=payload.toString()))
+ fun placeOrder(payload:JSONObject)=JSONObject(call("rest/v1/rpc/place_store_order_with_offer_and_delivery_slot",method="POST",body=payload.toString()))
+
+ private fun indiaToday():String = SimpleDateFormat("yyyy-MM-dd",Locale.US).apply { timeZone=TimeZone.getTimeZone("Asia/Kolkata") }.format(Date())
+
+ fun availableSlots(orderType:String,token:String?=null):StoreSlotAvailability {
+  val body=JSONObject().put("p_order_type",orderType).put("p_from",indiaToday())
+  val result=JSONObject(call("rest/v1/rpc/get_available_store_slots",token,"POST",body.toString()))
+  val array=result.optJSONArray("slots")?:JSONArray()
+  val slots=(0 until array.length()).mapNotNull { i->array.optJSONObject(i)?.let { o->
+   StoreDeliverySlot(o.optString("id"),o.optString("slot_date"),o.optString("start_time").take(5),o.optString("end_time").take(5),o.optInt("capacity"),o.optInt("remaining"))
+  }}
+  return StoreSlotAvailability(result.optBoolean("enabled"),result.optInt("advance_days",7),slots)
+ }
+
+ fun festivalCampaigns():List<StoreFestivalCampaign> {
+  val today=indiaToday()
+  val path="rest/v1/store_festival_campaigns?select=id,title,subtitle,image_url,start_date,end_date,sort_order,store_festival_campaign_products(product_id)&is_active=eq.true&start_date=lte.$today&end_date=gte.$today&order=sort_order.asc"
+  val rows=JSONArray(call(path))
+  return (0 until rows.length()).mapNotNull { i->rows.optJSONObject(i)?.let { o->
+   val links=o.optJSONArray("store_festival_campaign_products")?:JSONArray()
+   val ids=(0 until links.length()).mapNotNull { j->links.optJSONObject(j)?.optString("product_id")?.takeIf{v->v.isNotBlank()} }.toSet()
+   StoreFestivalCampaign(o.getString("id"),o.optString("title"),o.optString("subtitle").takeIf{v->v.isNotBlank()},o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("start_date"),o.optString("end_date"),ids)
+  }}
+ }
+
+ fun productReviews(productId:String):List<StoreProductReview> {
+  val rows=JSONArray(call("rest/v1/store_product_reviews?select=id,product_id,customer_name,rating,review_text,created_at&product_id=eq.$productId&status=eq.approved&order=created_at.desc&limit=20"))
+  return (0 until rows.length()).mapNotNull { i->rows.optJSONObject(i)?.let{o->
+   StoreProductReview(o.optString("id"),o.optString("product_id"),o.optString("customer_name","Customer"),o.optInt("rating"),o.optString("review_text"),o.optString("created_at"))
+  }}
+ }
+
+ fun submitProductReview(orderId:String,productId:String,mobile:String,rating:Int,review:String):JSONObject =
+  JSONObject(call("rest/v1/rpc/submit_store_product_review",method="POST",body=JSONObject().put("p_order_id",orderId).put("p_product_id",productId).put("p_mobile",mobile).put("p_rating",rating).put("p_review",review).toString()))
+
+ fun submitFeedback(name:String,mobile:String,type:String,rating:Int,message:String,orderId:String?=null):JSONObject =
+  JSONObject(call("rest/v1/rpc/submit_store_customer_feedback",method="POST",body=JSONObject().put("p_customer_name",name).put("p_customer_mobile",if(mobile.isBlank()) JSONObject.NULL else mobile).put("p_feedback_type",type).put("p_rating",rating).put("p_message",message).put("p_order_id",orderId?:JSONObject.NULL).toString()))
+
+ fun searchProductsByPhoto(imageBase64:String,products:List<StoreProduct>):List<StorePhotoMatch> {
+  val catalogue=JSONArray()
+  products.take(250).forEach { p->catalogue.put(JSONObject().put("id",p.id).put("name_en",p.nameEn).put("name_hi",p.nameHi).put("brand",p.brand?: "").put("category","").put("keywords",JSONArray())) }
+  val payload=JSONObject().put("image_base64",imageBase64).put("mime_type","image/jpeg").put("products",catalogue)
+  val result=JSONObject(call("functions/v1/store-photo-search",method="POST",body=payload.toString()))
+  val matches=result.optJSONArray("matches")?:JSONArray()
+  return (0 until matches.length()).mapNotNull { i->matches.optJSONObject(i)?.let{o->StorePhotoMatch(o.optString("product_id"),o.optDouble("confidence"),o.optString("reason"))} }
+ }
 
  fun adminRpc(name:String,session:StoreSession,args:JSONObject=JSONObject()):JSONObject =
   JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
