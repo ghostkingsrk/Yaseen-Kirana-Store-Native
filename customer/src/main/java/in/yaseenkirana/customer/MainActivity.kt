@@ -805,9 +805,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     if (detailProduct != null) {
         val product = detailProduct!!
         val detailPricing = productPricing[product.id]
+        val detailMaxGrams = detailPricing?.maxGrams
         val detailGrams = customWeights[product.id]?.toIntOrNull() ?: detailPricing?.minGrams ?: 100
         val detailWeightValid = selectedOptions[product.id] != null || detailPricing?.customWeightEnabled != true ||
-            (detailGrams >= detailPricing.minGrams && (detailPricing.maxGrams == null || detailGrams <= detailPricing.maxGrams) &&
+            (detailGrams >= detailPricing.minGrams && (detailMaxGrams == null || detailGrams <= detailMaxGrams) &&
                 detailPricing.stepGrams > 0 && (detailGrams - detailPricing.minGrams) % detailPricing.stepGrams == 0)
         AlertDialog(
             onDismissRequest = { detailProduct = null },
@@ -837,7 +838,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         OutlinedTextField(customWeights[product.id] ?: detailPricing.minGrams.toString(), { customWeights[product.id] = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), label = { Text("Weight in grams (min " + detailPricing.minGrams + ")") }, singleLine = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(detailPricing.minGrams, 250, 500, 750, 1000).distinct().filter { grams ->
-                                grams >= detailPricing.minGrams && (detailPricing.maxGrams == null || grams <= detailPricing.maxGrams) &&
+                                grams >= detailPricing.minGrams && (detailMaxGrams == null || grams <= detailMaxGrams) &&
                                     detailPricing.stepGrams > 0 && (grams - detailPricing.minGrams) % detailPricing.stepGrams == 0
                             }.forEach { grams -> FilterChip(selected = detailGrams == grams, onClick = { customWeights[product.id] = grams.toString() }, label = { Text(if (grams >= 1000 && grams % 1000 == 0) (grams / 1000).toString() + " kg" else grams.toString() + " g") }) }
                         }
