@@ -282,12 +282,19 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     LaunchedEffect(Unit) {
         val linkedMobile = prefs.getString("mobile", null)
         val linkedOrderId = prefs.getString("notification_order_id", null)
-        if (!linkedMobile.isNullOrBlank() && !linkedOrderId.isNullOrBlank()) {
+        if (!linkedMobile.isNullOrBlank() && linkedOrderId.isNotBlank()) {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                prefs.edit().putString("pending_fcm_token", token).apply()
                 Thread {
                     runCatching {
                         api.registerFcmToken(token, role = "customer", customerMobile = linkedMobile,
                             orderId = linkedOrderId, accessKey = customerAccessKey)
+                    }.onSuccess {
+                        prefs.edit()
+                            .putString("registered_fcm_token", token)
+                            .putLong("fcm_registered_at", System.currentTimeMillis())
+                            .remove("pending_fcm_token")
+                            .apply()
                     }
                 }.start()
             }
@@ -839,6 +846,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                         runCatching {
                                             api.registerFcmToken(token, role = "customer", customerMobile = customerMobile,
                                                 orderId = linkedOrderId, accessKey = customerAccessKey)
+                                        }.onSuccess {
+                                            prefs.edit()
+                                                .putString("registered_fcm_token", token)
+                                                .putLong("fcm_registered_at", System.currentTimeMillis())
+                                                .remove("pending_fcm_token")
+                                                .apply()
                                         }
                                     }.start()
                                 }
