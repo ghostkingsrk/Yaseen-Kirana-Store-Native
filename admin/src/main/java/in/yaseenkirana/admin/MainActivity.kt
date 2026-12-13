@@ -1151,14 +1151,29 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
             merged
            }
            val themeRow=JSONObject().put("id",1).put("theme",theme).put("updated_at",timestamp)
+           // Persist homepage/header theme first so unrelated Shop/Delivery/Payment
+           // failures cannot prevent these Customer homepage controls from saving.
+           withContext(Dispatchers.IO){api.adminUpsertById("store_site_theme",themeRow,ss)}
+           val savedThemeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}
+           val savedTheme=savedThemeRow.optJSONObject(0)?.optJSONObject("theme")
+               ?: throw IllegalStateException("Theme save could not be verified: saved row was not returned.")
+           val themeVerified=
+               savedTheme.has("headerTagline")&&savedTheme.optString("headerTagline")==headerTagline.trim()&&
+               savedTheme.has("headerTaglineEnabled")&&savedTheme.optBoolean("headerTaglineEnabled")==headerTaglineEnabled&&
+               savedTheme.has("headerNote")&&savedTheme.optString("headerNote")==headerNote.trim()&&
+               savedTheme.has("headerNoteEnabled")&&savedTheme.optBoolean("headerNoteEnabled")==headerNoteEnabled&&
+               savedTheme.has("homeIntroEyebrow")&&savedTheme.optString("homeIntroEyebrow")==homeIntroEyebrow.trim()&&
+               savedTheme.has("homeIntroTitle")&&savedTheme.optString("homeIntroTitle")==homeIntroTitle.trim()&&
+               savedTheme.has("homeIntroDescription")&&savedTheme.optString("homeIntroDescription")==homeIntroDescription.trim()&&
+               savedTheme.has("homeIntroEnabled")&&savedTheme.optBoolean("homeIntroEnabled")==homeIntroEnabled
+           if(!themeVerified) throw IllegalStateException("Header/homepage banner settings did not match the saved server values. Please retry.")
+           savedSections.add("Theme")
            withContext(Dispatchers.IO){api.adminUpsertById("store_shop_control",shop,ss)}
            savedSections.add("Shop")
            withContext(Dispatchers.IO){api.adminUpsertById("store_delivery_settings",delivery,ss)}
            savedSections.add("Delivery")
            withContext(Dispatchers.IO){api.adminUpsertById("store_payment_settings",payment,ss)}
            savedSections.add("Payment")
-           withContext(Dispatchers.IO){api.adminUpsertById("store_site_theme",themeRow,ss)}
-           savedSections.add("Theme")
            message="All store settings saved successfully."
            loadAll(ss)
           }catch(ex:Exception){
