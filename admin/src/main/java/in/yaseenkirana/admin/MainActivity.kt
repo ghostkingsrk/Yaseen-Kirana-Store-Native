@@ -1140,7 +1140,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
            val timestamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
             fun putIfChanged(patch:JSONObject, current:JSONObject, key:String, value:Any) {
              val old=current.opt(key)
-             if(old==null || old.toString()!=value.toString()) patch.put(key,value)
+             val same=when {
+              old==null -> false
+              old===JSONObject.NULL && value===JSONObject.NULL -> true
+              old is Number && value is Number -> old.toDouble()==value.toDouble()
+              else -> old.toString()==value.toString()
+             }
+             if(!same) patch.put(key,value)
             }
             // Compare against the latest server row and send only fields the admin changed.
             val currentShop=withContext(Dispatchers.IO){api.adminTable("store_shop_control","*",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
