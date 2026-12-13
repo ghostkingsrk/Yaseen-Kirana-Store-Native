@@ -1098,7 +1098,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     .append("Date: ").append(order.optString("created_at")).append("\\n")
                                     .append("Customer: ").append(order.optString("customer_name")).append(" • ").append(customerMobile).append("\\n")
                                     .append("Type: ").append(order.optString("order_type")).append("\\n")
-                                if (order.optString("order_type") == "pickup") pdf.append("Pickup: ").append(order.optString("pickup_time")).append("\\n") else pdf.append("Address: ").append(order.optString("delivery_address")).append("\\n")
+                                if (order.optString("order_type") == "pickup") pdf.append("Pickup: ").append(order.optString("pickup_time")).append("\\n") else { pdf.append("Address: ").append(order.optString("delivery_address")).append("\\n");if(order.optString("delivery_slot_label").isNotBlank())pdf.append("Delivery slot: ").append(order.optString("delivery_slot_label")).append("\\n") }
                                 pdf.append("\\nITEMS\\n")
                                 for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; pdf.append(line.optString("product_name")).append(" x ").append(line.optString("quantity")).append(" = Rs. ").append(line.optString("line_total")).append("\\n") }
                                 pdf.append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you for shopping with us!")
