@@ -127,8 +127,9 @@ class StoreApi {
  }
  fun adminUpdateComplaint(id:String,status:String,note:String,session:StoreSession)=
   JSONObject(call("functions/v1/store-complaints",session.accessToken,"POST",JSONObject().put("action","admin-update").put("id",id).put("status",status).put("admin_note",note).toString()))
- fun customerNotifications(mobile:String,action:String="list-customer",id:String?=null):JSONObject {
-  val payload=JSONObject().put("action",action).put("mobile",mobile).put("role","customer")
+ fun customerNotifications(mobile:String,accessKey:String,action:String="list-customer",id:String?=null):JSONObject {
+  require(mobile.filter(Char::isDigit).length in 10..15 && accessKey.length >= 32) { "Customer device access key missing. My Orders refresh karein." }
+  val payload=JSONObject().put("action",action).put("mobile",mobile).put("access_key",accessKey).put("role","customer")
   if(id!=null) payload.put("id",id)
   return JSONObject(call("functions/v1/store-notifications",method="POST",body=payload.toString()))
  }
