@@ -301,6 +301,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else if (!initialFeedbackId.isNullOrBlank()) 5 else 0) }
     var wishlistOnly by remember { mutableStateOf(false) }
+    var moreActionsExpanded by remember { mutableStateOf(false) }
     val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             query = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
@@ -1100,14 +1101,19 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 onClick = { activeTab = 3 },
                 modifier = Modifier.semantics { contentDescription = "Cart, " + cartCount + " items" }
             ) { Text("🛒") }
-            IconButton(
-                onClick = { feedbackName = customerName; feedbackType = "service"; feedbackRating = 5; feedbackText = ""; feedbackOrderId = ""; showFeedbackDialog = true },
-                modifier = Modifier.semantics { contentDescription = "Share feedback" }
-            ) { Text("★") }
-            IconButton(
-                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." } },
-                modifier = Modifier.semantics { contentDescription = "WhatsApp support" }
-            ) { Text("☏") }
+            Box {
+                IconButton(onClick = { moreActionsExpanded = true }, modifier = Modifier.semantics { contentDescription = "More store options" }) { Text("⋮") }
+                DropdownMenu(expanded = moreActionsExpanded, onDismissRequest = { moreActionsExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Share feedback") }, onClick = {
+                        moreActionsExpanded = false
+                        feedbackName = customerName; feedbackType = "service"; feedbackRating = 5; feedbackText = ""; feedbackOrderId = ""; showFeedbackDialog = true
+                    }, leadingIcon = { Text("★") })
+                    DropdownMenuItem(text = { Text("WhatsApp support") }, onClick = {
+                        moreActionsExpanded = false
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." }
+                    }, leadingIcon = { Text("☏") })
+                }
+            }
         }) },
         bottomBar = {
             NavigationBar {
@@ -1251,7 +1257,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         if (photoMatchIds != null && !photoSearchBusy) TextButton(onClick = { photoMatchIds = null; photoSearchMessage = "" }) { Text("Clear photo") }
                     }
                 }
-                item { Text(info, style = MaterialTheme.typography.bodySmall) }
+                if (info.isNotBlank()) item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 }
             }
             2 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1641,7 +1647,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         OutlinedTextField(query, { query = it }, Modifier.weight(1f), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true)
                         OutlinedButton(enabled = !photoSearchBusy && products.isNotEmpty(), onClick = { photoSearchLauncher.launch("image/*") }) {
-                            Text(if (photoSearchBusy) "…" else "📷")
+                            if (photoSearchBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("📷")
                         }
                         OutlinedButton(onClick = {
                             val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
