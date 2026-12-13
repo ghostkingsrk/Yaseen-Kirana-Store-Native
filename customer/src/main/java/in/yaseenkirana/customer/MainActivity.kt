@@ -1710,13 +1710,13 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         AsyncImage(model = campaign.imageUrl, contentDescription = campaign.title, modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                     } else {
                                         Box(Modifier.fillMaxWidth().height(112.dp).padding(12.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                            Text("✨  \${campaign.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                            Text("✨  ${campaign.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                         }
                                     }
                                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(campaign.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         campaign.subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                        Text("Special picks • \${campaign.startDate} to \${campaign.endDate}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                        Text("Special picks • ${campaign.startDate} to ${campaign.endDate}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                                         val campaignProducts = products.filter { it.id in campaign.productIds && it.available }
                                         if (campaignProducts.isNotEmpty()) {
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
