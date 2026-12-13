@@ -288,13 +288,27 @@ class StoreApi {
   JSONObject(call("rest/v1/rpc/submit_store_customer_feedback",method="POST",body=JSONObject().put("p_customer_name",name).put("p_customer_mobile",if(mobile.isBlank()) JSONObject.NULL else mobile).put("p_feedback_type",type).put("p_rating",rating).put("p_message",message).put("p_order_id",orderId?:JSONObject.NULL).toString()))
 
 
- fun searchProductsByPhoto(imageBase64:String,products:List<StoreProduct>):List<StorePhotoMatch> {
+ fun searchProductsByPhoto(imageBase64:String,products:List<StoreProduct>,categories:List<StoreCategory>):List<StorePhotoMatch> {
+  require(imageBase64.isNotBlank()) { "Photo missing hai. Dobara select karein." }
+  val categoryNames=categories.associate { it.id to (it.nameHi.ifBlank { it.nameEn }) }
   val catalogue=JSONArray()
-  products.take(250).forEach { p->catalogue.put(JSONObject().put("id",p.id).put("name_en",p.nameEn).put("name_hi",p.nameHi).put("brand",p.brand?: "").put("category","").put("keywords",JSONArray())) }
+  products.filter { it.available }.take(250).forEach { p->
+   val keywords=p.searchKeywords.orEmpty().split(Regex("[,;|\\s]+")).map { it.trim() }.filter { it.isNotBlank() }.distinct().take(12)
+   catalogue.put(JSONObject()
+    .put("id",p.id)
+    .put("name_en",p.nameEn.take(100))
+    .put("name_hi",p.nameHi.take(100))
+    .put("brand",p.brand.orEmpty().take(80))
+    .put("category",categoryNames[p.categoryId].orEmpty().take(80))
+    .put("keywords",JSONArray(keywords.map { it.take(40) })))
+  }
+  if(catalogue.length()==0) throw IOException("Abhi koi available product photo se match karne ke liye nahi hai.")
   val payload=JSONObject().put("image_base64",imageBase64).put("mime_type","image/jpeg").put("products",catalogue)
   val result=JSONObject(call("functions/v1/store-photo-search",method="POST",body=payload.toString()))
   val matches=result.optJSONArray("matches")?:JSONArray()
-  return (0 until matches.length()).mapNotNull { i->matches.optJSONObject(i)?.let{o->StorePhotoMatch(o.optString("product_id"),o.optDouble("confidence"),o.optString("reason"))} }
+  return (0 until matches.length()).mapNotNull { i->matches.optJSONObject(i)?.let{o->
+   StorePhotoMatch(o.optString("product_id"),o.optDouble("confidence").coerceIn(0.0,1.0),o.optString("reason").take(160))
+  }}.filter { match -> products.any { it.id==match.productId && it.available } }.sortedByDescending { it.confidence }.take(6)
  }
 
  fun adminUpsertSettings(table:String,body:JSONObject,session:StoreSession):JSONObject {
