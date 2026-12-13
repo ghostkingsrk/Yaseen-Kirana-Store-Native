@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.os.Bundle
 import androidx.compose.animation.animateContentSize
@@ -149,10 +150,39 @@ data class MonthlyRationItem(val productId: String, val optionId: String?, val q
 data class CustomerCartLine(val key: String, val product: StoreProduct, val optionId: String?, val customWeightGrams: Int?, val quantity: Int)
 
 class MainActivity : ComponentActivity() {
-    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    private var showNotificationHelp by mutableStateOf(false)
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        if (Build.VERSION.SDK_INT >= 33 && results[Manifest.permission.POST_NOTIFICATIONS] == false) {
+            showNotificationHelp = true
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { StoreTheme { StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) } } }
+        setContent {
+            StoreTheme {
+                Box(Modifier.fillMaxSize()) {
+                    StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) }
+                    if (showNotificationHelp) {
+                        AlertDialog(
+                            onDismissRequest = { showNotificationHelp = false },
+                            title = { Text("Notifications band hain") },
+                            text = { Text("Order updates aur store notifications paane ke liye Yaseen Kirana Store ki notification permission Settings mein allow karein.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showNotificationHelp = false
+                                    runCatching {
+                                        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                                    }.onFailure {
+                                        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
+                                    }
+                                }) { Text("Settings kholen") }
+                            },
+                            dismissButton = { TextButton(onClick = { showNotificationHelp = false }) { Text("Abhi nahi") } }
+                        )
+                    }
+                }
+            }
+        }
         val prefs = getSharedPreferences("customer_permissions", MODE_PRIVATE)
         if (!prefs.getBoolean("requested_v1", false)) {
             prefs.edit().putBoolean("requested_v1", true).apply()
