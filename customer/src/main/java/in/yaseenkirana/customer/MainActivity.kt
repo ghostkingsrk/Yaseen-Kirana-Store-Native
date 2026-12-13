@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.yaseen.kirana.core.*
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -942,7 +943,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             if (mobileForPush.length in 10..15) {
                                 try {
                                     val token = withContext(Dispatchers.IO) {
-                                        FirebaseMessaging.getInstance().token.get(20, java.util.concurrent.TimeUnit.SECONDS)
+                                        Tasks.await(FirebaseMessaging.getInstance().token, 20, java.util.concurrent.TimeUnit.SECONDS)
                                     }
                                     val registration = withContext(Dispatchers.IO) {
                                         StoreApi().registerFcmToken(token, role = "customer",
