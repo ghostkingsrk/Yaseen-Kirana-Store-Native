@@ -1211,11 +1211,15 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
             listOf("upi_enabled","upi_id","payee_name").forEach{key->putIfChanged(paymentPatch,currentPayment,key,paymentValues.get(key))}
             if(paymentPatch.length()>0){paymentPatch.put("id",1).put("updated_at",timestamp);withContext(Dispatchers.IO){api.adminUpsertById("store_payment_settings",paymentPatch,ss)};savedSections.add("Payment")}
 
-            val themeValues=JSONObject().put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim())
-             .put("mode",themeMode).put("pattern",themePattern).put("card",themeCard).put("button",themeButton).put("font",themeFont.trim())
-             .put("headerTagline",headerTagline.trim()).put("headerTaglineEnabled",headerTaglineEnabled)
-             .put("headerNote",headerNote.trim()).put("headerNoteEnabled",headerNoteEnabled)
-             .put("homeIntroEyebrow",homeIntroEyebrow.trim()).put("homeIntroTitle",modifier=Modifier.fillMaxWidth()){
+            if(savedSections.isEmpty())message="Koi nayi change nahi mili. Existing settings bilkul waise hi rakhi gayi hain."
+            else message="Only changed settings saved: ${savedSections.joinToString()}."
+            loadAll(ss)
+          }catch(ex:Exception){
+           message=if(savedSections.isEmpty())"Settings save failed: ${ex.message?: "Please check connection and retry."}" else "Partially saved: ${savedSections.joinToString()}. Remaining settings failed: ${ex.message?: "Please retry."}"
+          }finally{busy=false}
+         }
+        }
+       },modifier=Modifier.fillMaxWidth()){
         Text(if(busy)"Saving settings..." else "Save Store Settings")
        }
       }
