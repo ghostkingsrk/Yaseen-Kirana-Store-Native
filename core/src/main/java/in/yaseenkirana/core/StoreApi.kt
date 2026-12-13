@@ -2,6 +2,8 @@ package com.yaseen.kirana.core
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.util.Base64
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -335,9 +337,13 @@ class StoreApi {
   if(bounds.outWidth<=0 || bounds.outHeight<=0)throw IOException("Catalogue product photo decode nahi hui.")
   var sample=1
   while(maxOf(bounds.outWidth,bounds.outHeight)/sample>768)sample*=2
-  val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
+  val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.ARGB_8888 }
   var bitmap=BitmapFactory.decodeByteArray(original,0,original.size,options)
     ?:throw IOException("Catalogue product photo decode nahi hui.")
+  val whiteBackground=Bitmap.createBitmap(bitmap.width,bitmap.height,Bitmap.Config.ARGB_8888)
+  Canvas(whiteBackground).apply { drawColor(Color.WHITE); drawBitmap(bitmap,0f,0f,null) }
+  bitmap.recycle()
+  bitmap=whiteBackground
   if(maxOf(bitmap.width,bitmap.height)>512) {
    val scale=512.0/maxOf(bitmap.width,bitmap.height)
    val scaled=Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt().coerceAtLeast(1),(bitmap.height*scale).toInt().coerceAtLeast(1),true)
@@ -349,7 +355,7 @@ class StoreApi {
    output.toByteArray()
   }
   if(compressed.size>60_000) {
-   val scale=384.0/maxOf(bitmap.width,bitmap.height)
+   val scale=minOf(1.0,384.0/maxOf(bitmap.width,bitmap.height))
    val smaller=Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt().coerceAtLeast(1),(bitmap.height*scale).toInt().coerceAtLeast(1),true)
    if(smaller!==bitmap)bitmap.recycle()
    bitmap=smaller
