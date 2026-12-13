@@ -505,7 +505,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),visualTransformation=if(passwordVisible)androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),trailingIcon={TextButton(onClick={passwordVisible=!passwordVisible}){Text(if(passwordVisible)"Hide" else "Show")}})
    Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};secureSessionPrefs.edit().putString("refresh_token",s.refreshToken).apply();session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth().padding(top=14.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
-   Text(message,Modifier.padding(top=12.dp),color=MaterialTheme.colorScheme.error)
+   Text(message,Modifier.padding(top=12.dp),color=if(message=="Authorized admin account se login karein.")MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
    if(canRetrySessionRestore)TextButton(onClick={sessionRestoring=true;sessionRestoreAttempt++},enabled=!busy){Text("Retry saved admin login")}
   }
  }else{
