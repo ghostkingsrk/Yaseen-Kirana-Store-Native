@@ -625,7 +625,16 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       }) { p ->
        ElevatedCard(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(12.dp), verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+          if (p.optString("image_url").isNotBlank() && p.optString("image_url") != "null") {
+           Surface(Modifier.size(68.dp), shape=RoundedCornerShape(14.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
+            AsyncImage(model=p.optString("image_url"), contentDescription=p.optString("name_hi").ifBlank{p.optString("name_en")}, modifier=Modifier.fillMaxSize(), contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+           }
+          } else {
+           Surface(Modifier.size(68.dp), shape=RoundedCornerShape(14.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
+            Box(contentAlignment=androidx.compose.ui.Alignment.Center) { Text("📦",style=MaterialTheme.typography.headlineSmall) }
+           }
+          }
           Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
            Text(p.optString("name_hi").ifBlank { p.optString("name_en") }, fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleMedium)
            Text("₹${p.optString("price")}  •  Stock ${p.optString("stock_qty")} ${p.optString("unit")}", style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
