@@ -1,7 +1,7 @@
 # Yaseen Kirana Store — Native Kotlin Feature Parity
 
 Baseline: `main` branch of this native repository, compared against the current customer and admin website source.
-Working branch: `kotlin-feature-parity`.
+Working branch: `main` only. Do not create or switch to feature branches.
 Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared Supabase backend, native Firebase Cloud Messaging. Delivery operations remain inside Admin.
 
 ## Customer app
@@ -236,3 +236,14 @@ Architecture: Kotlin + Jetpack Compose, separate Customer and Admin APKs, shared
 - Theme Studio now displays a live preview of primary/accent/background colours and selected light/dark mode, and validates all three HEX values before save.
 - Customer Directory remains derived from order history because the current website/native data model does not provide a separate all-customers directory source; it shows distinct mobiles, names, order count, spend and order history.
 - Both APKs advanced to versionName 1.2.4 / versionCode 25. Build and device verification pending.
+
+
+## 2026-12-13 — Main-only challenge verification
+- All ongoing native work is committed to `main`; the repository currently has only the `main` branch.
+- Customer and Admin FCM exact-target routing now forwards order, feedback and product identifiers on cold and warm notification launches. Native release workflow #813 passed all compile, signing, package/version, Firebase service, artifact upload and public-release steps.
+- Signed release: Android v1.2.8, versionCode 29. Public assets: `admin-release.apk` and `customer-release.apk`.
+- Website main workflow #31 passed after the matching FCM payload change; website FCM Edge Function is active at version 16. Photo Search V2 is active at version 1.
+- Photo Search V2 compares actual customer/catalogue images, batches catalogue photos in groups of 12, handles up to 250 photo-bearing products per request, and applies a visual confidence threshold. Customer APK source includes result auto-scroll; device verification remains separate.
+- Supabase production migration history includes the current feature migrations through photo-search rate limiting, admin function search-path hardening and overlapping RLS policy consolidation. Project status is ACTIVE_HEALTHY and the Health advisor reports no issues.
+- Security review confirms exposed customer RPCs are intentional public customer flows with validation; admin RPCs require authenticated admin membership; privileged functions use an empty search_path, while trigger-only functions are not executable by anon/authenticated. Supabase still reports Leaked Password Protection disabled; enable this in Auth password security settings before treating the security checklist as fully clear.
+- Remaining physical-device verification is reserved for the single final user test round. Festival image selection in Admin and the dedicated illustrated Festival Specials section in Customer, plus the reported APK Photo Search scroll refinement, remain explicit post-challenge polish tasks.
