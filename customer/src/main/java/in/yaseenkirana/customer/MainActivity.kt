@@ -309,6 +309,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     }
     val photoSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
+            photoMatchIds = null
             photoSearchBusy = true
             photoSearchMessage = "Photo ko samajh kar products match kiye ja rahe hain…"
             scope.launch {
@@ -1839,8 +1840,12 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        if (photoMatchIds != null) {
-                            Text(photoSearchMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        if (photoSearchMessage.isNotBlank()) {
+                            Text(
+                                photoSearchMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (photoSearchBusy) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
