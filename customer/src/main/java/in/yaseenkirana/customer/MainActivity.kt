@@ -217,6 +217,14 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else 0) }
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var feedbackName by remember { mutableStateOf("") }
+    var feedbackType by remember { mutableStateOf("service") }
+    var feedbackRating by remember { mutableIntStateOf(5) }
+    var feedbackText by remember { mutableStateOf("") }
+    var feedbackOrderId by remember { mutableStateOf("") }
+    var feedbackOrderMenu by remember { mutableStateOf(false) }
+    var feedbackBusy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var catalogError by remember { mutableStateOf(false) }
     var catalogRetry by remember { mutableIntStateOf(0) }
@@ -811,6 +819,66 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         )
     }
 
+
+    if (showFeedbackDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!feedbackBusy) showFeedbackDialog = false },
+            title = { Text("Share your feedback") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(feedbackName, { feedbackName = it.take(80) }, modifier = Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
+                    OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, modifier = Modifier.fillMaxWidth(), label = { Text("Mobile (optional)") }, singleLine = true)
+                    Text("Feedback about", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("service" to "Service", "delivery" to "Delivery", "product" to "Product").forEach { (value, label) ->
+                            FilterChip(selected = feedbackType == value, onClick = { feedbackType = value }, label = { Text(label) })
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("suggestion" to "Suggestion", "other" to "Other").forEach { (value, label) ->
+                            FilterChip(selected = feedbackType == value, onClick = { feedbackType = value }, label = { Text(label) })
+                        }
+                    }
+                    Text("Your rating", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (1..5).forEach { score -> TextButton(onClick = { feedbackRating = score }) { Text(if (score <= feedbackRating) "★" else "☆") } }
+                    }
+                    Box {
+                        OutlinedButton(onClick = { feedbackOrderMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            val selected = customerOrders.firstOrNull { it.optString("id") == feedbackOrderId }
+                            Text(selected?.let { "Order #\${it.optString("order_number")}" } ?: "General feedback (not linked to order)")
+                        }
+                        DropdownMenu(expanded = feedbackOrderMenu, onDismissRequest = { feedbackOrderMenu = false }) {
+                            DropdownMenuItem(text = { Text("General feedback") }, onClick = { feedbackOrderId = ""; feedbackOrderMenu = false })
+                            customerOrders.forEach { order ->
+                                DropdownMenuItem(text = { Text("Order #\${order.optString("order_number")}") }, onClick = { feedbackOrderId = order.optString("id"); feedbackOrderMenu = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(feedbackText, { feedbackText = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Tell us about your experience") }, supportingText = { Text("\${feedbackText.length}/1000") }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !feedbackBusy && feedbackName.trim().length in 2..80 && feedbackText.trim().length in 3..1000, onClick = {
+                    feedbackBusy = true
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) {
+                                api.submitFeedback(feedbackName.trim(), customerMobile.filter(Char::isDigit), feedbackType, feedbackRating, feedbackText.trim(), feedbackOrderId.takeIf { it.isNotBlank() })
+                            }
+                            if (!result.optBoolean("ok")) throw IOException("Feedback server ne confirm nahi kiya.")
+                            info = "Thank you! Aapka feedback submit ho gaya."
+                            showFeedbackDialog = false
+                        } catch (e: Exception) {
+                            info = e.message ?: "Feedback submit nahi hua. Dobara try karein."
+                        } finally { feedbackBusy = false }
+                    }
+                }) { Text(if (feedbackBusy) "Submitting…" else "Submit feedback") }
+            },
+            dismissButton = { TextButton(enabled = !feedbackBusy, onClick = { showFeedbackDialog = false }) { Text("Cancel") } }
+        )
+    }
+
     Scaffold(
         topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = {
             IconButton(
@@ -829,6 +897,10 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 onClick = { activeTab = 3 },
                 modifier = Modifier.semantics { contentDescription = "Cart, " + cartCount + " items" }
             ) { Text("🛒") }
+            IconButton(
+                onClick = { feedbackName = customerName; feedbackType = "service"; feedbackRating = 5; feedbackText = ""; feedbackOrderId = ""; showFeedbackDialog = true },
+                modifier = Modifier.semantics { contentDescription = "Share feedback" }
+            ) { Text("★") }
             IconButton(
                 onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." } },
                 modifier = Modifier.semantics { contentDescription = "WhatsApp support" }
