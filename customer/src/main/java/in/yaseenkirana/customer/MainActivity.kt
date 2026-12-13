@@ -30,6 +30,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -215,6 +217,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var photoMatchIds by remember { mutableStateOf<Set<String>?>(null) }
     var photoSearchBusy by remember { mutableStateOf(false) }
     var photoSearchMessage by remember { mutableStateOf("") }
+    val photoResultsRequester = remember { BringIntoViewRequester() }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else 0) }
     var wishlistOnly by remember { mutableStateOf(false) }
@@ -269,6 +272,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     photoSearchBusy = false
                 }
             }
+        }
+    }
+    LaunchedEffect(photoMatchIds) {
+        if (photoMatchIds != null) {
+            delay(180)
+            photoResultsRequester.bringIntoView()
         }
     }
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
@@ -1623,7 +1632,28 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                         Text(categories.firstOrNull { it.id == selectedCategory }?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Category products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         TextButton(onClick = { selectedCategory = null }) { Text("Clear") }
                     }
-                } else item { Text("Popular Products", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                } else item {
+                    Column(
+                        Modifier.fillMaxWidth().bringIntoViewRequester(photoResultsRequester),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            when {
+                                photoMatchIds != null -> "Photo Search Results"
+                                query.isNotBlank() -> "Search Results"
+                                else -> "Popular Products"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (photoMatchIds != null) {
+                            Text(photoSearchMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
+                }
+                if (photoMatchIds != null && filtered.isEmpty()) item {
+                    Text("Is photo se koi matching available catalogue product nahi mila.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
                 items(filtered, key = { it.id }) { p ->
                     ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
