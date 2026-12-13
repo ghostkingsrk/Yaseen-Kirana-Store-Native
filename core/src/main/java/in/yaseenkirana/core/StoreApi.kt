@@ -299,7 +299,7 @@ class StoreApi {
     .put("name_en",p.nameEn.take(100))
     .put("name_hi",p.nameHi.take(100))
     .put("brand",p.brand.orEmpty().take(80))
-    .put("category",categoryNames[p.categoryId].orEmpty().take(80))
+    .put("category",p.categoryId?.let { categoryNames[it] }.orEmpty().take(80))
     .put("keywords",JSONArray(keywords.map { it.take(40) })))
   }
   if(catalogue.length()==0) throw IOException("Abhi koi available product photo se match karne ke liye nahi hai.")

@@ -258,7 +258,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     photoSearchMessage = if (photoMatchIds.isNullOrEmpty()) {
                         "Is photo se milta-julta product catalogue mein nahi mila."
                     } else {
-                        "Photo se \${photoMatchIds!!.size} matching product(s) mile."
+                        "Photo se " + photoMatchIds!!.size + " matching product(s) mile."
                     }
                 } catch (e: Exception) {
                     photoSearchMessage = e.message?.take(180) ?: "Photo search abhi available nahi hai. Dobara try karein."
