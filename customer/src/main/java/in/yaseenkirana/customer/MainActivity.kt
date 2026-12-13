@@ -1870,7 +1870,11 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Text("★ ${"%.1f".format(Locale.US, averageRating)} • ${productReviews.size} customer review(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                             val inStock = p.available && p.stockQty > 0.0
-                            Text("Stock: ${p.stockQty} ${p.unit} • Cart mein bacha: ${(p.stockQty - cartStockUsed(p.id)).coerceAtLeast(0.0)} ${p.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            if (!inStock) {
+                                 Text("Abhi stock mein nahi hai", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                             } else if ((p.stockQty - cartStockUsed(p.id)) in 0.0..5.0) {
+                                 Text("Limited stock available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                             }
                             val weightRule = productPricing[p.id]
                             val chosenGrams = customWeights[p.id]?.toIntOrNull() ?: weightRule?.minGrams ?: 100
                             val maximumGrams = weightRule?.maxGrams
