@@ -2017,7 +2017,69 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }, modifier = Modifier.fillMaxWidth()) { Text("Update selected saved address") }
                         }
                     } else {
-                        OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
+                        if (!deliverySlotEnabled) {
+                            OutlinedTextField(pickupTime, { pickupTime = it }, Modifier.fillMaxWidth(), label = { Text("Pickup arrival time") }, singleLine = true)
+                        }
+                    }
+                    if (slotLoading) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Text(" Available time slots load ho rahe hain…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else if (slotError.isNotBlank()) {
+                        Text(slotError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            scope.launch {
+                                slotLoading = true
+                                slotError = ""
+                                try {
+                                    val result = withContext(Dispatchers.IO) { api.availableSlots(orderType) }
+                                    slotAvailability = result
+                                    if (selectedDeliverySlotId !in result.slots.map { it.id }) selectedDeliverySlotId = null
+                                } catch (e: Exception) { slotError = e.message ?: "Slots load nahi hue." }
+                                finally { slotLoading = false }
+                            }
+                        }) { Text("Retry time slots") }
+                    } else if (deliverySlotEnabled) {
+                        Text("Choose " + if (orderType == "pickup") "pickup" else "delivery" + " time slot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        val slots = slotAvailability?.slots.orEmpty()
+                        if (slots.isEmpty()) {
+                            Text("Abhi koi time slot available nahi hai. Baad mein try karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            slots.forEach { slot ->
+                                FilterChip(
+                                    selected = selectedDeliverySlotId == slot.id,
+                                    onClick = { selectedDeliverySlotId = slot.id },
+                                    label = { Text(slot.displayLabel()) }
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Packing preferences (optional)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(keepItemsTogether, { keepItemsTogether = it })
+                                Text("Keep items together")
+                            }
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(separateHeavyLight, { separateHeavyLight = it })
+                                Text("Separate heavy and light items")
+                            }
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(cleaningAwayFromFood, { cleaningAwayFromFood = it })
+                                Text("Keep cleaning products away from food")
+                            }
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(lessPlastic, { lessPlastic = it })
+                                Text("Use less plastic")
+                            }
+                            OutlinedTextField(packingNote, { if (it.length <= 300) packingNote = it }, Modifier.fillMaxWidth(), label = { Text("Packing note (optional)") }, supportingText = { Text(packingNote.length.toString() + "/300") }, minLines = 1)
+                        }
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
