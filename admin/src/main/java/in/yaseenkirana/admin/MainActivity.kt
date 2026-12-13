@@ -1080,6 +1080,44 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          }
         }
        }
+       item{
+        Button(enabled=!busy,onClick={
+         val ss=session
+         val hexPattern=Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
+         if(!hexPattern.matches(themePrimary.trim())||!hexPattern.matches(themeAccent.trim())||!hexPattern.matches(themeBackground.trim())){
+          message="Theme colours valid HEX format mein dein, jaise #173D32."
+         }else if(ss==null){
+          message="Admin session nahi mila. Dobara login karein."
+         }else scope.launch{
+          busy=true
+          try{
+           val stamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+           val themeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}.optJSONObject(0)
+            ?:throw IllegalStateException("Website theme row nahi mila. Save nahi hua.")
+           val mergedTheme=themeRow.optJSONObject("theme")?.let{JSONObject(it.toString())}?:JSONObject()
+           val values=JSONObject()
+            .put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim())
+            .put("mode",themeMode).put("pattern",themePattern).put("card",themeCard).put("button",themeButton).put("font",themeFont.trim())
+            .put("headerTagline",headerTagline.trim()).put("headerTaglineEnabled",headerTaglineEnabled)
+            .put("headerNote",headerNote.trim()).put("headerNoteEnabled",headerNoteEnabled)
+            .put("homeIntroEyebrow",homeIntroEyebrow.trim()).put("homeIntroTitle",homeIntroTitle.trim())
+            .put("homeIntroDescription",homeIntroDescription.trim()).put("homeIntroEnabled",homeIntroEnabled)
+           val keys=values.keys()
+           while(keys.hasNext()){val key=keys.next();mergedTheme.put(key,values.get(key))}
+           withContext(Dispatchers.IO){api.adminPatch("store_site_theme","1",JSONObject().put("theme",mergedTheme).put("updated_at",stamp),ss)}
+           val check=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?.optJSONObject("theme")
+             ?:throw IllegalStateException("Save ke baad website theme verify nahi ho paya.")
+           val verifyKeys=values.keys()
+           while(verifyKeys.hasNext()){val key=verifyKeys.next();if(!check.has(key)||check.opt(key).toString()!=values.opt(key).toString())throw IllegalStateException("Theme field '$key' database mein verify nahi hua.")}
+           message="Header text aur Homepage Intro Banner settings successfully saved."
+           loadAll(ss)
+          }catch(e:Exception){message="Website Theme save failed: ${e.message?: "Please retry."}"}
+          finally{busy=false}
+         }
+        },modifier=Modifier.fillMaxWidth()){
+         Text(if(busy)"Saving website theme..." else "Save Website Theme & Header")
+        }
+       }
        item{Divider()}
       item{Divider()}
       item{Text("Delivery & Payment",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
@@ -1125,7 +1163,6 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          holidayStart.isNotBlank()&&holidayStart.trim()>holidayEnd.trim() -> "Holiday start date, end date se pehle ya same honi chahiye."
          scheduleEnabled&&(!timePattern.matches(openingTime.trim())||!timePattern.matches(closingTime.trim())||openingTime.trim()>=closingTime.trim()) -> "Schedule ON hai: valid opening aur closing time dein; closing time opening ke baad honi chahiye."
          upiEnabled&&!Regex("^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$").matches(upiId.trim()) -> "UPI enabled hai: valid UPI ID enter karein, jaise name@bank."
-         !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themePrimary.trim()) || !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themeAccent.trim()) || !Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").matches(themeBackground.trim()) -> "Theme colours valid HEX format mein dein, jaise #173D32."
          upiEnabled&&payeeName.isBlank() -> "UPI enabled hai: UPI payee name khaali nahi ho sakta."
          else -> null
         }
@@ -1152,8 +1189,6 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
             val currentShop=withContext(Dispatchers.IO){api.adminTable("store_shop_control","*",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
             val currentDelivery=withContext(Dispatchers.IO){api.adminTable("store_delivery_settings","*",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
             val currentPayment=withContext(Dispatchers.IO){api.adminTable("store_payment_settings","*",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
-            val currentThemeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
-            val currentTheme=currentThemeRow.optJSONObject("theme")?.let{JSONObject(it.toString())}?:JSONObject()
 
             val shopValues=JSONObject().put("shop_open",shopOpen).put("shop_latitude",latitude!!).put("shop_longitude",longitude!!)
              .put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled)
@@ -1180,29 +1215,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
              .put("mode",themeMode).put("pattern",themePattern).put("card",themeCard).put("button",themeButton).put("font",themeFont.trim())
              .put("headerTagline",headerTagline.trim()).put("headerTaglineEnabled",headerTaglineEnabled)
              .put("headerNote",headerNote.trim()).put("headerNoteEnabled",headerNoteEnabled)
-             .put("homeIntroEyebrow",homeIntroEyebrow.trim()).put("homeIntroTitle",homeIntroTitle.trim())
-             .put("homeIntroDescription",homeIntroDescription.trim()).put("homeIntroEnabled",homeIntroEnabled)
-            val themePatch=JSONObject()
-            listOf("primary","accent","background","mode","pattern","card","button","font","headerTagline","headerTaglineEnabled","headerNote","headerNoteEnabled","homeIntroEyebrow","homeIntroTitle","homeIntroDescription","homeIntroEnabled").forEach{key->putIfChanged(themePatch,currentTheme,key,themeValues.get(key))}
-            if(themePatch.length()>0){
-             themePatch.keys().forEach{key->currentTheme.put(key,themePatch.get(key))}
-             val themeRow=JSONObject().put("id",1).put("theme",currentTheme).put("updated_at",timestamp)
-             withContext(Dispatchers.IO){api.adminUpsertById("store_site_theme",themeRow,ss)}
-             val savedThemeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}
-             val savedTheme=savedThemeRow.optJSONObject(0)?.optJSONObject("theme")?:throw IllegalStateException("Theme save could not be verified: saved row was not returned.")
-             val themeVerified=themePatch.keys().asSequence().all{key->savedTheme.has(key)&&savedTheme.opt(key).toString()==themePatch.opt(key).toString()}
-             if(!themeVerified)throw IllegalStateException("Changed theme settings did not match the saved server values. Please retry.")
-             savedSections.add("Theme")
-            }
-            if(savedSections.isEmpty())message="Koi nayi change nahi mili. Existing settings bilkul waise hi rakhi gayi hain."
-            else message="Only changed settings saved: ${savedSections.joinToString()}."
-            loadAll(ss)
-          }catch(ex:Exception){
-           message=if(savedSections.isEmpty())"Settings save failed: ${ex.message?: "Please check connection and retry."}" else "Partially saved: ${savedSections.joinToString()}. Remaining settings failed: ${ex.message?: "Please retry."}"
-          }finally{busy=false}
-         }
-        }
-       },modifier=Modifier.fillMaxWidth()){
+             .put("homeIntroEyebrow",homeIntroEyebrow.trim()).put("homeIntroTitle",modifier=Modifier.fillMaxWidth()){
         Text(if(busy)"Saving settings..." else "Save Store Settings")
        }
       }
