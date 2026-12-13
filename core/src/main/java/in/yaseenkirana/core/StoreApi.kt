@@ -1,5 +1,8 @@
 package com.yaseen.kirana.core
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -7,7 +10,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.URI
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 data class StoreSession(val accessToken:String,val refreshToken:String,val userId:String)
@@ -27,6 +34,7 @@ data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,v
 
 class StoreApi {
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(45,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
+ private val photoSearchHttp=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(135,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(140,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
  private val jsonType="application/json; charset=utf-8".toMediaType()
  private fun call(path:String,token:String?=null,method:String="GET",body:String?=null,prefer:String?=null):String {
   val b=Request.Builder().url("${StoreConfig.SUPABASE_URL}/$path").addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY).addHeader("Authorization","Bearer ${token?:StoreConfig.SUPABASE_PUBLISHABLE_KEY}").addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
@@ -308,30 +316,107 @@ class StoreApi {
   JSONObject(call("rest/v1/rpc/submit_store_customer_feedback",method="POST",body=JSONObject().put("p_customer_name",name).put("p_customer_mobile",if(mobile.isBlank()) JSONObject.NULL else mobile).put("p_feedback_type",type).put("p_rating",rating).put("p_message",message).put("p_order_id",orderId?:JSONObject.NULL).toString()))
 
 
+ private fun compressCataloguePhoto(url:String):String {
+  val imageUri=try { URI(url) } catch (_:Exception) { throw IOException("Catalogue product photo URL invalid hai.") }
+  val projectUri=URI(StoreConfig.SUPABASE_URL)
+  if(imageUri.scheme!=projectUri.scheme || imageUri.host!=projectUri.host ||
+    !imageUri.path.startsWith("/storage/v1/object/public/product-images/")) {
+   throw IOException("Catalogue product photo approved store bucket se nahi hai.")
+  }
+  val request=Request.Builder().url(url).get().build()
+  val original=photoSearchHttp.newCall(request).execute().use { response->
+   if(!response.isSuccessful)throw IOException("Catalogue ki ek product photo load nahi hui.")
+   val bytes=response.body?.bytes()?:throw IOException("Catalogue product photo empty hai.")
+   if(bytes.isEmpty() || bytes.size>12_000_000)throw IOException("Catalogue product photo size supported limit se badi hai.")
+   bytes
+  }
+  val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+  BitmapFactory.decodeByteArray(original,0,original.size,bounds)
+  if(bounds.outWidth<=0 || bounds.outHeight<=0)throw IOException("Catalogue product photo decode nahi hui.")
+  var sample=1
+  while(maxOf(bounds.outWidth,bounds.outHeight)/sample>768)sample*=2
+  val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
+  var bitmap=BitmapFactory.decodeByteArray(original,0,original.size,options)
+    ?:throw IOException("Catalogue product photo decode nahi hui.")
+  if(maxOf(bitmap.width,bitmap.height)>512) {
+   val scale=512.0/maxOf(bitmap.width,bitmap.height)
+   val scaled=Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt().coerceAtLeast(1),(bitmap.height*scale).toInt().coerceAtLeast(1),true)
+   if(scaled!==bitmap)bitmap.recycle()
+   bitmap=scaled
+  }
+  var compressed=ByteArrayOutputStream().use { output->
+   if(!bitmap.compress(Bitmap.CompressFormat.JPEG,62,output))throw IOException("Catalogue product photo compress nahi hui.")
+   output.toByteArray()
+  }
+  if(compressed.size>60_000) {
+   val scale=384.0/maxOf(bitmap.width,bitmap.height)
+   val smaller=Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt().coerceAtLeast(1),(bitmap.height*scale).toInt().coerceAtLeast(1),true)
+   if(smaller!==bitmap)bitmap.recycle()
+   bitmap=smaller
+   compressed=ByteArrayOutputStream().use { output->
+    if(!bitmap.compress(Bitmap.CompressFormat.JPEG,55,output))throw IOException("Catalogue product photo compress nahi hui.")
+    output.toByteArray()
+   }
+  }
+  bitmap.recycle()
+  if(compressed.isEmpty() || compressed.size>60_000)throw IOException("Catalogue product photo ko safe size mein compress nahi kiya ja saka.")
+  return Base64.encodeToString(compressed,Base64.NO_WRAP)
+ }
+
  fun searchProductsByPhoto(imageBase64:String,products:List<StoreProduct>,categories:List<StoreCategory>):List<StorePhotoMatch> {
   require(imageBase64.isNotBlank()) { "Photo missing hai. Dobara select karein." }
   val categoryNames=categories.associate { it.id to (it.nameHi.ifBlank { it.nameEn }) }
+  val photoProducts=products.filter { it.available && !it.imageUrl.isNullOrBlank() }.take(250)
+  if(photoProducts.isEmpty())throw IOException("Abhi koi available product photo se match karne ke liye nahi hai.")
+  val executor=Executors.newFixedThreadPool(4)
   val catalogue=JSONArray()
-  products.filter { it.available }.take(250).forEach { p->
-   val keywords=p.searchKeywords.orEmpty().split(Regex("[,;|\\s]+")).map { it.trim() }.filter { it.isNotBlank() }.distinct().take(12)
-   catalogue.put(JSONObject()
-    .put("id",p.id)
-    .put("name_en",p.nameEn.take(100))
-    .put("name_hi",p.nameHi.take(100))
-    .put("brand",p.brand.orEmpty().take(80))
-    .put("category",p.categoryId?.let { categoryNames[it] }.orEmpty().take(80))
-    .put("keywords",JSONArray(keywords.map { it.take(40) }))
-    .put("image_url",p.imageUrl.orEmpty().take(2048)))
+  try {
+   val futures=executor.invokeAll(photoProducts.map { product->
+    Callable { product to compressCataloguePhoto(product.imageUrl!!) }
+   })
+   futures.forEach { future->
+    val (p,photoBase64)=future.get()
+    val keywords=p.searchKeywords.orEmpty().split(Regex("[,;|\\s]+")).map { it.trim() }.filter { it.isNotBlank() }.distinct().take(12)
+    catalogue.put(JSONObject()
+     .put("id",p.id)
+     .put("name_en",p.nameEn.take(100))
+     .put("name_hi",p.nameHi.take(100))
+     .put("brand",p.brand.orEmpty().take(80))
+     .put("category",p.categoryId?.let { categoryNames[it] }.orEmpty().take(80))
+     .put("keywords",JSONArray(keywords.map { it.take(40) }))
+     .put("image_url",p.imageUrl.orEmpty().take(2048))
+     .put("image_base64",photoBase64))
+   }
+  } catch(e:Exception) {
+   val cause=e.cause
+   throw IOException(cause?.message?:e.message?:"Catalogue product photos prepare nahi ho paayi.")
+  } finally {
+   executor.shutdownNow()
   }
-  if(catalogue.length()==0) throw IOException("Abhi koi available product photo se match karne ke liye nahi hai.")
   val payload=JSONObject().put("image_base64",imageBase64).put("mime_type","image/jpeg").put("products",catalogue)
-  val result=JSONObject(call("functions/v1/store-photo-search",method="POST",body=payload.toString()))
+  val body=payload.toString()
+  if(body.toByteArray(Charsets.UTF_8).size>19_000_000)throw IOException("Catalogue photos ka combined size bahut bada hai. Admin ko product photos optimize karni hongi.")
+  val request=Request.Builder()
+   .url(StoreConfig.SUPABASE_URL.trimEnd('/')+"/functions/v1/store-photo-search")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer "+StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
+   .post(body.toRequestBody(jsonType))
+   .build()
+  val responseText=photoSearchHttp.newCall(request).execute().use { response->
+   val responseBody=response.body?.string().orEmpty()
+   if(!response.isSuccessful) {
+    val message=try { JSONObject(responseBody).optString("error") } catch (_:Exception) { "" }
+    throw IOException(message.ifBlank { "Photo search service "+response.code+": request fail ho gayi." })
+   }
+   responseBody
+  }
+  val result=JSONObject(responseText)
   val matches=result.optJSONArray("matches")?:JSONArray()
   return (0 until matches.length()).mapNotNull { i->matches.optJSONObject(i)?.let{o->
    StorePhotoMatch(o.optString("product_id"),o.optDouble("confidence").coerceIn(0.0,1.0),o.optString("reason").take(160))
   }}.filter { match -> products.any { it.id==match.productId && it.available } }.sortedByDescending { it.confidence }.take(6)
  }
-
  fun adminUpsertSettings(table:String,body:JSONObject,session:StoreSession):JSONObject {
   val response=call("rest/v1/$table?on_conflict=id",session.accessToken,"POST",body.toString(),"resolution=merge-duplicates,return=representation")
   val rows=JSONArray(response)
