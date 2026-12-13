@@ -218,6 +218,21 @@ class StoreApi {
  fun createCounterSaleSplit(clientBillId:String,name:String,mobile:String,notes:String,items:JSONArray,paymentBreakdown:JSONArray,previousBalance:Double,session:StoreSession)=adminRpc("create_counter_sale_split_with_balance",session,JSONObject().put("p_client_bill_id",clientBillId).put("p_customer_name",name).put("p_customer_mobile",mobile).put("p_notes",notes).put("p_items",items).put("p_payment_breakdown",paymentBreakdown).put("p_previous_balance",previousBalance))
  fun adminSalesReport(from:String,to:String,session:StoreSession)=
   adminRpc("admin_get_sales_report",session,JSONObject().put("p_from",from).put("p_to",to))
+ fun adminFestivalCampaigns(session:StoreSession):JSONArray =
+  adminTable("store_festival_campaigns","id,title,subtitle,image_url,start_date,end_date,is_active,sort_order,store_festival_campaign_products(product_id)",session,"&order=start_date.desc")
+
+ fun saveFestivalCampaign(session:StoreSession,campaignId:String?,title:String,subtitle:String,imageUrl:String,startDate:String,endDate:String,isActive:Boolean,sortOrder:Int,productIds:List<String>):JSONObject {
+  val ids=JSONArray();productIds.forEach{ids.put(it)}
+  val body=JSONObject().put("p_campaign_id",campaignId?.takeIf{it.isNotBlank()}?:JSONObject.NULL)
+   .put("p_title",title).put("p_subtitle",subtitle.ifBlank{JSONObject.NULL})
+   .put("p_image_url",imageUrl.ifBlank{JSONObject.NULL}).put("p_start_date",startDate)
+   .put("p_end_date",endDate).put("p_is_active",isActive).put("p_sort_order",sortOrder).put("p_product_ids",ids)
+  return adminRpc("admin_save_store_festival_campaign",session,body)
+ }
+
+ fun createWhatsAppOrder(session:StoreSession,payload:JSONObject):JSONObject =
+  adminRpc("admin_create_whatsapp_order",session,payload)
+
  fun adminTable(table:String,select:String,session:StoreSession,filter:String=""):JSONArray =
   JSONArray(call("rest/v1/$table?select=$select$filter",session.accessToken))
  fun upsertCounterBarcode(barcode:String,name:String,unit:String,price:Double,session:StoreSession):String =
