@@ -191,7 +191,32 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(requested.toTypedArray())
         }
     }
-    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); setContent { StoreTheme { StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) } } } }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        setContent {
+            StoreTheme {
+                Box(Modifier.fillMaxSize()) {
+                    StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) }
+                    if (showNotificationHelp) {
+                        AlertDialog(
+                            onDismissRequest = { showNotificationHelp = false },
+                            title = { Text("Notifications band hain") },
+                            text = { Text("Order updates aur store notifications paane ke liye Yaseen Kirana Store ki notification permission Settings mein allow karein.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showNotificationHelp = false
+                                    runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+                                        .onFailure { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) } }
+                                }) { Text("Settings kholen") }
+                            },
+                            dismissButton = { TextButton(onClick = { showNotificationHelp = false }) { Text("Abhi nahi") } }
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     override fun onResume() {
         super.onResume()
