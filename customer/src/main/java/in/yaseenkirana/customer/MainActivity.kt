@@ -2041,7 +2041,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             }
                         }) { Text("Retry time slots") }
                     } else if (deliverySlotEnabled) {
-                        Text("Choose " + if (orderType == "pickup") "pickup" else "delivery" + " time slot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Choose " + (if (orderType == "pickup") "pickup" else "delivery") + " time slot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         val slots = slotAvailability?.slots.orEmpty()
                         if (slots.isEmpty()) {
                             Text("Abhi koi time slot available nahi hai. Baad mein try karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -2139,7 +2139,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     if (cleanName.isBlank()) { checkoutMessage = "Customer name enter karein."; return@Button }
                     if (cleanMobile.length != 10) { checkoutMessage = "Valid 10-digit mobile number enter karein."; return@Button }
                     if (orderType == "home_delivery" && deliveryAddress.trim().isBlank()) { checkoutMessage = "Home delivery ke liye address zaroori hai."; return@Button }
-                    if (orderType == "pickup" && pickupTime.trim().isBlank()) { checkoutMessage = "Pickup ka expected time enter karein."; return@Button }
+                    if (orderType == "pickup" && !deliverySlotEnabled && pickupTime.trim().isBlank()) { checkoutMessage = "Pickup ka expected time enter karein."; return@Button }
+                    if (deliverySlotEnabled && selectedDeliverySlotId.isNullOrBlank()) { checkoutMessage = "Available time slot select karein."; return@Button }
+                    if (slotLoading) { checkoutMessage = "Time slots load hone ka wait karein."; return@Button }
                     prefs.edit().putString("mobile", cleanMobile).apply()
                     checkoutBusy = true
                     checkoutMessage = ""
@@ -2165,6 +2167,13 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 .put("p_offer_id", claimedOfferId ?: JSONObject.NULL)
                                 .put("p_customer_latitude", (selectedAddressLatitude ?: lastKnownCoordinates().first) ?: JSONObject.NULL)
                                 .put("p_customer_longitude", (selectedAddressLongitude ?: lastKnownCoordinates().second) ?: JSONObject.NULL)
+                                .put("p_packing_preference", JSONObject()
+                                    .put("keep_items_together", keepItemsTogether)
+                                    .put("separate_heavy_light", separateHeavyLight)
+                                    .put("cleaning_away_from_food", cleaningAwayFromFood)
+                                    .put("less_plastic", lessPlastic)
+                                    .put("note", packingNote.trim().ifBlank { JSONObject.NULL }))
+                                .put("p_delivery_slot_id", if (deliverySlotEnabled) selectedDeliverySlotId ?: JSONObject.NULL else JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
                                 val placed = api.placeOrder(payload)
                                 val orderId = placed.optString("order_id")
