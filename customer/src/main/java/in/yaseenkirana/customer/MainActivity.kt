@@ -638,7 +638,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             while (true) {
                 notificationsLoading = true
                 try {
-                    val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile) }
+                    val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, customerAccessKey) }
                     val rows = result.optJSONArray("notifications") ?: JSONArray()
                     customerNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                     notificationsUnread = result.optInt("unread", customerNotifications.count { !it.optBoolean("is_read") })
@@ -835,7 +835,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 notificationsLoading = true
                                 scope.launch {
                                     try {
-                                        val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile) }
+                                        val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, customerAccessKey) }
                                         val rows = result.optJSONArray("notifications") ?: JSONArray()
                                         customerNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                                         notificationsUnread = result.optInt("unread", customerNotifications.count { !it.optBoolean("is_read") })
@@ -868,7 +868,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     notificationsLoading = true
                                     scope.launch {
                                         try {
-                                            withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, "mark-read", notification.optString("id")) }
+                                            withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, customerAccessKey, "mark-read", notification.optString("id")) }
                                             customerNotifications = customerNotifications.map { if (it.optString("id") == notification.optString("id")) JSONObject(it.toString()).put("is_read", true) else it }
                                             notificationsUnread = (notificationsUnread - 1).coerceAtLeast(0)
                                         } catch (e: Exception) { notificationsMessage = e.message ?: "Mark read nahi hua." }
@@ -879,7 +879,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     notificationsLoading = true
                                     scope.launch {
                                         try {
-                                            withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, "delete", notification.optString("id")) }
+                                            withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, customerAccessKey, "delete", notification.optString("id")) }
                                             customerNotifications = customerNotifications.filterNot { it.optString("id") == notification.optString("id") }
                                             if (!isRead) notificationsUnread = (notificationsUnread - 1).coerceAtLeast(0)
                                             notificationsMessage = "Notification delete ho gayi."
