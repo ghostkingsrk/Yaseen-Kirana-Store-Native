@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-06
 Active repository: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native
-Active branch: `kotlin-feature-parity`
+Active branch: `main`
 
 ## Continue-work rules
 - Continue in this repository and branch only. Do not switch to a ZIP, the old Android repository, or the website repository unless a task explicitly requires it.
@@ -365,3 +365,15 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Step 7 additions: Admin Counter now saves a paginated PDF receipt through Android's document picker while retaining text sharing and offline idempotent queue. Unknown scanned barcodes prefill the Add Product SKU field. Theme Studio has a live colour/mode preview and strict HEX validation. Customer directory is intentionally order-history-derived because no separate directory source is present in the website/native data model.
 - Step 8 FCM review: Customer Android token registration is gated by verified order access proof; Admin tokens register after authenticated Admin session. Android messages are data-only/high priority and rendered by StoreMessagingService with order deep-link extras. New-order alerts go to Admin only; customer order notifications are sent after Admin status changes, not on initial received state. Customer and Admin order screens can open the relevant order from notification extras.
 - Both apps advanced to versionName 1.2.4 / versionCode 25. Current release run must pass signed APK build, signature, package/version, Firebase config and messaging-service manifest checks before the implementation batch is called build-complete. Physical device push tests remain necessary.
+
+
+## 2026-12-13 continuation — main-only workflow and Photo Search V2
+- Active development branch is `main`. The older branch name above has been corrected; do not switch to or create feature branches.
+- Native main commit `f0708af0e9e6c011120a1e0e41979b04d175183f` routes the Android visual photo search to the separate `store-photo-search-v2` endpoint. The legacy `store-photo-search` endpoint remains active for older app compatibility.
+- Native release workflow run `49061120512` / Build 798 completed successfully. Customer and Admin release variants compiled; the configured existing release key was used; APK signature, package IDs, version and Firebase service configuration checks passed; signed artifacts and public release assets were uploaded.
+- Release tag: `android-v1.2.6-build-798`; versionName `1.2.6`; versionCode `27`. APK assets: `customer-release.apk` and `admin-release.apk`.
+- Website main commit `f05a9ad47234b147c558d7b2445bcedc947f3116` routes storefront photo search to `store-photo-search-v2`. Its JavaScript syntax workflow run `49061113683` passed.
+- Supabase project `ijlakzfwilussjrrkpfr`: `store-photo-search-v2` ACTIVE version 1; legacy `store-photo-search` ACTIVE version 9; `yaseen-fcm` ACTIVE version 15.
+- Follow-up website fix committed on main: catalogue selection now filters for photo-bearing products before taking the first 250, so products without photos do not consume the comparison limit. Website syntax workflow for this follow-up must be checked before treating it as verified.
+- Visual Photo Search has not been end-to-end tested on a physical phone or live storefront. Native implementation currently compares only available products with image URLs; UI/requirements for surfacing out-of-stock visual matches still need review before claiming full out-of-stock handling.
+- Do not claim production deployment or device-level FCM delivery from CI/source checks. Keep user device testing for the final consolidated round after the approved development batches.
