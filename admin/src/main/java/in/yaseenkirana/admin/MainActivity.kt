@@ -1137,45 +1137,60 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           busy=true
           val savedSections=mutableListOf<String>()
           try{
-           val shop=JSONObject().put("shop_open",shopOpen).put("shop_latitude",latitude!!).put("shop_longitude",longitude!!).put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled).put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",normalizedPause?:JSONObject.NULL).put("opening_time",openingTime.trim()).put("closing_time",closingTime.trim()).put("extra_prep_minutes",prepMinutes!!).put("customer_notice",customerNotice).put("closed_message",closedMessage).put("holiday_start",if(holidayStart.isBlank())JSONObject.NULL else holidayStart.trim()).put("holiday_end",if(holidayEnd.isBlank())JSONObject.NULL else holidayEnd.trim())
-           val delivery=JSONObject().put("delivery_enabled",deliveryEnabled).put("delivery_charge",charge!!).put("free_delivery_minimum",freeMinimum!!).put("minimum_order_amount",minOrder?:JSONObject.NULL)
-           val payment=JSONObject().put("upi_enabled",upiEnabled).put("upi_id",upiId.trim()).put("payee_name",payeeName.trim())
            val timestamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
-           shop.put("id",1).put("updated_at",timestamp)
-           delivery.put("id",1).put("updated_at",timestamp)
-           payment.put("id",1).put("updated_at",timestamp)
-           val theme=withContext(Dispatchers.IO){
-            val existing=api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")
-            val merged=existing.optJSONObject(0)?.optJSONObject("theme")?.let{JSONObject(it.toString())}?:JSONObject()
-            merged.put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim()).put("mode",themeMode).put("pattern",themePattern).put("card",themeCard).put("button",themeButton).put("font",themeFont.trim()).put("headerTagline",headerTagline.trim()).put("headerTaglineEnabled",headerTaglineEnabled).put("headerNote",headerNote.trim()).put("headerNoteEnabled",headerNoteEnabled).put("homeIntroEyebrow",homeIntroEyebrow.trim()).put("homeIntroTitle",homeIntroTitle.trim()).put("homeIntroDescription",homeIntroDescription.trim()).put("homeIntroEnabled",homeIntroEnabled)
-            merged
-           }
-           val themeRow=JSONObject().put("id",1).put("theme",theme).put("updated_at",timestamp)
-           // Persist homepage/header theme first so unrelated Shop/Delivery/Payment
-           // failures cannot prevent these Customer homepage controls from saving.
-           withContext(Dispatchers.IO){api.adminUpsertById("store_site_theme",themeRow,ss)}
-           val savedThemeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}
-           val savedTheme=savedThemeRow.optJSONObject(0)?.optJSONObject("theme")
-               ?: throw IllegalStateException("Theme save could not be verified: saved row was not returned.")
-           val themeVerified=
-               savedTheme.has("headerTagline")&&savedTheme.optString("headerTagline")==headerTagline.trim()&&
-               savedTheme.has("headerTaglineEnabled")&&savedTheme.optBoolean("headerTaglineEnabled")==headerTaglineEnabled&&
-               savedTheme.has("headerNote")&&savedTheme.optString("headerNote")==headerNote.trim()&&
-               savedTheme.has("headerNoteEnabled")&&savedTheme.optBoolean("headerNoteEnabled")==headerNoteEnabled&&
-               savedTheme.has("homeIntroEyebrow")&&savedTheme.optString("homeIntroEyebrow")==homeIntroEyebrow.trim()&&
-               savedTheme.has("homeIntroTitle")&&savedTheme.optString("homeIntroTitle")==homeIntroTitle.trim()&&
-               savedTheme.has("homeIntroDescription")&&savedTheme.optString("homeIntroDescription")==homeIntroDescription.trim()&&
-               savedTheme.has("homeIntroEnabled")&&savedTheme.optBoolean("homeIntroEnabled")==homeIntroEnabled
-           if(!themeVerified) throw IllegalStateException("Header/homepage banner settings did not match the saved server values. Please retry.")
-           savedSections.add("Theme")
-           withContext(Dispatchers.IO){api.adminUpsertById("store_shop_control",shop,ss)}
-           savedSections.add("Shop")
-           withContext(Dispatchers.IO){api.adminUpsertById("store_delivery_settings",delivery,ss)}
-           savedSections.add("Delivery")
-           withContext(Dispatchers.IO){api.adminUpsertById("store_payment_settings",payment,ss)}
-           savedSections.add("Payment")
-           message="All store settings saved successfully."
-           loadAll(ss)
+            fun putIfChanged(patch:JSONObject, current:JSONObject, key:String, value:Any) {
+             val old=current.opt(key)
+             if(old==null || old.toString()!=value.toString()) patch.put(key,value)
+            }
+            // Compare against the latest server row and send only fields the admin changed.
+            val currentShop=withContext(Dispatchers.IO){api.adminTable("store_shop_control","*",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
+            val currentDelivery=withContext(Dispatchers.IO){api.adminTable("store_delivery_settings","*",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
+            val currentPayment=withContext(Dispatchers.IO){api.adminTable("store_payment_settings","*",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
+            val currentThemeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}.optJSONObject(0)?:JSONObject()
+            val currentTheme=currentThemeRow.optJSONObject("theme")?.let{JSONObject(it.toString())}?:JSONObject()
+
+            val shopValues=JSONObject().put("shop_open",shopOpen).put("shop_latitude",latitude!!).put("shop_longitude",longitude!!)
+             .put("delivery_orders_enabled",deliveryOrdersEnabled).put("pickup_orders_enabled",pickupOrdersEnabled)
+             .put("schedule_enabled",scheduleEnabled).put("busy_mode",busyMode).put("pause_until",normalizedPause?:JSONObject.NULL)
+             .put("opening_time",openingTime.trim()).put("closing_time",closingTime.trim()).put("extra_prep_minutes",prepMinutes!!)
+             .put("customer_notice",customerNotice).put("closed_message",closedMessage)
+             .put("holiday_start",if(holidayStart.isBlank())JSONObject.NULL else holidayStart.trim())
+             .put("holiday_end",if(holidayEnd.isBlank())JSONObject.NULL else holidayEnd.trim())
+            val shopPatch=JSONObject()
+            listOf("shop_open","shop_latitude","shop_longitude","delivery_orders_enabled","pickup_orders_enabled","schedule_enabled","busy_mode","pause_until","opening_time","closing_time","extra_prep_minutes","customer_notice","closed_message","holiday_start","holiday_end").forEach{key->putIfChanged(shopPatch,currentShop,key,shopValues.get(key))}
+            if(shopPatch.length()>0){shopPatch.put("id",1).put("updated_at",timestamp);withContext(Dispatchers.IO){api.adminUpsertById("store_shop_control",shopPatch,ss)};savedSections.add("Shop")}
+
+            val deliveryValues=JSONObject().put("delivery_enabled",deliveryEnabled).put("delivery_charge",charge!!).put("free_delivery_minimum",freeMinimum!!).put("minimum_order_amount",minOrder?:JSONObject.NULL)
+            val deliveryPatch=JSONObject()
+            listOf("delivery_enabled","delivery_charge","free_delivery_minimum","minimum_order_amount").forEach{key->putIfChanged(deliveryPatch,currentDelivery,key,deliveryValues.get(key))}
+            if(deliveryPatch.length()>0){deliveryPatch.put("id",1).put("updated_at",timestamp);withContext(Dispatchers.IO){api.adminUpsertById("store_delivery_settings",deliveryPatch,ss)};savedSections.add("Delivery")}
+
+            val paymentValues=JSONObject().put("upi_enabled",upiEnabled).put("upi_id",upiId.trim()).put("payee_name",payeeName.trim())
+            val paymentPatch=JSONObject()
+            listOf("upi_enabled","upi_id","payee_name").forEach{key->putIfChanged(paymentPatch,currentPayment,key,paymentValues.get(key))}
+            if(paymentPatch.length()>0){paymentPatch.put("id",1).put("updated_at",timestamp);withContext(Dispatchers.IO){api.adminUpsertById("store_payment_settings",paymentPatch,ss)};savedSections.add("Payment")}
+
+            val themeValues=JSONObject().put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim())
+             .put("mode",themeMode).put("pattern",themePattern).put("card",themeCard).put("button",themeButton).put("font",themeFont.trim())
+             .put("headerTagline",headerTagline.trim()).put("headerTaglineEnabled",headerTaglineEnabled)
+             .put("headerNote",headerNote.trim()).put("headerNoteEnabled",headerNoteEnabled)
+             .put("homeIntroEyebrow",homeIntroEyebrow.trim()).put("homeIntroTitle",homeIntroTitle.trim())
+             .put("homeIntroDescription",homeIntroDescription.trim()).put("homeIntroEnabled",homeIntroEnabled)
+            val themePatch=JSONObject()
+            listOf("primary","accent","background","mode","pattern","card","button","font","headerTagline","headerTaglineEnabled","headerNote","headerNoteEnabled","homeIntroEyebrow","homeIntroTitle","homeIntroDescription","homeIntroEnabled").forEach{key->putIfChanged(themePatch,currentTheme,key,themeValues.get(key))}
+            if(themePatch.length()>0){
+             themePatch.keys().forEach{key->currentTheme.put(key,themePatch.get(key))}
+             val themeRow=JSONObject().put("id",1).put("theme",currentTheme).put("updated_at",timestamp)
+             withContext(Dispatchers.IO){api.adminUpsertById("store_site_theme",themeRow,ss)}
+             val savedThemeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}
+             val savedTheme=savedThemeRow.optJSONObject(0)?.optJSONObject("theme")?:throw IllegalStateException("Theme save could not be verified: saved row was not returned.")
+             val themeVerified=themePatch.keys().asSequence().all{key->savedTheme.has(key)&&savedTheme.opt(key).toString()==themePatch.opt(key).toString()}
+             if(!themeVerified)throw IllegalStateException("Changed theme settings did not match the saved server values. Please retry.")
+             savedSections.add("Theme")
+            }
+            if(savedSections.isEmpty())message="Koi nayi change nahi mili. Existing settings bilkul waise hi rakhi gayi hain."
+            else message="Only changed settings saved: ${savedSections.joinToString()}."
+            loadAll(ss)
           }catch(ex:Exception){
            message=if(savedSections.isEmpty())"Settings save failed: ${ex.message?: "Please check connection and retry."}" else "Partially saved: ${savedSections.joinToString()}. Remaining settings failed: ${ex.message?: "Please retry."}"
           }finally{busy=false}
