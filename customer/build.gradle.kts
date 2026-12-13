@@ -3,11 +3,12 @@ val ks=System.getenv("ANDROID_KEYSTORE_PATH")
 android {
  namespace="com.yaseen.kirana.customer"; compileSdk=35
  defaultConfig { applicationId="in.yaseenkirana.customer"; minSdk=24; targetSdk=35; versionCode=27; versionName="1.2.6" }
- compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget="17" }; buildFeatures { compose=true }
+ compileOptions { isCoreLibraryDesugaringEnabled=true; sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget="17" }; buildFeatures { compose=true }
  if(!ks.isNullOrBlank()) signingConfigs.create("release") { storeFile=file(ks); storePassword=System.getenv("ANDROID_KEYSTORE_PASSWORD"); keyAlias=System.getenv("ANDROID_KEY_ALIAS"); keyPassword=System.getenv("ANDROID_KEY_PASSWORD") }
  buildTypes { getByName("release") { isMinifyEnabled=false; if(!ks.isNullOrBlank()) signingConfig=signingConfigs.getByName("release") } }
 }
 dependencies {
+ coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
  implementation(project(":core")); implementation("androidx.compose.animation:animation"); implementation(platform("androidx.compose:compose-bom:2025.03.00"))
  implementation("androidx.activity:activity-compose:1.10.1"); implementation("androidx.fragment:fragment-ktx:1.8.5")
  implementation("androidx.compose.ui:ui"); implementation("androidx.compose.ui:ui-tooling-preview")
