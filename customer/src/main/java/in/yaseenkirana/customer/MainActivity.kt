@@ -922,6 +922,21 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                 api.submitFeedback(feedbackName.trim(), customerMobile.filter(Char::isDigit), feedbackType, feedbackRating, feedbackText.trim(), feedbackOrderId.takeIf { it.isNotBlank() })
                             }
                             if (!result.optBoolean("ok")) throw IOException("Feedback server ne confirm nahi kiya.")
+                            val feedbackId = result.optString("feedback_id")
+                            if (feedbackId.isBlank()) throw IOException("Feedback save hua, lekin confirmation ID nahi mila.")
+                            // Notify Admin about the new feedback; notification failure never rolls back saved feedback.
+                            runCatching { api.sendFeedbackCreatedNotification(feedbackId) }
+                            val mobileForPush = customerMobile.filter(Char::isDigit)
+                            if (mobileForPush.length in 10..15) {
+                                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                                    Thread {
+                                        runCatching {
+                                            StoreApi().registerFcmToken(token, role = "customer",
+                                                customerMobile = mobileForPush, feedbackId = feedbackId)
+                                        }
+                                    }.start()
+                                }
+                            }
                             info = "Thank you! Aapka feedback submit ho gaya."
                             showFeedbackDialog = false
                         } catch (e: Exception) {
