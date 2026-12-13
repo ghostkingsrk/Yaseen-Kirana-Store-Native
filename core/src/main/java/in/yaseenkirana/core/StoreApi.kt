@@ -372,7 +372,7 @@ class StoreApi {
  fun searchProductsByPhoto(imageBase64:String,products:List<StoreProduct>,categories:List<StoreCategory>):List<StorePhotoMatch> {
   require(imageBase64.isNotBlank()) { "Photo missing hai. Dobara select karein." }
   val categoryNames=categories.associate { it.id to (it.nameHi.ifBlank { it.nameEn }) }
-  val photoProducts=products.filter { it.available && !it.imageUrl.isNullOrBlank() }.take(250)
+  val photoProducts=products.filter { !it.imageUrl.isNullOrBlank() }.take(250)
   if(photoProducts.isEmpty())throw IOException("Abhi koi available product photo se match karne ke liye nahi hai.")
   val executor=Executors.newFixedThreadPool(4)
   val catalogue=JSONArray()
@@ -421,7 +421,7 @@ class StoreApi {
   val matches=result.optJSONArray("matches")?:JSONArray()
   return (0 until matches.length()).mapNotNull { i->matches.optJSONObject(i)?.let{o->
    StorePhotoMatch(o.optString("product_id"),o.optDouble("confidence").coerceIn(0.0,1.0),o.optString("reason").take(160))
-  }}.filter { match -> products.any { it.id==match.productId && it.available } }.sortedByDescending { it.confidence }.take(6)
+  }}.filter { match -> products.any { it.id==match.productId } }.sortedByDescending { it.confidence }.take(6)
  }
  fun adminUpsertSettings(table:String,body:JSONObject,session:StoreSession):JSONObject {
   val response=call("rest/v1/$table?on_conflict=id",session.accessToken,"POST",body.toString(),"resolution=merge-duplicates,return=representation")
