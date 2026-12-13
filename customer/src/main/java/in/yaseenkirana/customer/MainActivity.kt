@@ -6,6 +6,7 @@ import android.os.Build
 import android.content.Intent
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -63,6 +64,8 @@ import java.util.Date
 import java.util.TimeZone
 import java.util.Locale
 import java.io.IOException
+import java.io.ByteArrayOutputStream
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -209,9 +212,60 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var selectedProductDetail by remember { mutableStateOf<StoreProduct?>(null) }
     var query by remember { mutableStateOf("") }
+    var photoMatchIds by remember { mutableStateOf<Set<String>?>(null) }
+    var photoSearchBusy by remember { mutableStateOf(false) }
+    var photoSearchMessage by remember { mutableStateOf("") }
     val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             query = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        }
+    }
+    val photoSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            photoSearchBusy = true
+            photoSearchMessage = "Photo ko samajh kar products match kiye ja rahe hain…"
+            scope.launch {
+                try {
+                    val imageBase64 = withContext(Dispatchers.IO) {
+                        val resolver = context.contentResolver
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Selected photo read nahi ho paayi.")
+                        var sample = 1
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1280) sample *= 2
+                        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+                        val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                            ?: throw IOException("Photo decode nahi ho paayi. Dusri image try karein.")
+                        val scaled = if (maxOf(decoded.width, decoded.height) > 1024) {
+                            val scale = 1024.0 / maxOf(decoded.width, decoded.height)
+                            Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true)
+                        } else decoded
+                        val bytes = ByteArrayOutputStream().use { output ->
+                            if (!scaled.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IOException("Photo compress nahi ho paayi.")
+                            output.toByteArray()
+                        }
+                        if (scaled !== decoded) scaled.recycle()
+                        decoded.recycle()
+                        if (bytes.size > 5_000_000) throw IOException("Photo size badi hai. Chhoti photo try karein.")
+                        Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    }
+                    val matches = withContext(Dispatchers.IO) { api.searchProductsByPhoto(imageBase64, products, categories) }
+                    photoMatchIds = matches.map { it.productId }.filter { id -> products.any { it.id == id } }.toSet()
+                    query = ""
+                    selectedCategory = null
+                    wishlistOnly = false
+                    activeTab = 0
+                    photoSearchMessage = if (photoMatchIds.isNullOrEmpty()) {
+                        "Is photo se milta-julta product catalogue mein nahi mila."
+                    } else {
+                        "Photo se \${photoMatchIds!!.size} matching product(s) mile."
+                    }
+                } catch (e: Exception) {
+                    photoSearchMessage = e.message?.take(180) ?: "Photo search abhi available nahi hai. Dobara try karein."
+                } finally {
+                    photoSearchBusy = false
+                }
+            }
         }
     }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
@@ -341,6 +395,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
         val matchedTerms = searchTerms.count { term -> searchable.contains(term) }
         val visible = (selectedCategory == null || p.categoryId == selectedCategory) &&
             (!wishlistOnly || p.id in wishlistIds) &&
+            (photoMatchIds == null || p.id in photoMatchIds!!) &&
             (searchTerms.isEmpty() || matchedTerms > 0)
         if (visible) p to matchedTerms else null
     }.sortedByDescending { if (searchTerms.isNotEmpty()) it.second else 0 }
@@ -1033,6 +1088,12 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     item { Button(onClick = { showCheckout = true; checkoutMessage = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = cartLines.isNotEmpty() && shopIsOpen && (homeDeliveryAvailable || pickupAvailable), shape = RoundedCornerShape(16.dp)) { Text(if (shopIsOpen) "Proceed to Checkout" else "Ordering temporarily unavailable") } }
                     item { Text(shopAvailability.message, color = if (shopIsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
                 if (shopSettings.optString("customer_notice").isNotBlank()) item { Text(shopSettings.optString("customer_notice"), style = MaterialTheme.typography.bodySmall) }
+                if (photoSearchBusy || photoSearchMessage.isNotBlank() || photoMatchIds != null) item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(photoSearchMessage.ifBlank { "Photo search ready" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (photoSearchBusy) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
+                        if (photoMatchIds != null && !photoSearchBusy) TextButton(onClick = { photoMatchIds = null; photoSearchMessage = "" }) { Text("Clear photo") }
+                    }
+                }
                 item { Text(info, style = MaterialTheme.typography.bodySmall) }
                 }
             }
@@ -1422,6 +1483,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         OutlinedTextField(query, { query = it }, Modifier.weight(1f), label = { Text("Atta, dal, oil ya product search karein") }, singleLine = true)
+                        OutlinedButton(enabled = !photoSearchBusy && products.isNotEmpty(), onClick = { photoSearchLauncher.launch("image/*") }) {
+                            Text(if (photoSearchBusy) "…" else "📷")
+                        }
                         OutlinedButton(onClick = {
                             val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
