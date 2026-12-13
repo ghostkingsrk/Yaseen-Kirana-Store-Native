@@ -846,16 +846,16 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Box {
                         OutlinedButton(onClick = { feedbackOrderMenu = true }, modifier = Modifier.fillMaxWidth()) {
                             val selected = customerOrders.firstOrNull { it.optString("id") == feedbackOrderId }
-                            Text(selected?.let { "Order #\${it.optString("order_number")}" } ?: "General feedback (not linked to order)")
+                            Text(selected?.let { "Order #${it.optString("order_number")}" } ?: "General feedback (not linked to order)")
                         }
                         DropdownMenu(expanded = feedbackOrderMenu, onDismissRequest = { feedbackOrderMenu = false }) {
                             DropdownMenuItem(text = { Text("General feedback") }, onClick = { feedbackOrderId = ""; feedbackOrderMenu = false })
                             customerOrders.forEach { order ->
-                                DropdownMenuItem(text = { Text("Order #\${order.optString("order_number")}") }, onClick = { feedbackOrderId = order.optString("id"); feedbackOrderMenu = false })
+                                DropdownMenuItem(text = { Text("Order #${order.optString("order_number")}") }, onClick = { feedbackOrderId = order.optString("id"); feedbackOrderMenu = false })
                             }
                         }
                     }
-                    OutlinedTextField(feedbackText, { feedbackText = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Tell us about your experience") }, supportingText = { Text("\${feedbackText.length}/1000") }, minLines = 3)
+                    OutlinedTextField(feedbackText, { feedbackText = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Tell us about your experience") }, supportingText = { Text("${feedbackText.length}/1000") }, minLines = 3)
                 }
             },
             confirmButton = {
