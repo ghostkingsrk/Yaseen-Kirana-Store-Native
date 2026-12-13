@@ -1689,25 +1689,48 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                 }
                 if (festivalCampaigns.isNotEmpty() || festivalCampaignsError) item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Festival Specials", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Festival Specials", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("Tyohar ki khaas shopping", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
                             if (festivalCampaignsError) TextButton(onClick = { catalogRetry++ }) { Text("Retry") }
                         }
                         festivalCampaigns.forEach { campaign ->
-                            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (!campaign.imageUrl.isNullOrBlank()) AsyncImage(model = campaign.imageUrl, contentDescription = campaign.title, modifier = Modifier.fillMaxWidth().height(130.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (!campaign.imageUrl.isNullOrBlank()) {
+                                        AsyncImage(model = campaign.imageUrl, contentDescription = campaign.title, modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    } else {
+                                        Box(Modifier.fillMaxWidth().height(112.dp).padding(12.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            Text("✨  \${campaign.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(campaign.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        campaign.subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                                        Text("Valid: ${campaign.startDate} to ${campaign.endDate}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                        campaign.subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                        Text("Special picks • \${campaign.startDate} to \${campaign.endDate}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                                         val campaignProducts = products.filter { it.id in campaign.productIds && it.available }
                                         if (campaignProducts.isNotEmpty()) {
-                                            Text("Festival products", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                            campaignProducts.forEach { product ->
-                                                TextButton(onClick = { selectedProductDetail = product }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)) {
-                                                    Text((product.nameHi.ifBlank { product.nameEn }) + " • " + money.format(product.price))
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+                                                items(campaignProducts, key = { it.id }) { product ->
+                                                    ElevatedCard(Modifier.width(164.dp).clickable { selectedProductDetail = product }, shape = RoundedCornerShape(16.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)) {
+                                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                            if (!product.imageUrl.isNullOrBlank()) {
+                                                                AsyncImage(model = product.imageUrl, contentDescription = product.nameHi.ifBlank { product.nameEn }, modifier = Modifier.fillMaxWidth().height(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                            } else {
+                                                                Box(Modifier.fillMaxWidth().height(82.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                                    Text("Product", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                                                                }
+                                                            }
+                                                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                                Text(product.nameHi.ifBlank { product.nameEn }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                                                Text(money.format(product.price), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                                                Text("View product →", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         } else {
@@ -1798,7 +1821,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                 } else item {
                     Column(
-                        Modifier.fillMaxWidth().bringIntoViewRequester(photoResultsRequester),
+                        Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
@@ -1819,7 +1842,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Text("Is photo se catalogue mein koi matching product nahi mila.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
+                    ElevatedCard((if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier).fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) {
                                 AsyncImage(
