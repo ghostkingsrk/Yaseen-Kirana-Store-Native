@@ -97,7 +97,7 @@ fun DeliverySlotManager(api: StoreApi, session: StoreSession, onMessage: (String
                 OutlinedTextField(value = startTime, onValueChange = { startTime = it.take(5) }, modifier = Modifier.weight(1f), label = { Text("Start (HH:mm)") }, singleLine = true)
                 OutlinedTextField(value = endTime, onValueChange = { endTime = it.take(5) }, modifier = Modifier.weight(1f), label = { Text("End (HH:mm)") }, singleLine = true)
             }
-            OutlinedTextField(value = capacity, onValueChange = { capacity = it.filter(Char::isDigit).take(4) }, modifier = Modifier.fillMaxWidth(), label = { Text("Maximum orders in this slot") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            OutlinedTextField(value = capacity, onValueChange = { capacity = it.filter(Char::isDigit).take(4) }, modifier = Modifier.fillMaxWidth(), label = { Text("Maximum orders in this slot (1–500)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
             Button(
                 enabled = !saving && validSlot(slotDate, startTime, endTime, capacity, today, advanceDays),
                 onClick = {
@@ -155,6 +155,6 @@ private fun validSlot(date: String, start: String, end: String, capacity: String
         val from = LocalTime.parse(start)
         val to = LocalTime.parse(end)
         val days = advanceDays.toInt()
-        d >= today && d <= today.plusDays(days.toLong()) && from < to && capacity.toInt() in 1..1000 && days in 1..30
+        d >= today && d <= today.plusDays(days.toLong()) && from < to && capacity.toInt() in 1..500 && days in 1..30
     } catch (_: Exception) { false }
 }
