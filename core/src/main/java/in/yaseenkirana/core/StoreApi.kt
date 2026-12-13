@@ -403,7 +403,7 @@ class StoreApi {
   val body=payload.toString()
   if(body.toByteArray(Charsets.UTF_8).size>19_000_000)throw IOException("Catalogue photos ka combined size bahut bada hai. Admin ko product photos optimize karni hongi.")
   val request=Request.Builder()
-   .url(StoreConfig.SUPABASE_URL.trimEnd('/')+"/functions/v1/store-photo-search")
+   .url(StoreConfig.SUPABASE_URL.trimEnd('/')+"/functions/v1/store-photo-search-v2")
    .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
    .addHeader("Authorization","Bearer "+StoreConfig.SUPABASE_PUBLISHABLE_KEY)
    .addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
