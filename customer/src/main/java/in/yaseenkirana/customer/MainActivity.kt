@@ -1120,7 +1120,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     DeliveryMiniMap(shopSettings.optDouble("shop_latitude",25.777084),shopSettings.optDouble("shop_longitude",73.318581),order.optDouble("customer_latitude"),order.optDouble("customer_longitude"),delivery?.optDouble("latitude") ?: 0.0,delivery?.optDouble("longitude") ?: 0.0)
                                 }
                             }
-                            Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall)
+                            Text(if (order.optString("order_type") == "pickup") "Pickup: " + order.optString("pickup_time") else order.optString("delivery_address"), style = MaterialTheme.typography.bodySmall);if(order.optString("order_type")=="home_delivery"&&order.optString("delivery_slot_label").isNotBlank())Text("Delivery slot • "+order.optString("delivery_slot_label"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                             val revisionNote = order.optString("bill_revision_note")
                             if (revisionNote.isNotBlank() && revisionNote != "null") Text("Bill revision note: " + revisionNote, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                             val otp = order.optString("delivery_otp")
