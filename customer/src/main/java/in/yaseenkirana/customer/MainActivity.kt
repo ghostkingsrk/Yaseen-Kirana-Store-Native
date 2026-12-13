@@ -568,6 +568,33 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var pickupTime by remember { mutableStateOf("") }
     var customerNote by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf("home_delivery") }
+    var slotAvailability by remember { mutableStateOf<StoreSlotAvailability?>(null) }
+    var slotLoading by remember { mutableStateOf(false) }
+    var slotError by remember { mutableStateOf("") }
+    var selectedDeliverySlotId by remember { mutableStateOf<String?>(null) }
+    var keepItemsTogether by remember { mutableStateOf(false) }
+    var separateHeavyLight by remember { mutableStateOf(false) }
+    var cleaningAwayFromFood by remember { mutableStateOf(false) }
+    var lessPlastic by remember { mutableStateOf(false) }
+    var packingNote by remember { mutableStateOf("") }
+    val deliverySlotEnabled = slotAvailability?.enabled == true
+    LaunchedEffect(showCheckout, orderType) {
+        if (showCheckout) {
+            slotLoading = true
+            slotError = ""
+            try {
+                val result = withContext(Dispatchers.IO) { api.availableSlots(orderType) }
+                slotAvailability = result
+                if (selectedDeliverySlotId !in result.slots.map { it.id }) selectedDeliverySlotId = null
+            } catch (e: Exception) {
+                slotAvailability = null
+                selectedDeliverySlotId = null
+                slotError = e.message ?: "Time slots load nahi hue. Retry karein."
+            } finally { slotLoading = false }
+        } else {
+            selectedDeliverySlotId = null
+        }
+    }
     val deliveryFeeEstimate = if (orderType == "home_delivery" && payableCartTotal < deliverySettings.optDouble("free_delivery_minimum", 800.0)) deliverySettings.optDouble("delivery_charge", 20.0) else 0.0
     var paymentMethod by remember { mutableStateOf("cash") }
     var customerOrders by remember { mutableStateOf(emptyList<JSONObject>()) }
