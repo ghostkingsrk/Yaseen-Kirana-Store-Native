@@ -377,3 +377,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Follow-up website fix committed on main: catalogue selection now filters for photo-bearing products before taking the first 250, so products without photos do not consume the comparison limit. Website syntax workflow for this follow-up must be checked before treating it as verified.
 - Visual Photo Search has not been end-to-end tested on a physical phone or live storefront. Native implementation currently compares only available products with image URLs; UI/requirements for surfacing out-of-stock visual matches still need review before claiming full out-of-stock handling.
 - Do not claim production deployment or device-level FCM delivery from CI/source checks. Keep user device testing for the final consolidated round after the approved development batches.
+
+
+## 2026-12-13 — Android notification permission recovery
+- Customer and Admin launch flows now show a concise in-app explanation when Android 13+ notification permission is denied, with a direct link to the app's notification settings and a safe fallback to app details settings.
+- The prompt can be dismissed without repeatedly forcing the Android permission dialog. Notification-launch activity content preserves the same recovery prompt.
+- Both apps advanced to versionName 1.2.7 / versionCode 28; release workflow package/version assertions and release tag/name metadata were updated together.
+- Source commits: Customer permission recovery a0f9e8528ce0fde2b9a064e439e7d0bdc2640e8d, Admin permission recovery f802207c48c49da821f6ac074300cc36cb958436, release version/workflow updates c357da525e2a100e7caa2c6a9136818993a18409, and notification-intent prompt preservation 682bc885b43df3f3a5bf06439ad2949a03fa46dc, fa42897db6aff37299633553f8ea8e7584a8d676.
+- Latest signed CI run for the final source head must pass before distributing v1.2.7. Physical-device permission-denial/settings-return checks remain pending; do not claim FCM delivery is fixed by this permission UX change alone.
