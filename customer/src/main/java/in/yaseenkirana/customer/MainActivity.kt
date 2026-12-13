@@ -585,7 +585,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             try {
                 val result = withContext(Dispatchers.IO) { api.availableSlots(orderType) }
                 slotAvailability = result
-                if (selectedDeliverySlotId !in result.slots.map { it.id }) selectedDeliverySlotId = null
+                if (selectedDeliverySlotId?.let { id -> result.slots.none { it.id == id } } != false) selectedDeliverySlotId = null
             } catch (e: Exception) {
                 slotAvailability = null
                 selectedDeliverySlotId = null
@@ -2172,7 +2172,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     .put("separate_heavy_light", separateHeavyLight)
                                     .put("cleaning_away_from_food", cleaningAwayFromFood)
                                     .put("less_plastic", lessPlastic)
-                                    .put("note", packingNote.trim().ifBlank { JSONObject.NULL }))
+                                    .put("note", if (packingNote.isBlank()) JSONObject.NULL else packingNote.trim()))
                                 .put("p_delivery_slot_id", if (deliverySlotEnabled) selectedDeliverySlotId ?: JSONObject.NULL else JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
                                 val placed = api.placeOrder(payload)
