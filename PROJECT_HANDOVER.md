@@ -391,3 +391,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Audited the shared Firebase Messaging service and Customer/Admin activity entry points. Previously the service forwarded only `order_id`; feedback and product URL query parameters were ignored, and both apps did not route feedback notification taps to the related screen.
 - Updated notification intents to carry parsed order, feedback, and product IDs plus notification title/body. Customer app opens the matching order bill, feedback reply notice, or restocked product detail; Admin app opens Orders or Feedback and prioritizes the exact feedback row.
 - Native release version advanced to 1.2.8 (versionCode 29). Physical-device tap-through testing is still required for cold-start and warm-start notification behavior.
+
+
+## 2026-12-13 — Admin homepage/header settings save reliability
+- User reported that Admin APK changes to Top Header Text and Homepage Bottom Intro Banner fields/toggles did not persist.
+- Root cause in the current save flow: the `store_site_theme` write was last in a single sequential try block after Shop, Delivery, and Payment writes. Any failure in an unrelated settings section prevented the theme write from running, and the save path did not verify the persisted theme values.
+- Native Admin source now saves the theme first, then reads `store_site_theme` back and verifies all affected header/homepage fields and enabled flags before reporting Theme as saved. A verification mismatch now surfaces as a failure rather than a false success. Other settings continue to save afterward.
+- Source change: `987d75c29aca5408893758439d4a0ca312c57d76`; all work remains on `main`.
+- Release version advanced to 1.2.9 / versionCode 30 for both APKs; CI must pass before distributing. This source/CI change does not count as physical-device verification; user confirmation is still required after installing the new Admin APK.
