@@ -187,11 +187,33 @@ private fun createUpiPaymentPayload(upiId: String, payeeName: String, amount: Do
 }
 
 class MainActivity:ComponentActivity(){
- private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){}
+ private var showNotificationHelp by mutableStateOf(false)
+ private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+  if(!granted)showNotificationHelp=true
+ }
  private val locationPermission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  setContent{StoreTheme{StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"))}}}
+  setContent{
+   StoreTheme{
+    Box(Modifier.fillMaxSize()){
+     StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"))}
+     if(showNotificationHelp){
+      AlertDialog(
+       onDismissRequest={showNotificationHelp=false},
+       title={Text("Notifications band hain")},
+       text={Text("Naye orders aur zaroori store updates paane ke liye Yaseen Store Admin ki notification permission Settings mein allow karein.")},
+       confirmButton={TextButton(onClick={
+        showNotificationHelp=false
+        runCatching{startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName))}
+         .onFailure{runCatching{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",packageName,null)))}}
+       }){Text("Settings kholen")}},
+       dismissButton={TextButton(onClick={showNotificationHelp=false}){Text("Abhi nahi")}}
+      )
+     }
+    }
+   }
+  }
   val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
   if(!prefs.getBoolean("location_requested_v1",false)){prefs.edit().putBoolean("location_requested_v1",true).apply();locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}
   if(Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("notification_requested_v1",false)){prefs.edit().putBoolean("notification_requested_v1",true).apply();notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}
