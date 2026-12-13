@@ -205,6 +205,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var approvedReviews by remember { mutableStateOf(emptyList<JSONObject>()) }
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
     var banners by remember { mutableStateOf(emptyList<StoreBanner>()) }
+    var festivalCampaigns by remember { mutableStateOf(emptyList<StoreFestivalCampaign>()) }
+    var festivalCampaignsError by remember { mutableStateOf(false) }
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
     var storeSettings by remember { mutableStateOf(JSONObject()) }
     var siteTheme by remember { mutableStateOf(JSONObject()) }
@@ -387,6 +389,15 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             catalogError = true
             info = "Store connection: ${e.message ?: "Please try again"}"
         } finally { loading = false }
+    }
+
+    LaunchedEffect(catalogRetry) {
+        try {
+            festivalCampaigns = withContext(Dispatchers.IO) { api.festivalCampaigns() }
+            festivalCampaignsError = false
+        } catch (_: Exception) {
+            festivalCampaignsError = true
+        }
     }
 
     LaunchedEffect(reviewsRetry) {
@@ -1581,6 +1592,37 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                                     Column(Modifier.padding(14.dp)) {
                                     Text(b.title ?: "Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     b.subtitle?.let { Text(it) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (festivalCampaigns.isNotEmpty() || festivalCampaignsError) item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("Festival Specials", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            if (festivalCampaignsError) TextButton(onClick = { catalogRetry++ }) { Text("Retry") }
+                        }
+                        festivalCampaigns.forEach { campaign ->
+                            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!campaign.imageUrl.isNullOrBlank()) AsyncImage(model = campaign.imageUrl, contentDescription = campaign.title, modifier = Modifier.fillMaxWidth().height(130.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(campaign.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        campaign.subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                        Text("Valid: ${campaign.startDate} to ${campaign.endDate}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                        val campaignProducts = products.filter { it.id in campaign.productIds && it.available }
+                                        if (campaignProducts.isNotEmpty()) {
+                                            Text("Festival products", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                            campaignProducts.forEach { product ->
+                                                TextButton(onClick = { selectedProductDetail = product }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)) {
+                                                    Text((product.nameHi.ifBlank { product.nameEn }) + " • " + money.format(product.price))
+                                                }
+                                            }
+                                        } else {
+                                            Text("Is festival ke products abhi available nahi hain.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                        }
                                     }
                                 }
                             }
