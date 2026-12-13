@@ -859,7 +859,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                 }
             },
             confirmButton = {
-                Button(enabled = !feedbackBusy && feedbackName.trim().length in 2..80 && feedbackText.trim().length in 3..1000, onClick = {
+                Button(enabled = !feedbackBusy && feedbackName.trim().length in 2..80 && (customerMobile.isBlank() || customerMobile.filter(Char::isDigit).length in 10..15) && (feedbackOrderId.isBlank() || customerMobile.filter(Char::isDigit).length in 10..15) && feedbackText.trim().length in 3..1000, onClick = {
                     feedbackBusy = true
                     scope.launch {
                         try {
