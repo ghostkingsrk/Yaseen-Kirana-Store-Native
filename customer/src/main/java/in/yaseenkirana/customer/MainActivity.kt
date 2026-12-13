@@ -712,7 +712,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     Text("Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text("Date: " + bill.optString("created_at").replace("T", " ").take(16), style = MaterialTheme.typography.bodySmall)
                     Text("Customer: " + bill.optString("customer_name").ifBlank { "Customer" } + " • " + customerMobile)
-                    Text(if (bill.optString("order_type") == "pickup") "Pickup • " + bill.optString("pickup_time") else "Home delivery • " + bill.optString("delivery_address"))
+                    Text(if (bill.optString("order_type") == "pickup") "Pickup • " + bill.optString("pickup_time") else "Home delivery • " + bill.optString("delivery_address"));if(bill.optString("order_type")=="home_delivery"&&bill.optString("delivery_slot_label").isNotBlank())Text("Delivery slot • "+bill.optString("delivery_slot_label"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                     HorizontalDivider()
                     Text("ITEMS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     if (billLines.length() == 0) Text("Item details available nahi hain.", style = MaterialTheme.typography.bodySmall)
