@@ -151,7 +151,9 @@ data class CustomerCartLine(val key: String, val product: StoreProduct, val opti
 
 class MainActivity : ComponentActivity() {
     private var showNotificationHelp by mutableStateOf(false)
+    private var notificationPermissionRequestInFlight = false
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        notificationPermissionRequestInFlight = false
         if (Build.VERSION.SDK_INT >= 33 && results[Manifest.permission.POST_NOTIFICATIONS] == false) {
             showNotificationHelp = true
         }
@@ -164,7 +166,10 @@ class MainActivity : ComponentActivity() {
                     StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) }
                     if (showNotificationHelp) {
                         AlertDialog(
-                            onDismissRequest = { showNotificationHelp = false },
+                            onDismissRequest = {
+                                showNotificationHelp = false
+                                getSharedPreferences("customer_permissions", MODE_PRIVATE).edit().putBoolean("notification_help_dismissed_v1", true).apply()
+                            },
                             title = { Text("Notifications band hain") },
                             text = { Text("Order updates aur store notifications paane ke liye Yaseen Kirana Store ki notification permission Settings mein allow karein.") },
                             confirmButton = {
@@ -177,7 +182,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) { Text("Settings kholen") }
                             },
-                            dismissButton = { TextButton(onClick = { showNotificationHelp = false }) { Text("Abhi nahi") } }
+                            dismissButton = { TextButton(onClick = {
+                                showNotificationHelp = false
+                                getSharedPreferences("customer_permissions", MODE_PRIVATE).edit().putBoolean("notification_help_dismissed_v1", true).apply()
+                            }) { Text("Abhi nahi") } }
                         )
                     }
                 }
@@ -188,6 +196,7 @@ class MainActivity : ComponentActivity() {
             prefs.edit().putBoolean("requested_v1", true).apply()
             val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) requested.add(Manifest.permission.POST_NOTIFICATIONS)
+            notificationPermissionRequestInFlight = true
             permissionLauncher.launch(requested.toTypedArray())
         }
     }
@@ -220,6 +229,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Build.VERSION.SDK_INT >= 33) {
+            val permissionPrefs = getSharedPreferences("customer_permissions", MODE_PRIVATE)
+            val notificationsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (notificationsAllowed) {
+                permissionPrefs.edit().putBoolean("notification_help_dismissed_v1", false).apply()
+                showNotificationHelp = false
+            } else if (!notificationPermissionRequestInFlight &&
+                permissionPrefs.getBoolean("requested_v1", false) &&
+                !permissionPrefs.getBoolean("notification_help_dismissed_v1", false)) {
+                showNotificationHelp = true
+            }
+        }
         val prefs = getSharedPreferences("yaseen_customer", MODE_PRIVATE)
         val mobile = prefs.getString("mobile", null)?.filter(Char::isDigit)
         val orderId = prefs.getString("last_order_id", null)
