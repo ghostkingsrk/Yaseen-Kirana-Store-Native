@@ -82,13 +82,18 @@ class StoreApi {
   val o=a.getJSONObject(0)
   return StoreProductPricing(o.optString("pricing_mode","weight"),o.optBoolean("custom_weight_enabled"),if(o.isNull("custom_weight_rate_per_kg"))null else o.optDouble("custom_weight_rate_per_kg"),o.optInt("custom_weight_min_grams",100),if(o.isNull("custom_weight_max_grams"))null else o.optInt("custom_weight_max_grams"),o.optInt("custom_weight_step_grams",50),if(o.isNull("single_unit_price"))null else o.optDouble("single_unit_price"),if(o.isNull("bundle_quantity"))null else o.optInt("bundle_quantity"),if(o.isNull("bundle_price"))null else o.optDouble("bundle_price"))
  }
- fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null,orderId:String?=null,accessKey:String?=null):JSONObject {
+ fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null,orderId:String?=null,accessKey:String?=null,feedbackId:String?=null):JSONObject {
   val payload=JSONObject().put("action","register").put("role",role).put("platform","android").put("token",token)
   if(customerMobile!=null) payload.put("customer_mobile",customerMobile)
   if(orderId!=null) payload.put("order_id",orderId)
   if(accessKey!=null) payload.put("access_key",accessKey)
+  if(feedbackId!=null) payload.put("feedback_id",feedbackId)
   return JSONObject(call("functions/v1/yaseen-fcm",session?.accessToken,"POST",payload.toString()))
  }
+ fun sendFeedbackCreatedNotification(feedbackId:String):JSONObject =
+  JSONObject(call("functions/v1/yaseen-fcm",method="POST",body=JSONObject().put("action","feedback-created").put("feedback_id",feedbackId).toString()))
+ fun sendFeedbackReplyNotification(feedbackId:String,session:StoreSession):JSONObject =
+  JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","feedback-reply").put("feedback_id",feedbackId).toString()))
  fun signIn(email:String,password:String):StoreSession {
   val o=JSONObject(call("auth/v1/token?grant_type=password",method="POST",body=JSONObject().put("email",email).put("password",password).toString()))
   return StoreSession(o.getString("access_token"),o.optString("refresh_token"),o.getJSONObject("user").getString("id"))
