@@ -261,6 +261,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                     val matches = withContext(Dispatchers.IO) { api.searchProductsByPhoto(imageBase64, products, categories) }
                     photoMatchIds = matches.map { it.productId }.filter { id -> products.any { it.id == id } }.toSet()
+                    val matchedProducts = products.filter { it.id in photoMatchIds.orEmpty() }
+                    val unavailableMatches = matchedProducts.count { !it.available || it.stockQty <= 0.0 }
                     query = ""
                     selectedCategory = null
                     wishlistOnly = false
@@ -268,7 +270,8 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     photoSearchMessage = if (photoMatchIds.isNullOrEmpty()) {
                         "Is photo se milta-julta product catalogue mein nahi mila."
                     } else {
-                        "Photo se " + photoMatchIds!!.size + " matching product(s) mile."
+                        "Photo se " + photoMatchIds!!.size + " matching product(s) mile." +
+                            if (unavailableMatches > 0) " • $unavailableMatches out of stock." else ""
                     }
                 } catch (e: Exception) {
                     photoSearchMessage = e.message?.take(180) ?: "Photo search abhi available nahi hai. Dobara try karein."
@@ -1726,7 +1729,7 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                     }
                 }
                 if (photoMatchIds != null && filtered.isEmpty()) item {
-                    Text("Is photo se koi matching available catalogue product nahi mila.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Text("Is photo se catalogue mein koi matching product nahi mila.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
                 items(filtered, key = { it.id }) { p ->
                     ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
