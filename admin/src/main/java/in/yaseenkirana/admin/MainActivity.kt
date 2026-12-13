@@ -2361,23 +2361,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
             listOf("upi_enabled","upi_id","payee_name").forEach{key->putIfChanged(paymentPatch,currentPayment,key,paymentValues.get(key))}
             if(paymentPatch.length()>0){paymentPatch.put("id",1).put("updated_at",timestamp);withContext(Dispatchers.IO){api.adminUpsertById("store_payment_settings",paymentPatch,ss)};savedSections.add("Payment")}
 
-            val themeValues=JSONObject().put("primary",themePrimary.trim()).put("accent",themeAccent.trim()).put("background",themeBackground.trim())
-             .put("mode",themeMode).put("pattern",themePattern).put("card",themeCard).put("button",themeButton).put("font",themeFont.trim())
-             .put("headerTagline",headerTagline.trim()).put("headerTaglineEnabled",headerTaglineEnabled)
-             .put("headerNote",headerNote.trim()).put("headerNoteEnabled",headerNoteEnabled)
-             .put("homeIntroEyebrow",homeIntroEyebrow.trim()).put("homeIntroTitle",homeIntroTitle.trim())
-             .put("homeIntroDescription",homeIntroDescription.trim()).put("homeIntroEnabled",homeIntroEnabled)
-            val themePatch=JSONObject()
-            listOf("primary","accent","background","mode","pattern","card","button","font","headerTagline","headerTaglineEnabled","headerNote","headerNoteEnabled","homeIntroEyebrow","homeIntroTitle","homeIntroDescription","homeIntroEnabled").forEach{key->putIfChanged(themePatch,currentTheme,key,themeValues.get(key))}
-            if(themePatch.length()>0){
-             themePatch.keys().forEach{key->currentTheme.put(key,themePatch.get(key))}
-             val themeRow=JSONObject().put("id",1).put("theme",currentTheme).put("updated_at",timestamp)
-             withContext(Dispatchers.IO){api.adminUpsertById("store_site_theme",themeRow,ss)}
-             val savedThemeRow=withContext(Dispatchers.IO){api.adminTable("store_site_theme","theme",ss,"&id=eq.1&limit=1")}
-             val savedTheme=savedThemeRow.optJSONObject(0)?.optJSONObject("theme")?:throw IllegalStateException("Theme save could not be verified: saved row was not returned.")
-             val themeVerified=themePatch.keys().asSequence().all{key->savedTheme.has(key)&&savedTheme.opt(key).toString()==themePatch.opt(key).toString()}
-             if(!themeVerified)throw IllegalStateException("Changed theme settings did not match the saved server values. Please retry.")
-             savedSections.add("Theme")
+
             }
             if(savedSections.isEmpty())message="Koi nayi change nahi mili. Existing settings bilkul waise hi rakhi gayi hain."
             else message="Only changed settings saved: ${savedSections.joinToString()}."
