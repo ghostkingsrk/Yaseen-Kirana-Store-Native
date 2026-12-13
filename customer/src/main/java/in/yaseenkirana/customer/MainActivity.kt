@@ -934,20 +934,50 @@ private fun CustomerScreen(initialOrderId: String? = null) {
                             if (!result.optBoolean("ok")) throw IOException("Feedback server ne confirm nahi kiya.")
                             val feedbackId = result.optString("feedback_id")
                             if (feedbackId.isBlank()) throw IOException("Feedback save hua, lekin confirmation ID nahi mila.")
-                            // Notify Admin about the new feedback; notification failure never rolls back saved feedback.
-                            runCatching { api.sendFeedbackCreatedNotification(feedbackId) }
+                            // Register this device before allowing a reply push to be sent.
+                            // The old fire-and-forget callback could race with an immediate Admin reply.
                             val mobileForPush = customerMobile.filter(Char::isDigit)
+                            var customerPushReady = false
+                            var registrationMessage = ""
                             if (mobileForPush.length in 10..15) {
-                                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                                    Thread {
-                                        runCatching {
-                                            StoreApi().registerFcmToken(token, role = "customer",
-                                                customerMobile = mobileForPush, feedbackId = feedbackId)
-                                        }
-                                    }.start()
+                                try {
+                                    val token = withContext(Dispatchers.IO) {
+                                        FirebaseMessaging.getInstance().token.get(20, java.util.concurrent.TimeUnit.SECONDS)
+                                    }
+                                    val registration = withContext(Dispatchers.IO) {
+                                        StoreApi().registerFcmToken(token, role = "customer",
+                                            customerMobile = mobileForPush, feedbackId = feedbackId)
+                                    }
+                                    customerPushReady = registration.optBoolean("ok")
+                                    if (!customerPushReady) registrationMessage = "Customer notification registration was not confirmed."
+                                } catch (pushError: Exception) {
+                                    registrationMessage = pushError.message ?: "Customer notification registration failed."
                                 }
+                            } else {
+                                registrationMessage = "Mobile number missing; reply notifications cannot be linked yet."
                             }
-                            info = "Thank you! Aapka feedback submit ho gaya."
+
+                            // Retry once when no Admin device accepted the first push.
+                            var adminPushSent = false
+                            var adminPushMessage = ""
+                            for (attempt in 0..1) {
+                                try {
+                                    val push = withContext(Dispatchers.IO) {
+                                        api.sendFeedbackCreatedNotification(feedbackId)
+                                    }
+                                    adminPushSent = push.optInt("sent", 0) > 0
+                                    if (adminPushSent) break
+                                    adminPushMessage = "No active Admin notification device confirmed delivery."
+                                } catch (pushError: Exception) {
+                                    adminPushMessage = pushError.message ?: "Admin notification request failed."
+                                }
+                                if (attempt == 0) withContext(Dispatchers.IO) { Thread.sleep(700) }
+                            }
+                            info = when {
+                                adminPushSent && customerPushReady -> "Thank you! Feedback submit ho gaya. Notifications are registered."
+                                !customerPushReady -> "Feedback submit ho gaya. Customer reply notification setup pending: $registrationMessage"
+                                else -> "Feedback submit ho gaya. Admin push could not be confirmed: $adminPushMessage"
+                            }
                             showFeedbackDialog = false
                         } catch (e: Exception) {
                             info = e.message ?: "Feedback submit nahi hua. Dobara try karein."
