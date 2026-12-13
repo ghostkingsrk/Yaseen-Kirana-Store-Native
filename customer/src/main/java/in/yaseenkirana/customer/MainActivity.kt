@@ -215,6 +215,9 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     var photoMatchIds by remember { mutableStateOf<Set<String>?>(null) }
     var photoSearchBusy by remember { mutableStateOf(false) }
     var photoSearchMessage by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else 0) }
+    var wishlistOnly by remember { mutableStateOf(false) }
     val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             query = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
@@ -268,8 +271,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
             }
         }
     }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else 0) }
     var info by remember { mutableStateOf("Rozmarra ka samaan, bharose ke saath.") }
     var showFeedbackDialog by remember { mutableStateOf(false) }
     var feedbackName by remember { mutableStateOf("") }
@@ -290,7 +291,6 @@ private fun CustomerScreen(initialOrderId: String? = null) {
     val stockAlertMessages = remember { mutableStateMapOf<String, String>() }
     val cart = remember { mutableStateMapOf<String, Int>() }
     var wishlistIds by remember { mutableStateOf(setOf<String>()) }
-    var wishlistOnly by remember { mutableStateOf(false) }
     var showClearWishlistConfirm by remember { mutableStateOf(false) }
     var rationItems by remember { mutableStateOf(emptyList<MonthlyRationItem>()) }
     var rationProductId by remember { mutableStateOf("") }
