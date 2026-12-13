@@ -300,7 +300,8 @@ class StoreApi {
     .put("name_hi",p.nameHi.take(100))
     .put("brand",p.brand.orEmpty().take(80))
     .put("category",p.categoryId?.let { categoryNames[it] }.orEmpty().take(80))
-    .put("keywords",JSONArray(keywords.map { it.take(40) })))
+    .put("keywords",JSONArray(keywords.map { it.take(40) }))
+    .put("image_url",p.imageUrl.orEmpty().take(2048)))
   }
   if(catalogue.length()==0) throw IOException("Abhi koi available product photo se match karne ke liye nahi hai.")
   val payload=JSONObject().put("image_base64",imageBase64).put("mime_type","image/jpeg").put("products",catalogue)
