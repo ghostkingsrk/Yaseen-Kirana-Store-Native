@@ -240,7 +240,7 @@ class MainActivity:ComponentActivity(){
   setContent{
    StoreTheme{
     Box(Modifier.fillMaxSize()){
-     StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"))}
+     StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"),intent.getStringExtra("feedback_id"))}
      if(showNotificationHelp){
       AlertDialog(
        onDismissRequest={showNotificationHelp=false},

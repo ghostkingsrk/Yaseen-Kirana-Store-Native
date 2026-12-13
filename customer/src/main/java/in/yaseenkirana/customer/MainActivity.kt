@@ -206,7 +206,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             StoreTheme {
                 Box(Modifier.fillMaxSize()) {
-                    StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id")) }
+                    StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"), intent.getStringExtra("product_id"), intent.getStringExtra("notification_title"), intent.getStringExtra("notification_body")) }
                     if (showNotificationHelp) {
                         AlertDialog(
                             onDismissRequest = { showNotificationHelp = false },
