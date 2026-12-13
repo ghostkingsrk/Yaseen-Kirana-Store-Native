@@ -199,7 +199,7 @@ class MainActivity:ComponentActivity(){
   setContent{
    StoreTheme{
     Box(Modifier.fillMaxSize()){
-     StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"))}
+     StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"))}
      if(showNotificationHelp){
       AlertDialog(
        onDismissRequest={
@@ -276,7 +276,7 @@ private fun buildHindiProductDescription(name:String,unit:String,keywords:String
 private data class WhatsAppImportLine(val rawName:String,val productId:String,val quantity:String,val optionId:String="",val grams:String="")
 private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Categories","Banners","Offers","Festivals","WhatsApp Import","Delivery","Counter","Inventory","Reports","Cashbook","Complaints","Reviews","Feedback","Notifications","Settings")
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AdminScreen(initialOrderId:String?=null){
+@Composable private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=null){
  val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ }
  val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
  val secureSessionPrefs=remember(context){
@@ -342,10 +342,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    if(loaded[9].isSuccess)reviews=(0 until data(9).length()).mapNotNull{data(9).optJSONObject(it)}
    if(loaded[10].isSuccess)data(10).optJSONObject(0)?.let{lowStockThreshold=it.optString("low_stock_threshold",lowStockThreshold)}
    if(loaded[11].isSuccess)counterSales=(0 until data(11).length()).mapNotNull{data(11).optJSONObject(it)}
-   if(loaded[13].isSuccess)customerFeedback=(0 until data(13).length()).mapNotNull{data(13).optJSONObject(it)}
+   if(loaded[13].isSuccess)customerFeedback=(0 until data(13).length()).mapNotNull{data(13).optJSONObject(it)}.sortedByDescending{it.optString("id")==initialFeedbackId}
    if(loaded[12].isSuccess)data(12).optJSONObject(0)?.optJSONObject("theme")?.let{loadedTheme->themePrimary=loadedTheme.optString("primary",themePrimary);themeAccent=loadedTheme.optString("accent",themeAccent);themeBackground=loadedTheme.optString("background",themeBackground);themeMode=loadedTheme.optString("mode",themeMode);themePattern=loadedTheme.optString("pattern",themePattern);themeCard=loadedTheme.optString("card",themeCard);themeButton=loadedTheme.optString("button",themeButton);themeFont=loadedTheme.optString("font",themeFont);headerTagline=loadedTheme.optString("headerTagline",headerTagline);headerTaglineEnabled=loadedTheme.optBoolean("headerTaglineEnabled",headerTaglineEnabled);headerNote=loadedTheme.optString("headerNote",headerNote);headerNoteEnabled=loadedTheme.optBoolean("headerNoteEnabled",headerNoteEnabled);homeIntroEyebrow=loadedTheme.optString("homeIntroEyebrow",homeIntroEyebrow);homeIntroTitle=loadedTheme.optString("homeIntroTitle",homeIntroTitle);homeIntroDescription=loadedTheme.optString("homeIntroDescription",homeIntroDescription);homeIntroEnabled=loadedTheme.optBoolean("homeIntroEnabled",homeIntroEnabled)}
    shopLatitude=shopControl.optString("shop_latitude","25.777084");shopLongitude=shopControl.optString("shop_longitude","73.318581");shopOpen=shopControl.optBoolean("shop_open",true);deliveryOrdersEnabled=shopControl.optBoolean("delivery_orders_enabled",true);pickupOrdersEnabled=shopControl.optBoolean("pickup_orders_enabled",true);scheduleEnabled=shopControl.optBoolean("schedule_enabled",false);busyMode=shopControl.optBoolean("busy_mode",false);openingTime=shopControl.optString("opening_time","09:00").take(5);closingTime=shopControl.optString("closing_time","21:00").take(5);extraPrep=shopControl.optString("extra_prep_minutes","0");customerNotice=shopControl.optString("customer_notice","");closedMessage=shopControl.optString("closed_message","");pauseUntil=shopControl.optString("pause_until","");holidayStart=shopControl.optString("holiday_start","").take(10);holidayEnd=shopControl.optString("holiday_end","").take(10);deliveryEnabled=deliverySettings.optBoolean("delivery_enabled",true);deliveryCharge=deliverySettings.optString("delivery_charge","20");freeDeliveryMinimum=deliverySettings.optString("free_delivery_minimum","800");minimumDeliveryOrder=deliverySettings.optString("minimum_order_amount","");upiEnabled=paymentSettings.optBoolean("upi_enabled",true);upiId=paymentSettings.optString("upi_id","");payeeName=paymentSettings.optString("payee_name","Yaseen Kirana Store")
-   if(!initialOrderId.isNullOrBlank()){selectedOrder=orders.firstOrNull{it.optString("id")==initialOrderId};tab="Orders"}
+   if(!initialFeedbackId.isNullOrBlank()){tab="Feedback"}else if(!initialOrderId.isNullOrBlank()){selectedOrder=orders.firstOrNull{it.optString("id")==initialOrderId};tab="Orders"}
    if(failedSections.isEmpty()){message="Data refreshed • ${orders.size} orders • ${products.size} products";loadFailed=false}else{message="Partial data loaded. Failed: ${failedSections.joinToString()}" + (if(loaded[5].isFailure) " • Complaints: ${complaintLoadError ?: "request failed"}" else "") + " • Retry to refresh.";loadFailed=true}
   }catch(e:Exception){loadFailed=true;failedAdminSections=setOf(tab);message="Data load nahi hua: ${e.message?: "Connection error"}"}finally{adminDataLoading=false}}
  }

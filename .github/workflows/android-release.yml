@@ -62,8 +62,8 @@ jobs:
           AAPT=$ANDROID_HOME/build-tools/35.0.0/aapt
           $APKSIGNER verify --verbose "$CUSTOMER_APK"
           $APKSIGNER verify --verbose "$ADMIN_APK"
-          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='28' versionName='1.2.7'"
-          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='28' versionName='1.2.7'"
+          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='29' versionName='1.2.8'"
+          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='29' versionName='1.2.8'"
           CUSTOMER_CERT=$($APKSIGNER verify --print-certs "$CUSTOMER_APK" | grep 'Signer #1 certificate SHA-256 digest')
           ADMIN_CERT=$($APKSIGNER verify --print-certs "$ADMIN_APK" | grep 'Signer #1 certificate SHA-256 digest')
           test -n "$CUSTOMER_CERT" && test "$CUSTOMER_CERT" = "$ADMIN_CERT"
@@ -80,12 +80,12 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.2.7-build-${{ github.run_number }}
-          name: Yaseen Kirana Store Android v1.2.7 (Build ${{ github.run_number }})
+          tag_name: android-v1.2.8-build-${{ github.run_number }}
+          name: Yaseen Kirana Store Android v1.2.8 (Build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           body: |
             Signed Yaseen Kirana Store Customer and Admin Android APKs.
-            Version: 1.2.7 (version code 28).
+            Version: 1.2.8 (version code 29).
             Source commit: ${{ github.sha }}
           files: |
             customer/build/outputs/apk/release/customer-release.apk

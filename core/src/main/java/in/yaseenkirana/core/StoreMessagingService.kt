@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -57,12 +58,23 @@ class StoreMessagingService : FirebaseMessagingService() {
         }
         val isAdmin = packageName.endsWith(".admin")
         val activityClass = if (isAdmin) "com.yaseen.kirana.admin.MainActivity" else "com.yaseen.kirana.customer.MainActivity"
+        val targetUrl = data["url"].orEmpty()
+        val targetUri = runCatching { Uri.parse(targetUrl) }.getOrDefault(Uri.EMPTY)
+        val orderId = data["order_id"].orEmpty().ifBlank { targetUri.getQueryParameter("order").orEmpty() }
+        val feedbackId = data["feedback_id"].orEmpty().ifBlank { targetUri.getQueryParameter("feedback").orEmpty() }
+        val productId = data["product_id"].orEmpty().ifBlank { targetUri.getQueryParameter("product").orEmpty() }
         val intent = Intent().setClassName(this, activityClass).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            data["order_id"]?.let { putExtra("order_id", it) }
-            data["url"]?.let { putExtra("notification_url", it) }
+            if (orderId.isNotBlank()) putExtra("order_id", orderId)
+            if (feedbackId.isNotBlank()) putExtra("feedback_id", feedbackId)
+            if (productId.isNotBlank()) putExtra("product_id", productId)
+            putExtra("notification_title", title)
+            putExtra("notification_body", body)
+            if (targetUrl.isNotBlank()) putExtra("notification_url", targetUrl)
         }
-        val pending = PendingIntent.getActivity(this, (data["order_id"] ?: title).hashCode(), intent,
+        val notificationKey = feedbackId.ifBlank { orderId }.ifBlank { productId }.ifBlank { targetUrl }.ifBlank { title + body }
+        val notificationId = notificationKey.hashCode()
+        val pending = PendingIntent.getActivity(this, notificationId, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -73,6 +85,6 @@ class StoreMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        runCatching { NotificationManagerCompat.from(this).notify((data["order_id"] ?: title).hashCode(), notification) }
+        runCatching { NotificationManagerCompat.from(this).notify(notificationId, notification) }
     }
 }

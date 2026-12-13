@@ -385,3 +385,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Both apps advanced to versionName 1.2.7 / versionCode 28; release workflow package/version assertions and release tag/name metadata were updated together.
 - Source commits: Customer permission recovery a0f9e8528ce0fde2b9a064e439e7d0bdc2640e8d, Admin permission recovery f802207c48c49da821f6ac074300cc36cb958436, release version/workflow updates c357da525e2a100e7caa2c6a9136818993a18409, and notification-intent prompt preservation 682bc885b43df3f3a5bf06439ad2949a03fa46dc, fa42897db6aff37299633553f8ea8e7584a8d676.
 - Latest signed CI run for the final source head must pass before distributing v1.2.7. Physical-device permission-denial/settings-return checks remain pending; do not claim FCM delivery is fixed by this permission UX change alone.
+
+
+## 2026-12-13 Native notification deep-link audit
+- Audited the shared Firebase Messaging service and Customer/Admin activity entry points. Previously the service forwarded only `order_id`; feedback and product URL query parameters were ignored, and both apps did not route feedback notification taps to the related screen.
+- Updated notification intents to carry parsed order, feedback, and product IDs plus notification title/body. Customer app opens the matching order bill, feedback reply notice, or restocked product detail; Admin app opens Orders or Feedback and prioritizes the exact feedback row.
+- Native release version advanced to 1.2.8 (versionCode 29). Physical-device tap-through testing is still required for cold-start and warm-start notification behavior.
