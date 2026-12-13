@@ -188,7 +188,9 @@ private fun createUpiPaymentPayload(upiId: String, payeeName: String, amount: Do
 
 class MainActivity:ComponentActivity(){
  private var showNotificationHelp by mutableStateOf(false)
+ private var notificationPermissionRequestInFlight=false
  private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+  notificationPermissionRequestInFlight=false
   if(!granted)showNotificationHelp=true
  }
  private val locationPermission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
@@ -200,7 +202,10 @@ class MainActivity:ComponentActivity(){
      StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"))}
      if(showNotificationHelp){
       AlertDialog(
-       onDismissRequest={showNotificationHelp=false},
+       onDismissRequest={
+        showNotificationHelp=false
+        getSharedPreferences("admin_permissions",MODE_PRIVATE).edit().putBoolean("notification_help_dismissed_v1",true).apply()
+       },
        title={Text("Notifications band hain")},
        text={Text("Naye orders aur zaroori store updates paane ke liye Yaseen Store Admin ki notification permission Settings mein allow karein.")},
        confirmButton={TextButton(onClick={
@@ -208,7 +213,10 @@ class MainActivity:ComponentActivity(){
         runCatching{startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName))}
          .onFailure{runCatching{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",packageName,null)))}}
        }){Text("Settings kholen")}},
-       dismissButton={TextButton(onClick={showNotificationHelp=false}){Text("Abhi nahi")}}
+       dismissButton={TextButton(onClick={
+        showNotificationHelp=false
+        getSharedPreferences("admin_permissions",MODE_PRIVATE).edit().putBoolean("notification_help_dismissed_v1",true).apply()
+       }){Text("Abhi nahi")}}
       )
      }
     }
@@ -216,7 +224,16 @@ class MainActivity:ComponentActivity(){
   }
   val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
   if(!prefs.getBoolean("location_requested_v1",false)){prefs.edit().putBoolean("location_requested_v1",true).apply();locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}
-  if(Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("notification_requested_v1",false)){prefs.edit().putBoolean("notification_requested_v1",true).apply();notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}
+  if(Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("notification_requested_v1",false)){prefs.edit().putBoolean("notification_requested_v1",true).apply();notificationPermissionRequestInFlight=true;notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}
+ }
+ override fun onResume(){
+  super.onResume()
+  if(Build.VERSION.SDK_INT>=33){
+   val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
+   val allowed=ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+   if(allowed){prefs.edit().putBoolean("notification_help_dismissed_v1",false).apply();showNotificationHelp=false}
+   else if(!notificationPermissionRequestInFlight&&prefs.getBoolean("notification_requested_v1",false)&&!prefs.getBoolean("notification_help_dismissed_v1",false))showNotificationHelp=true
+  }
  }
  override fun onNewIntent(intent:android.content.Intent){
   super.onNewIntent(intent);setIntent(intent)
