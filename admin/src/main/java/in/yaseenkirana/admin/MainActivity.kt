@@ -539,6 +539,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val priceChangeIntent=listOf("price badlo","rate badlo","badal do","badalna","change price","change rate","update price","update rate","set price","set rate","kar do","kardo").any{q.contains(it)} && listOf("price","rate","bhav","daam").any{q.contains(it)}
   val deliveryAvailabilityIntent=(q.contains("delivery")||q.contains("pickup"))&&listOf("available","availability","chalu","on hai","off hai","charge","fee","option","milta","milti","hai kya","enabled").any{q.contains(it)}
   val dailyBriefingIntent=listOf("daily briefing","morning briefing","subah ka summary","aaj ka summary","daily summary","store summary","dukan ka haal","dukaan ka haal","business summary").any{q.contains(it)}
+  val stockSuggestionIntent=listOf("stock suggestion","reorder","restock","refill","purchase list","stock planning","kya mangwana","kya mangwau","maal mangwana","maal mangwa").any{q.contains(it)}
+  val storeReminderIntent=listOf("reminder","reminders","yaad dilao","yaad dila do","pending kaam","kya karna hai","next task","next action","store tasks","dukan ke kaam","dukaan ke kaam").any{q.contains(it)}
   val orderIntent=listOf("order","orders","booking","pending order","order status").any{q.contains(it)}
   val reviewIntent=listOf("review","reviews","rating","ratings","feedback","sujhav","raay").any{q.contains(it)}
   val customerIntent=listOf("customer","customers","grahak","grahakon").any{q.contains(it)}
@@ -551,7 +553,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("bache")||q.contains("baki")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
-  val nonProductIntent=deliveryAvailabilityIntent||dailyBriefingIntent||orderIntent||reviewIntent||customerIntent||complaintIntent||offerIntent||categoryIntent||shopStatusIntent||salesIntent||topProductsIntent
+  val nonProductIntent=deliveryAvailabilityIntent||dailyBriefingIntent||stockSuggestionIntent||storeReminderIntent||orderIntent||reviewIntent||customerIntent||complaintIntent||offerIntent||categoryIntent||shopStatusIntent||salesIntent||topProductsIntent
   val productDataIntent=!nonProductIntent&&(stockChangeIntent||priceChangeIntent||priceIntent||lowIntent||stockIntent)
   if(products.isEmpty()&&productDataIntent){
    val activeSession=session
@@ -644,6 +646,29 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val openComplaintCount=complaints.count{it.optString("status").lowercase(Locale.ROOT) !in setOf("resolved","rejected","closed")}
    val activeOfferCount=offers.count{it.optBoolean("is_active")}
    reply="SHAHRUKH BHAI, aaj ki store briefing. "+(if(shopOpen)"Dukaan open hai" else "Dukaan closed hai")+". Aaj "+todayOrders.size+" online orders aaye, "+pendingToday+" pending hain. Completed online sale ₹"+String.format(Locale.US,"%.0f",onlineSales)+" aur counter sale ₹"+String.format(Locale.US,"%.0f",counterTotal)+" hai. Total recorded sale ₹"+String.format(Locale.US,"%.0f",onlineSales+counterTotal)+". Low stock ke "+lowCount+" products, "+openComplaintCount+" open complaints aur "+activeOfferCount+" active offers hain. "+(if(pendingToday>0)"Pehle pending orders check kar lijiye." else "Abhi pending orders nahi hain.") 
+  }else if(stockSuggestionIntent){
+   val threshold=lowStockThreshold.toDoubleOrNull()?:5.0
+   val suggestions=products.filter{it.optBoolean("is_available",true)&&it.optDouble("stock_qty",0.0)<=threshold}
+    .sortedBy{it.optDouble("stock_qty",0.0)}
+   reply=if(suggestions.isEmpty()){
+    "SHAHRUKH BHAI, abhi configured low-stock threshold "+threshold+" tak koi active product nahi aaya. Isliye refill suggestion nahi hai."
+   }else{
+    "SHAHRUKH BHAI, current stock ke hisaab se refill list: "+suggestions.take(10).joinToString("; "){p->
+     val qty=p.optDouble("stock_qty",0.0)
+     val add=(threshold-qty).coerceAtLeast(0.0)
+     p.optString("name_en").ifBlank{p.optString("name_hi")}+" • abhi "+qty+" "+p.optString("unit","unit")+" • threshold tak "+String.format(Locale.US,"%.2f",add)+" "+p.optString("unit","unit")+" mangwane ka suggestion"
+    }+(if(suggestions.size>10)"; aur "+(suggestions.size-10)+" products hain." else ".")+" Ye sirf configured threshold tak ka estimate hai; supplier pack size aur sales demand alag se verify karein."
+   }
+  }else if(storeReminderIntent){
+   val threshold=lowStockThreshold.toDoubleOrNull()?:5.0
+   val pending=orders.count{it.optString("order_status").lowercase(Locale.ROOT) in setOf("pending","received","placed","new")}
+   val lowCount=products.count{it.optBoolean("is_available",true)&&it.optDouble("stock_qty",0.0)<=threshold}
+   val openCount=complaints.count{it.optString("status").lowercase(Locale.ROOT) !in setOf("resolved","rejected","closed")}
+   val tasks=mutableListOf<String>()
+   if(pending>0)tasks.add(pending.toString()+" pending orders check/accept karne hain")
+   if(lowCount>0)tasks.add(lowCount.toString()+" low-stock products ka refill dekhna hai")
+   if(openCount>0)tasks.add(openCount.toString()+" complaints ka jawab dena hai")
+   reply=if(tasks.isEmpty())"SHAHRUKH BHAI, loaded store data mein abhi koi urgent pending task nahi mila. Dukaan "+(if(shopOpen)"open" else "closed")+" hai." else "SHAHRUKH BHAI, aaj ke important kaam: "+tasks.joinToString("; ")+". Pehle pending orders dekh lijiye."
   }else if(deliveryAvailabilityIntent){
    reply="SHAHRUKH BHAI, home delivery "+(if(deliveryOrdersEnabled)"available aur ON hai" else "abhi OFF hai")+", aur store pickup "+(if(pickupOrdersEnabled)"available aur ON hai" else "abhi OFF hai")+". Shop "+(if(shopOpen)"open" else "closed")+" hai."
   }else if(orderIntent){
