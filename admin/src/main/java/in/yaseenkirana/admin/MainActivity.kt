@@ -677,7 +677,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
            TextButton(onClick={moveCategory(row,-1)}) { Text("↑") }
            TextButton(onClick={moveCategory(row,1)}) { Text("↓") }
           }
-          TextButton(onClick={editingCategory=row;categoryDescriptionDraft=row.optString("description_hi");categoryImageDraft=row.optString("image_url");categoryParentDraft=row.optString("parent_id").takeUnless{it=="null"}.orEmpty();selectedProductImageUri=null}) { Text("Edit details") }
+          TextButton(onClick={editingCategory=row;categoryDescriptionDraft=row.optString("description_hi");categoryDescriptionEnDraft=row.optString("description_en");categoryImageDraft=row.optString("image_url");categoryParentDraft=row.optString("parent_id").takeUnless{it=="null"}.orEmpty();selectedProductImageUri=null}) { Text("Edit details") }
           TextButton(onClick={toggleAdminFlag("store_categories",row,"is_active")}) { Text(if(row.optBoolean("is_active")) "Hide" else "Show") }
          }
         }
