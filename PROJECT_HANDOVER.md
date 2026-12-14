@@ -407,3 +407,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Dashboard switch shares the existing `jarvis_settings/enabled_v1` preference with the Settings switch; disabling stops TTS and mic remains tap-to-start only. Existing Settings switch retained.
 - Updated obsolete Settings copy to reflect existing store-command support.
 - CI build and physical-device UI/voice verification are pending; do not mark device behavior complete until tested.
+
+
+## 2026-12-14 — JARVIS male-voice preference and command improvements
+- Latest JARVIS parser fix remains on `main`; Build 886 compiled and signed both APKs but failed the final version assertion because the workflow still expected Admin 1.2.9/versionCode 30 while Admin Gradle was already 1.3.0/versionCode 31. Corrected the Admin assertion to 1.3.0/versionCode 31 in commit `253950df877d6efe1a38c81fc1470ee05954fae2`.
+- Admin JARVIS now prefers installed Hindi TTS voices whose names explicitly identify male/masculine, preferring offline voices; if none is exposed by the phone TTS engine, it uses an installed Hindi voice with a deeper pitch and displays that this is a fallback. Speech rate is 1.18x. Admin new-order FCM voice alerts use the same selection preference and pitch. Commits: `8cc11b03b65b82e967f4995cecee7d927b34861d`, `ce77714f514a0491b8a9951761b5500e7f930a32`.
+- JARVIS now supports stock refill suggestions based only on current active product stock and the configured low-stock threshold (suggests the gap up to threshold; does not invent demand or supplier pack sizes), plus a store-reminder summary from loaded pending orders, low-stock products, and open complaints. Commit: `d9928904897a4f1380653387e79fde64ff135a3b`.
+- Latest source head is expected to be `d9928904897a4f1380653387e79fde64ff135a3b`; release workflow run 890 must pass before sharing APKs. Device verification of actual male voice depends on installed TTS voices and remains pending. Do not claim a true male voice model is installed unless the engine exposes one and the user confirms playback.
