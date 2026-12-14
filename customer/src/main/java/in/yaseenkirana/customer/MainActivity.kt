@@ -1772,7 +1772,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(if (selectedCategory == null) "Shop by Category" else "Subcategories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            if (selectedCategory != null) TextButton(onClick = { selectedCategory = selectedRow?.parentId }) { Text(if (selectedRow?.parentId == null) "All categories" else "Back") }
+                            if (selectedCategory != null) TextButton(onClick = { selectedCategory = null }) { Text("All categories") }
                             else TextButton(onClick = { selectedCategory = null; info = "All categories and products" }) { Text("View all") }
                         }
                     }
