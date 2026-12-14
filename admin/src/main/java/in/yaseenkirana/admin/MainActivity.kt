@@ -532,6 +532,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_stock_edit_preview")
  }
 
+ // Voice command router: read-only store insights and refill suggestions use only currently loaded Supabase data.
+ // Any consequential stock/price/billing change still opens a preview and requires the admin's manual confirmation.
  fun answerJarvis(question:String){
   if(!jarvisEnabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
