@@ -1,5 +1,7 @@
 package com.yaseen.kirana.admin
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -130,8 +132,8 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                 ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Total income", style = MaterialTheme.typography.labelMedium)
-                        Text(money.format(totalIncome), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text("Total kharcha: " + money.format(totalExpenses), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        AnimatedContent(targetState=totalIncome,label="cashbook-total-income"){amount->Text(money.format(amount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)}
+                        AnimatedContent(targetState=totalExpenses,label="cashbook-total-expenses"){amount->Text("Total kharcha: " + money.format(amount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)}
                     }
                 }
             }
@@ -180,10 +182,10 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
             ) { Text(if (saving) "Saving…" else "Save Closing Cash") }
         }
         item {
-            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+            ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Cash movement (calculated)", style = MaterialTheme.typography.labelLarge)
-                    Text(actualSale?.let { money.format(it) } ?: "Closing cash save karne ke baad calculate hogi", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    AnimatedContent(targetState=actualSale,label="cashbook-cash-movement"){amount->Text(amount?.let { money.format(it) } ?: "Closing cash save karne ke baad calculate hogi", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)}
                     Text("Formula: Closing cash + kharcha − income − opening cash.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
@@ -223,7 +225,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Cashbook entries", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(entries.size.toString() + " entries", style = MaterialTheme.typography.labelMedium)
+                AnimatedContent(targetState=entries.size,label="cashbook-entry-count"){count->Text(count.toString() + " entries", style = MaterialTheme.typography.labelMedium)}
             }
         }
         if (entries.isEmpty()) item { Text("Is date par abhi koi expense entry nahi hai.", color = MaterialTheme.colorScheme.secondary) }
