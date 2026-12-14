@@ -524,6 +524,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val stockChangeIntent=listOf("stock badlo","stock change","stock update","stock ko","quantity badlo","quantity change","quantity update","kar do","kardo","badal do").any{q.contains(it)} && (q.contains("stock")||q.contains("quantity"))
   val priceChangeIntent=listOf("price badlo","rate badlo","badal do","badalna","change price","change rate","update price","update rate","set price","set rate","kar do","kardo").any{q.contains(it)} && listOf("price","rate","bhav","daam").any{q.contains(it)}
   val orderIntent=listOf("order","orders","delivery","booking","pending order","order status").any{q.contains(it)}
+  val complaintIntent=q.contains("complaint")||q.contains("shikayat")||q.contains("shikayatein")
+  val offerIntent=q.contains("offer")||q.contains("discount")||q.contains("chhoot")
+  val categoryIntent=q.contains("category")||q.contains("categories")||q.contains("subcategory")||q.contains("sub category")
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
@@ -579,6 +582,17 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     orderMatches.size>1->"SRK BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
     else->{val o=orderMatches.first();"SRK BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
    }
+  }else if(complaintIntent){
+   val openComplaints=complaints.filter{it.optString("status").lowercase(Locale.ROOT) !in setOf("resolved","rejected")}
+   val recent=complaints.take(5)
+   reply="SRK BHAI, total "+complaints.size+" complaints hain, jinmein "+openComplaints.size+" abhi open/pending hain."+(if(recent.isNotEmpty())" Recent: "+recent.joinToString("; "){c->"#"+c.optString("complaint_number")+" "+c.optString("item_name")+" ("+c.optString("status")+")"} else "")
+  }else if(offerIntent){
+   val activeOffers=offers.filter{it.optBoolean("is_active")}
+   reply=if(activeOffers.isEmpty())"SRK BHAI, abhi koi active offer nahi hai." else "SRK BHAI, "+activeOffers.size+" active offer hain: "+activeOffers.take(5).joinToString("; "){o->o.optString("title")+" • minimum ₹"+o.optDouble("minimum_order",0.0)+(if(o.optString("code").isNotBlank())" • code "+o.optString("code") else "")}
+  }else if(categoryIntent){
+   val mainCategories=categories.filter{it.isNull("parent_id")||it.optString("parent_id").isBlank()}
+   val subCategories=categories.size-mainCategories.size
+   reply="SRK BHAI, "+mainCategories.size+" main categories aur "+subCategories+" subcategories hain. Main categories: "+mainCategories.take(10).joinToString(", "){it.optString("name_hi").ifBlank{it.optString("name_en")}}+(if(mainCategories.size>10)" aur "+(mainCategories.size-10)+" bhi hain." else ".")
   }else if(products.isEmpty()){
    reply=if(adminDataLoading)"SRK BHAI, store ka data abhi load ho raha hai. Thodi der baad poochhiye." else "SRK BHAI, product data abhi available nahi hai. Admin data refresh karke phir poochhiye."
   }else if(lowIntent&&terms.isEmpty()){
