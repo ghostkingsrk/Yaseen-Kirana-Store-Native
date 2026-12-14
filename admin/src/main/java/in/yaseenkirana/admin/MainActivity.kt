@@ -283,9 +283,11 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  val jarvisPrefs=remember(context){context.getSharedPreferences("jarvis_settings",android.content.Context.MODE_PRIVATE)}
  var jarvisEnabled by remember(jarvisPrefs){mutableStateOf(jarvisPrefs.getBoolean("enabled_v1",false))}
  var jarvisTranscript by remember{mutableStateOf("")}
+ var jarvisReply by remember{mutableStateOf("")}
+ var jarvisLastHandled by remember{mutableStateOf("")}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
- val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
+ val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS;if(status==TextToSpeech.SUCCESS)runCatching{jarvisTts?.language=Locale("hi","IN")}}}
  DisposableEffect(jarvisTts){onDispose{runCatching{jarvisTts.stop();jarvisTts.shutdown()}}}
  val jarvisAudioPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
   if(granted){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Namaste SRK Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
@@ -294,8 +296,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  val jarvisSpeechLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
   val spoken=result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
   if(result.resultCode==android.app.Activity.RESULT_OK&&spoken.isNotBlank()){
-   jarvisTranscript=spoken;jarvisStatus="Aapki baat capture ho gayi • AI actions agle phase mein judenge"
-   if(jarvisTtsReady)jarvisTts.speak("Ji SRK Bhai. Maine suna: $spoken. Abhi main voice input capture kar raha hoon.",TextToSpeech.QUEUE_FLUSH,null,"jarvis_echo")
+   jarvisTranscript=spoken;jarvisStatus="Aapki baat samajh raha hoon..."
   }else{jarvisStatus="Awaaz clear nahi mili. Dobara try karein."}
  }
  fun startJarvisListening(){
@@ -391,6 +392,58 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     products=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
     message="Latest product stock refreshed from server."
    }catch(e:Exception){message="Stock refresh nahi hua: ${e.message?: "Please retry."}"}
+  }
+ }
+
+ fun answerJarvis(question:String){
+  if(!jarvisEnabled)return
+  val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
+  val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
+  val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
+  val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
+  val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo")
+  val terms=q.split(" ").filter{it.length>1&&it !in stop}
+  val reply:String
+  if(products.isEmpty()){
+   reply=if(adminDataLoading)"SRK BHAI, store ka data abhi load ho raha hai. Thodi der baad poochhiye." else "SRK BHAI, product data abhi available nahi hai. Admin data refresh karke phir poochhiye."
+  }else if(lowIntent&&terms.isEmpty()){
+   val threshold=lowStockThreshold.toDoubleOrNull()?:5.0
+   val low=products.filter{it.optBoolean("is_available",true)&&it.optDouble("stock_qty",0.0)<=threshold}.sortedBy{it.optDouble("stock_qty",0.0)}
+   reply=if(low.isEmpty())"SRK BHAI, achhi khabar hai. ${threshold.toInt()} ya usse kam stock wala koi active product nahi mila." else "SRK BHAI, kam stock wale ${low.size} product hain: "+low.take(8).joinToString("; "){p->"${p.optString("name_en").ifBlank{p.optString("name_hi")}} ${p.optDouble("stock_qty",0.0)} ${p.optString("unit","unit")}"}+(if(low.size>8)"; aur ${low.size-8} bhi hain." else ".")
+  }else{
+   val scored=products.mapNotNull{p->
+    val names=(p.optString("name_en")+" "+p.optString("name_hi")+" "+p.optString("search_keywords")+" "+p.optString("sku")).lowercase(Locale.ROOT)
+    val score=terms.count{term->names.contains(term)}
+    if(score>0)p to score else null
+   }.sortedByDescending{it.second}
+   val best=scored.firstOrNull()?.second?:0
+   val matches=scored.filter{it.second==best}
+   if(matches.isEmpty()){
+    reply="SRK BHAI, is naam ka product nahi mila. Product ka naam thoda aur clearly boliye."
+   }else if(matches.size>1){
+    reply="SRK BHAI, ek se zyada product match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Inmein se kaunsa product?"
+   }else{
+    val p=matches.first().first
+    val name=p.optString("name_en").ifBlank{p.optString("name_hi")}
+    val qty=p.optDouble("stock_qty",0.0)
+    val unit=p.optString("unit","unit")
+    val price=p.optDouble("price",0.0)
+    val available=p.optBoolean("is_available",true)
+    reply=when{
+     !available->"SRK BHAI, $name abhi customer ke liye inactive hai. Record mein stock ${qty} $unit aur price ₹${price} hai."
+     priceIntent&&!stockIntent->"$name ka selling rate ₹${price} per $unit hai, SRK BHAI."
+     else->"$name ka available stock ${qty} $unit hai, SRK BHAI. Selling price ₹${price} per $unit hai."+(if(qty<=(lowStockThreshold.toDoubleOrNull()?:5.0))" Stock kam hai, refill karna achha rahega." else "")
+    }
+   }
+  }
+  jarvisReply=reply
+  jarvisStatus="Store data se jawab diya gaya"
+  if(jarvisTtsReady)jarvisTts.speak(reply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_answer")
+ }
+ LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold){
+  if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
+   jarvisLastHandled=jarvisTranscript
+   if(jarvisEnabled)answerJarvis(jarvisTranscript)
   }
  }
 
@@ -1047,7 +1100,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         if(jarvisTranscript.isNotBlank()){
          Text("Aapne kaha:",fontWeight=FontWeight.SemiBold)
          Text(jarvisTranscript,style=MaterialTheme.typography.bodyLarge)
-         TextButton(onClick={jarvisTranscript=""}){Text("Clear")}
+         if(jarvisReply.isNotBlank()){Text("JARVIS:",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary);Text(jarvisReply,style=MaterialTheme.typography.bodyLarge)}
+         TextButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""}){Text("Clear")}
         }
         Text("Abhi pehla foundation: ON/OFF, Hindi voice capture aur JARVIS voice response. Store commands aur natural AI conversation agle implementation phase mein connect honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
        }
