@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Paint
@@ -277,7 +279,39 @@ private data class WhatsAppImportLine(val rawName:String,val productId:String,va
 private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Categories","Banners","Offers","Festivals","WhatsApp Import","Delivery","Counter","Inventory","Reports","Cashbook","Complaints","Reviews","Feedback","Notifications","Settings")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=null){
- val context=LocalContext.current;val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};var selectedFestivalImageUri by remember{mutableStateOf<Uri?>(null)};val festivalImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedFestivalImageUri=uri};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ }
+ val context=LocalContext.current;
+ val jarvisPrefs=remember(context){context.getSharedPreferences("jarvis_settings",android.content.Context.MODE_PRIVATE)}
+ var jarvisEnabled by remember(jarvisPrefs){mutableStateOf(jarvisPrefs.getBoolean("enabled_v1",false))}
+ var jarvisTranscript by remember{mutableStateOf("")}
+ var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
+ var jarvisTtsReady by remember{mutableStateOf(false)}
+ val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS;if(status==TextToSpeech.SUCCESS)runCatching{jarvisTtsReady=itSetJarvisHindi(jarvisTtsReady)}}}
+ DisposableEffect(jarvisTts){onDispose{runCatching{jarvisTts.stop();jarvisTts.shutdown()}}}
+ val jarvisAudioPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+  if(granted){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Namaste SRK Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
+  else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="Microphone permission nahi mili. JARVIS OFF hai."}
+ }
+ val jarvisSpeechLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+  val spoken=result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+  if(result.resultCode==android.app.Activity.RESULT_OK&&spoken.isNotBlank()){
+   jarvisTranscript=spoken;jarvisStatus="Aapki baat capture ho gayi • AI actions agle phase mein judenge"
+   if(jarvisTtsReady)jarvisTts.speak("Ji SRK Bhai. Maine suna: $spoken. Abhi main voice input capture kar raha hoon.",TextToSpeech.QUEUE_FLUSH,null,"jarvis_echo")
+  }else{jarvisStatus="Awaaz clear nahi mili. Dobara try karein."}
+ }
+ fun startJarvisListening(){
+  if(!jarvisEnabled){jarvisStatus="Pehle Settings se JARVIS ON karein.";return}
+  if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);return}
+  val speechIntent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
+   putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+   putExtra(RecognizerIntent.EXTRA_LANGUAGE,"hi-IN")
+   putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"hi-IN")
+   putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE,false)
+   putExtra(RecognizerIntent.EXTRA_PROMPT,"SRK Bhai, JARVIS sun raha hai...")
+   putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3)
+  }
+  runCatching{jarvisSpeechLauncher.launch(speechIntent)}.onFailure{jarvisStatus="Is phone mein speech recognition service available nahi hai."}
+ }
+ val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};var selectedFestivalImageUri by remember{mutableStateOf<Uri?>(null)};val festivalImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedFestivalImageUri=uri};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ }
  val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
  val secureSessionPrefs=remember(context){
   val masterKey=MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
@@ -994,6 +1028,30 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      "Complaints"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Complaints • ${complaints.size}",fontWeight=FontWeight.Bold);TextButton(enabled=!adminDataLoading,onClick={val ss=session?:return@TextButton;scope.launch{adminDataLoading=true;try{complaints=withContext(Dispatchers.IO){val rows=api.adminComplaints(ss);(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}};message="Complaints refreshed • ${complaints.size} records";loadFailed=false}catch(e:Exception){message="Complaints refresh failed: ${e.message?: "Please retry"}";loadFailed=true}finally{adminDataLoading=false}}}){Text("Refresh complaints")}}};if(complaintsLoadError)item{Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Complaint data load nahi hui. Purana data safe rakha hai; dobara try karein.",color=MaterialTheme.colorScheme.error);OutlinedButton(enabled=!adminDataLoading,onClick={val ss=session?:return@OutlinedButton;scope.launch{adminDataLoading=true;try{complaints=withContext(Dispatchers.IO){val rows=api.adminComplaints(ss);(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}};complaintsLoadError=false;message="Complaints refreshed • ${complaints.size} records"}catch(e:Exception){complaintsLoadError=true;message="Complaints refresh failed: ${e.message?: "Please retry"}"}finally{adminDataLoading=false}}}){Text("Retry complaints")}}};if(complaints.isEmpty()&&!complaintsLoadError)item{Text("Abhi koi complaint record nahi hai.")};items(complaints){c->ElevatedCard(Modifier.fillMaxWidth().padding(bottom=8.dp)){Column(Modifier.padding(12.dp)){Text("Complaint #${c.optString("complaint_number")} • ${c.optString("status")}",fontWeight=FontWeight.Bold);Text("${c.optString("customer_name")} • ${c.optString("customer_mobile")}");Text(c.optString("item_name"));Text(c.optString("description"));c.optString("photo_url").takeIf{it.startsWith("http")}?.let{photo->AsyncImage(model=photo,contentDescription="Customer complaint photo",modifier=Modifier.fillMaxWidth().height(180.dp))};Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("received","under_review","resolved","rejected").forEach{status->TextButton(onClick={val ss=session!!;scope.launch{try{withContext(Dispatchers.IO){api.adminUpdateComplaint(c.optString("id"),status,c.optString("admin_note"),ss)};message="Complaint #${c.optString("complaint_number")} updated.";loadAll(ss)}catch(ex:Exception){message=ex.message?: "Complaint update failed"}}}){Text(status.replace("_"," "))}}}}}}}
      "Settings"->LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
       item{Text("Shop & Store Settings",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
+      item{ElevatedCard(Modifier.fillMaxWidth(),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
+       Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+         Column(Modifier.weight(1f)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Personal store assistant • SRK BHAI",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+         Switch(checked=jarvisEnabled,onCheckedChange={enabled->
+          if(enabled){
+           if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Namaste SRK Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
+           else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+          }else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts.stop()}}
+         })
+        }
+        Text(if(jarvisEnabled)"JARVIS ON hai. Microphone sirf Mic button dabane par use hoga; background listening nahi hogi." else "JARVIS OFF hai. Microphone aur voice response inactive rahenge.",style=MaterialTheme.typography.bodySmall)
+        Text(jarvisStatus,style=MaterialTheme.typography.labelMedium,color=if(jarvisEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+        Button(onClick={startJarvisListening()},enabled=jarvisEnabled,modifier=Modifier.fillMaxWidth()){
+         Text("🎙  SRK BHAI • JARVIS SE BAAT KAREIN")
+        }
+        if(jarvisTranscript.isNotBlank()){
+         Text("Aapne kaha:",fontWeight=FontWeight.SemiBold)
+         Text(jarvisTranscript,style=MaterialTheme.typography.bodyLarge)
+         TextButton(onClick={jarvisTranscript=""}){Text("Clear")}
+        }
+        Text("Abhi pehla foundation: ON/OFF, Hindi voice capture aur JARVIS voice response. Store commands aur natural AI conversation agle implementation phase mein connect honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+       }
+      }}
       item{Text("Delivery map • Shop starting point",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
       item{Text("Ye saved location har home-delivery order ke map ka starting point hogi.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       item{OutlinedTextField(shopLatitude,{shopLatitude=it},Modifier.fillMaxWidth(),label={Text("Shop latitude")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))}
