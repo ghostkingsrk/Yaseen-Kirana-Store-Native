@@ -493,11 +493,14 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     }
 
     val searchTerms = query.trim().lowercase(Locale.ROOT).split(Regex("[\\s,،;]+")).filter { it.isNotBlank() }
+    val selectedCategoryRow = categories.firstOrNull { it.id == selectedCategory }
+    val selectedChildIds = if (selectedCategoryRow != null && selectedCategoryRow.parentId == null) categories.filter { it.parentId == selectedCategoryRow.id }.map { it.id }.toSet() else emptySet()
     val filtered = products.mapNotNull { p ->
         val searchable = listOf(p.nameEn, p.nameHi, p.descriptionHi, p.searchKeywords.orEmpty(), p.sku.orEmpty())
             .joinToString(" ").lowercase(Locale.ROOT)
         val matchedTerms = searchTerms.count { term -> searchable.contains(term) }
-        val visible = (selectedCategory == null || p.categoryId == selectedCategory) &&
+        val categoryVisible = selectedCategory == null || p.categoryId == selectedCategory || p.categoryId in selectedChildIds
+        val visible = categoryVisible &&
             (!wishlistOnly || p.id in wishlistIds) &&
             (photoMatchIds == null || p.id in photoMatchIds!!) &&
             (searchTerms.isEmpty() || matchedTerms > 0)
@@ -1762,13 +1765,18 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                 }
                 if (categories.isNotEmpty()) {
+                    val selectedRow = categories.firstOrNull { it.id == selectedCategory }
+                    val categoryParentId = selectedRow?.parentId ?: selectedRow?.id
+                    val visibleCategories = if (selectedCategory == null) categories.filter { it.parentId == null }
+                        else categories.filter { it.parentId == categoryParentId }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Shop by Category", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { selectedCategory = null; info = "All categories and products" }) { Text("View all") }
+                            Text(if (selectedCategory == null) "Shop by Category" else "Subcategories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            if (selectedCategory != null) TextButton(onClick = { selectedCategory = selectedRow?.parentId }) { Text(if (selectedRow?.parentId == null) "All categories" else "Back") }
+                            else TextButton(onClick = { selectedCategory = null; info = "All categories and products" }) { Text("View all") }
                         }
                     }
-                    categories.chunked(4).forEach { categoryRow ->
+                    visibleCategories.chunked(4).forEach { categoryRow ->
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 categoryRow.forEach { c ->
@@ -1777,7 +1785,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                             selectedCategory = c.id
                                             activeTab = 0
                                             wishlistOnly = false
-                                            info = "Showing category products"
+                                            info = if (categories.any { it.parentId == c.id }) "Choose a subcategory" else "Showing category products"
                                         },
                                         shape = RoundedCornerShape(18.dp),
                                         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
@@ -1812,7 +1820,6 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                                 maxLines = 2,
                                                 minLines = 1
                                             )
-
                                         }
                                     }
                                 }
