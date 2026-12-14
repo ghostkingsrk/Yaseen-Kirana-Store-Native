@@ -535,6 +535,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val categoryIntent=q.contains("category")||q.contains("categories")||q.contains("subcategory")||q.contains("sub category")
   val shopStatusIntent=(q.contains("shop")||q.contains("dukan")||q.contains("dukaan"))&&(q.contains("open")||q.contains("khuli")||q.contains("band")||q.contains("close"))
   val salesIntent=listOf("sale","sales","report","business","bikri","aaj ka hisab","aaj ki sale").any{q.contains(it)}
+  val topProductsIntent=listOf("top selling","top products","best selling","sabse jyada bikne","sabse zyada bikne","popular products","fast moving","zyada bikne wale").any{q.contains(it)}
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
@@ -638,6 +639,23 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    }
   }else if(shopStatusIntent){
    reply="SHAHRUKH BHAI, shop abhi "+(if(shopOpen)"OPEN hai" else "CLOSED hai")+". Home delivery "+(if(deliveryOrdersEnabled)"ON" else "OFF")+" aur pickup "+(if(pickupOrdersEnabled)"ON" else "OFF")+" hai."
+  }else if(topProductsIntent){
+   val totals=linkedMapOf<String,Pair<Double,String>>()
+   orders.filter{it.optString("order_status").lowercase(Locale.ROOT) !in setOf("cancelled","canceled","rejected")}.forEach{order->
+    val lines=order.optJSONArray("items")?:JSONArray()
+    for(index in 0 until lines.length()){
+     val line=lines.optJSONObject(index)?:continue
+     val name=line.optString("product_name").ifBlank{line.optString("name")}
+     if(name.isBlank())continue
+     val qty=line.optDouble("quantity",0.0)
+     if(!qty.isFinite()||qty<=0)continue
+     val key=name.trim().lowercase(Locale.ROOT)
+     val previous=totals[key]
+     totals[key]=Pair((previous?.first?:0.0)+qty,name)
+    }
+   }
+   val leaders=totals.values.sortedByDescending{it.first}.take(5)
+   reply=if(leaders.isEmpty())"SHAHRUKH BHAI, loaded online order history mein product-wise item details abhi available nahi hain. Counter aur online item details load hone par top-selling report dikha sakta hoon." else "SHAHRUKH BHAI, loaded online orders ke hisaab se sabse zyada bikne wale products: "+leaders.joinToString("; "){(qty,name)->name+" "+String.format(Locale.US,"%.2f",qty)+" units"}+". Cancelled aur rejected orders count nahi kiye gaye."
   }else if(salesIntent){
    val zone=java.time.ZoneId.of("Asia/Kolkata")
    val today=java.time.LocalDate.now(zone)
