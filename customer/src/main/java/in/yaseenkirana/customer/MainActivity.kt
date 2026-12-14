@@ -1254,7 +1254,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Text("Quantity", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     OutlinedButton(onClick = { val n = (cart[line.key] ?: 1) - 1; if (n <= 0) cart.remove(line.key) else cart[line.key] = n }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text("−") }
-                                    Text("${line.quantity}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    AnimatedContent(targetState=line.quantity,label="customer-cart-line-quantity"){quantity->Text("$quantity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)}
                                     Button(onClick = { addProductToCart(line.product.id, line.key, 1) }, enabled = cartStockUsed(line.product.id) + stockUseForVariant(line.product, line.key.substringAfter("::", "default"), 1) <= line.product.stockQty + 0.0001, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text("+") }
                                 }
                             }
