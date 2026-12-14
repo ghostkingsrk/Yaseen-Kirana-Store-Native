@@ -479,13 +479,29 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  fun answerJarvis(question:String){
   if(!jarvisEnabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
-  val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
+  val orderIntent=listOf("order","orders","delivery","booking","pending order","order status").any{q.contains(it)}
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
+  val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
-  val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo")
+  val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo","order","orders","delivery","booking","pending","status","customer","number")
   val terms=q.split(" ").filter{it.length>1&&it !in stop}
   val reply:String
-  if(products.isEmpty()){
+  if(orderIntent){
+   val pending=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("pending","received","placed","new")}
+   val cancelled=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("cancelled","canceled","rejected")}
+   val number=Regex("(?:#|order\\s*)?([0-9]{3,})").find(q)?.groupValues?.get(1)
+   val orderMatches=orders.filter{o->
+    val orderNo=o.optString("order_number")
+    val customer=(o.optString("customer_name")+" "+o.optString("customer_mobile")).lowercase(Locale.ROOT)
+    (number!=null&&orderNo.contains(number))||(number==null&&terms.any{it.length>2&&customer.contains(it)})
+   }
+   reply=when{
+    number==null&&terms.isEmpty()->"SRK BHAI, abhi "+orders.size+" orders loaded hain, jinmein "+pending.size+" pending aur "+cancelled.size+" cancelled/rejected hain. Kisi order ka number boliye, uska status bata deta hoon."
+    orderMatches.isEmpty()->"SRK BHAI, diye gaye order number ya customer naam se order nahi mila. Number dobara check karke boliye."
+    orderMatches.size>1->"SRK BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
+    else->{val o=orderMatches.first();"SRK BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
+   }
+  }else if(products.isEmpty()){
    reply=if(adminDataLoading)"SRK BHAI, store ka data abhi load ho raha hai. Thodi der baad poochhiye." else "SRK BHAI, product data abhi available nahi hai. Admin data refresh karke phir poochhiye."
   }else if(lowIntent&&terms.isEmpty()){
    val threshold=lowStockThreshold.toDoubleOrNull()?:5.0
@@ -1665,7 +1681,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       val date=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
       withContext(Dispatchers.IO){
        val dayRows=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
-       if(dayRows.length()==0)api.adminInsert("store_cashbook_days",JSONObject().put("business_date",date).put("opening_cash",0),ss)
+       if(dayRows.length()==0){
+        val previous=api.adminTable("store_cashbook_days","closing_cash",ss,"&business_date=lt.$date&closing_cash=not.is.null&order=business_date.desc&limit=1")
+        val carriedOpening=previous.optJSONObject(0)?.optDouble("closing_cash",0.0)?:0.0
+        api.adminInsert("store_cashbook_days",JSONObject().put("business_date",date).put("opening_cash",carriedOpening),ss)
+        val verifyDay=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
+        if(verifyDay.length()==0)throw IOException("Cashbook day create verify nahi hua. Entry save nahi ki gayi.")
+       }
        api.adminInsert("store_cashbook_entries",JSONObject().put("business_date",date).put("entry_type","expense").put("category",jarvisCashbookDescription.ifBlank{"General expense"}).put("description",jarvisCashbookDescription.ifBlank{"General expense"}).put("amount",jarvisCashbookAmount.toDouble()),ss)
       }
       showJarvisCashbookConfirm=false
