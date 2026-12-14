@@ -302,6 +302,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
   }else{jarvisStatus="Awaaz clear nahi mili. Dobara try karein."}
  }
  fun startJarvisListening(){
+  jarvisTranscript="";jarvisLastHandled=""
   if(!jarvisEnabled){jarvisStatus="Pehle Settings se JARVIS ON karein.";return}
   if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);return}
   val speechIntent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
@@ -506,7 +507,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold){
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
    jarvisLastHandled=jarvisTranscript
-   if(jarvisEnabled){val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)};if(tab=="Counter"||billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
+   if(jarvisEnabled){val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)}||Regex("\\d+(?:[.,]\\d+)?\\s*(?:kg|kilo|gram|g|piece|pcs|packet)?\\s+").containsMatchIn(jarvisTranscript.lowercase(Locale.ROOT));if(billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
   }
  }
 
