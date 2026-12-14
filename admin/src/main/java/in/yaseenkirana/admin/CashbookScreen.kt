@@ -38,7 +38,9 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
     var loadError by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Stock Purchase") }
     var description by remember { mutableStateOf("") }
-    var expenseAmount by remember { mutableStateOf("") }
+    var entryAmount by remember { mutableStateOf("") }
+    var entryType by remember { mutableStateOf("expense") }
+    var totalIncome by remember { mutableStateOf(0.0) }
     var totalExpenses by remember { mutableStateOf(0.0) }
     var confirmVoidEntryId by remember { mutableStateOf<String?>(null) }
 
@@ -53,7 +55,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
             val loaded = withContext(Dispatchers.IO) {
                 val dayRows = api.adminTable("store_cashbook_days", "id,business_date,opening_cash,closing_cash", session, "&business_date=eq.$businessDate&limit=1")
                 val previousRows = if (dayRows.length() == 0) api.adminTable("store_cashbook_days", "business_date,closing_cash", session, "&business_date=lt.$businessDate&closing_cash=not.is.null&order=business_date.desc&limit=1") else JSONArray()
-                val expenseRows = api.adminTable("store_cashbook_entries", "id,business_date,category,description,amount,created_at,is_voided", session, "&business_date=eq.$businessDate&is_voided=eq.false&order=created_at.desc")
+                val expenseRows = api.adminTable("store_cashbook_entries", "id,business_date,entry_type,category,description,amount,created_at,is_voided", session, "&business_date=eq.$businessDate&is_voided=eq.false&order=created_at.desc")
                 Triple(dayRows, previousRows, expenseRows)
             }
             val day = loaded.first.optJSONObject(0)
@@ -67,7 +69,8 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                 closingCash = ""
             }
             entries = (0 until loaded.third.length()).mapNotNull { loaded.third.optJSONObject(it) }
-            totalExpenses = entries.sumOf { it.optDouble("amount", 0.0) }
+            totalExpenses = entries.filter { it.optString("entry_type") == "expense" }.sumOf { it.optDouble("amount", 0.0) }
+            totalIncome = entries.filter { it.optString("entry_type") == "income" }.sumOf { it.optDouble("amount", 0.0) }
         } catch (e: Exception) {
             loadError = e.message ?: "Cashbook load nahi hua. Internet check karke retry karein."
         } finally {
@@ -96,7 +99,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
 
     val opening = openingCash.toDoubleOrNull() ?: 0.0
     val closing = closingCash.toDoubleOrNull()
-    val actualSale = closing?.let { it + totalExpenses - opening }
+    val actualSale = closing?.let { it + totalExpenses - totalIncome - opening }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(14.dp),
@@ -104,7 +107,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
     ) {
         item {
             Text("Daily Cashbook", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Website aur Admin APK ka shared hisaab. Roz ka opening galla, kharcha aur closing cash. Actual sale closing cash + kharcha - opening cash se niklegi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            Text("Website aur Admin APK ka shared hisaab. Roz ka opening galla, income, kharcha aur closing cash. Cash movement = closing + kharcha - income - opening.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
         item {
             OutlinedTextField(
@@ -126,8 +129,9 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                 }
                 ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Total kharcha", style = MaterialTheme.typography.labelMedium)
-                        Text(money.format(totalExpenses), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                        Text("Total income", style = MaterialTheme.typography.labelMedium)
+                        Text(money.format(totalIncome), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Total kharcha: " + money.format(totalExpenses), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -178,31 +182,35 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
         item {
             ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Aaj ki actual sale", style = MaterialTheme.typography.labelLarge)
+                    Text("Cash movement (calculated)", style = MaterialTheme.typography.labelLarge)
                     Text(actualSale?.let { money.format(it) } ?: "Closing cash save karne ke baad calculate hogi", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("Formula: Closing cash + total kharcha − opening cash", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Formula: Closing cash + kharcha − income − opening cash.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
         }
         item {
-            Text("Add expense / kharcha", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Kharcha category (e.g. Shakkar purchase)") }, singleLine = true)
+            Text("Add cashbook entry", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { entryType = "expense" }, modifier = Modifier.weight(1f)) { Text(if (entryType == "expense") "✓ Expense" else "Expense") }
+                OutlinedButton(onClick = { entryType = "income" }, modifier = Modifier.weight(1f)) { Text(if (entryType == "income") "✓ Income" else "Income") }
+            }
+            OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text(if (entryType == "expense") "Expense category" else "Income category") }, singleLine = true)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Details / note") }, singleLine = true)
-            OutlinedTextField(expenseAmount, { expenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(14) }, Modifier.fillMaxWidth(), label = { Text("Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+            OutlinedTextField(entryAmount, { entryAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(14) }, Modifier.fillMaxWidth(), label = { Text("Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
             Button(
-                enabled = !saving && !loading && category.isNotBlank() && (expenseAmount.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true),
+                enabled = !saving && !loading && category.isNotBlank() && (entryAmount.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true),
                 onClick = {
                     scope.launch {
                         saving = true
                         try {
                             ensureDayRow()
-                            val amount = expenseAmount.toDouble()
-                            val payload = JSONObject().put("business_date", businessDate).put("entry_type", "expense")
+                            val amount = entryAmount.toDouble()
+                            val payload = JSONObject().put("business_date", businessDate).put("entry_type", entryType)
                                 .put("category", category.trim()).put("description", description.trim().ifBlank { category.trim() }).put("amount", amount)
                             withContext(Dispatchers.IO) { api.adminInsert("store_cashbook_entries", payload, session) }
-                            expenseAmount = ""
+                            entryAmount = ""
                             description = ""
-                            onMessage("Expense entry save ho gayi.")
+                            onMessage(if (entryType == "income") "Income entry save ho gayi." else "Expense entry save ho gayi.")
                             loadSelectedDate()
                         } catch (e: Exception) {
                             onMessage(e.message ?: "Expense save nahi hua.")
@@ -210,11 +218,11 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("＋ Add Expense") }
+            ) { Text(if (entryType == "income") "＋ Add Income" else "＋ Add Expense") }
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Expense entries", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Cashbook entries", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(entries.size.toString() + " entries", style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -228,12 +236,13 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                         Text(entry.optString("created_at").replace("T", " ").take(16), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                     }
                     Column {
-                        Text("−" + money.format(entry.optDouble("amount")), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                        val isIncome = entry.optString("entry_type") == "income"
+                        Text((if (isIncome) "+" else "−") + money.format(entry.optDouble("amount")), fontWeight = FontWeight.Bold, color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         OutlinedButton(enabled = !saving, onClick = { confirmVoidEntryId = entry.optString("id") }) { Text("Void") }
                         if (confirmVoidEntryId == entry.optString("id")) {
                             AlertDialog(
                                 onDismissRequest = { if (!saving) confirmVoidEntryId = null },
-                                title = { Text("Expense entry void karein?") },
+                                title = { Text(if (entry.optString("entry_type") == "income") "Income entry void karein?" else "Expense entry void karein?") },
                                 text = { Text("Is entry ko hisaab se hata diya jayega, lekin audit record safe rahega. Yeh action undo nahi hoga.") },
                                 confirmButton = {
                                     TextButton(enabled = !saving, onClick = {
