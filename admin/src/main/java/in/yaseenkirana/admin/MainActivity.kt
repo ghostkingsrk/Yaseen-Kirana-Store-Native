@@ -545,6 +545,46 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
+  val productDataIntent=stockChangeIntent||priceChangeIntent||priceIntent||lowIntent||(stockIntent&&!orderIntent&&!salesIntent&&!dailyBriefingIntent)
+  if(products.isEmpty()&&productDataIntent){
+   val activeSession=session
+   if(adminDataLoading){
+    jarvisReply="SHAHRUKH BHAI, product data abhi load ho raha hai. Refresh complete hote hi dobara poochhiye."
+    jarvisStatus="Product data loading"
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_loading")
+    return
+   }
+   if(activeSession==null){
+    jarvisReply="SHAHRUKH BHAI, Admin session nahi mila. Pehle login karke data refresh karein."
+    jarvisStatus="Admin session unavailable"
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_session")
+    return
+   }
+   jarvisReply="SHAHRUKH BHAI, product list abhi loaded nahi hai. Main server se refresh kar raha hoon."
+   jarvisStatus="JARVIS product data auto-refresh"
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_refresh")
+   scope.launch{
+    try{
+     val rows=withContext(Dispatchers.IO){api.adminTable("store_products","id,name_en,name_hi,description_hi,description_en,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",activeSession)}
+     products=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
+     failedAdminSections=failedAdminSections-"Products"
+     if(products.isEmpty()){
+      jarvisReply="SHAHRUKH BHAI, server se refresh hua lekin store product list khaali mili. Admin Products section check karna hoga."
+      jarvisStatus="Product list is empty"
+      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_empty")
+     }else{
+      jarvisStatus="Product data refreshed • ${products.size} products"
+      answerJarvis(question)
+     }
+    }catch(e:Exception){
+     failedAdminSections=failedAdminSections+"Products"
+     jarvisReply="SHAHRUKH BHAI, product data refresh nahi ho paya: ${e.message?: "network ya permission error"}. Admin data refresh karke dobara poochhiye."
+     jarvisStatus="Product data refresh failed"
+     if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_refresh_failed")
+    }
+   }
+   return
+  }
   val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo","order","orders","delivery","booking","pending","status","customer","customers","grahak","grahakon","number","kitne","kitna","total","count","review","reviews","rating","ratings","feedback","sujhav","raay","badlo","badal","do","kardo","change","update","set","kar","karna","rupaye","rupees","rs")
   val terms=q.split(" ").filter{it.length>1&&it !in stop}
   val reply:String
@@ -683,8 +723,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val mainCategories=categories.filter{it.isNull("parent_id")||it.optString("parent_id").isBlank()}
    val subCategories=categories.size-mainCategories.size
    reply="SHAHRUKH BHAI, "+mainCategories.size+" main categories aur "+subCategories+" subcategories hain. Main categories: "+mainCategories.take(10).joinToString(", "){it.optString("name_hi").ifBlank{it.optString("name_en")}}+(if(mainCategories.size>10)" aur "+(mainCategories.size-10)+" bhi hain." else ".")
-  }else if(products.isEmpty()){
-   reply=if(adminDataLoading)"SHAHRUKH BHAI, store ka data abhi load ho raha hai. Thodi der baad poochhiye." else "SHAHRUKH BHAI, product data abhi available nahi hai. Admin data refresh karke phir poochhiye."
+  }else if(products.isEmpty()&&(priceIntent||stockIntent||terms.isNotEmpty())){
+   reply=if(adminDataLoading)"SHAHRUKH BHAI, store ka product data abhi load ho raha hai. Thodi der baad poochhiye." else "SHAHRUKH BHAI, product list abhi available nahi hai. JARVIS ne refresh ki koshish ki; Admin Products section ka data status check karein."
   }else if(lowIntent&&terms.isEmpty()){
    val threshold=lowStockThreshold.toDoubleOrNull()?:5.0
    val low=products.filter{it.optBoolean("is_available",true)&&it.optDouble("stock_qty",0.0)<=threshold}.sortedBy{it.optDouble("stock_qty",0.0)}
