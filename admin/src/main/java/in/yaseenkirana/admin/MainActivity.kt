@@ -523,7 +523,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
   val stockChangeIntent=listOf("stock badlo","stock change","stock update","stock ko","quantity badlo","quantity change","quantity update","kar do","kardo","badal do").any{q.contains(it)} && (q.contains("stock")||q.contains("quantity"))
   val priceChangeIntent=listOf("price badlo","rate badlo","badal do","badalna","change price","change rate","update price","update rate","set price","set rate","kar do","kardo").any{q.contains(it)} && listOf("price","rate","bhav","daam").any{q.contains(it)}
-  val orderIntent=listOf("order","orders","delivery","booking","pending order","order status").any{q.contains(it)}
+  val deliveryAvailabilityIntent=(q.contains("delivery")||q.contains("pickup"))&&listOf("available","availability","chalu","on hai","off hai","charge","fee","option","milta","milti","hai kya","enabled").any{q.contains(it)}
+  val orderIntent=listOf("order","orders","booking","pending order","order status").any{q.contains(it)}
   val reviewIntent=listOf("review","reviews","rating","ratings","feedback","sujhav","raay").any{q.contains(it)}
   val customerIntent=listOf("customer","customers","grahak","grahakon").any{q.contains(it)}
   val complaintIntent=q.contains("complaint")||q.contains("shikayat")||q.contains("shikayatein")
@@ -571,6 +572,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     matches.size>1->reply="SHAHRUKH BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
     else->{openJarvisProductPriceEditor(matches.first().first,newPrice);reply=jarvisReply}
    }
+  }else if(deliveryAvailabilityIntent){
+   reply="SHAHRUKH BHAI, home delivery "+(if(deliveryOrdersEnabled)"available aur ON hai" else "abhi OFF hai")+", aur store pickup "+(if(pickupOrdersEnabled)"available aur ON hai" else "abhi OFF hai")+". Shop "+(if(shopOpen)"open" else "closed")+" hai."
   }else if(orderIntent){
    val pending=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("pending","received","placed","new")}
    val cancelled=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("cancelled","canceled","rejected")}
