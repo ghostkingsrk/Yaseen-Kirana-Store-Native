@@ -85,36 +85,38 @@ class StoreMessagingService : FirebaseMessagingService() {
         }
 
         return try {
-            lateinit var engine: TextToSpeech
-            engine = TextToSpeech(this) { status ->
+            val engineRef = arrayOfNulls<TextToSpeech>(1)
+            val engine = TextToSpeech(this) { status ->
+                val readyEngine = engineRef[0] ?: return@TextToSpeech
                 if (status != TextToSpeech.SUCCESS) {
                     fallback()
-                    runCatching { engine.shutdown() }
+                    runCatching { readyEngine.shutdown() }
                     return@TextToSpeech
                 }
-                val language = runCatching { engine.setLanguage(Locale("hi", "IN")) }
+                val language = runCatching { readyEngine.setLanguage(Locale("hi", "IN")) }
                     .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                     fallback()
-                    runCatching { engine.shutdown() }
+                    runCatching { readyEngine.shutdown() }
                     return@TextToSpeech
                 }
-                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                readyEngine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { runCatching { engine.shutdown() } }
+                    override fun onDone(utteranceId: String?) { runCatching { readyEngine.shutdown() } }
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { fallback(); runCatching { engine.shutdown() } }
-                    override fun onError(utteranceId: String?, errorCode: Int) { fallback(); runCatching { engine.shutdown() } }
+                    override fun onError(utteranceId: String?) { fallback(); runCatching { readyEngine.shutdown() } }
+                    override fun onError(utteranceId: String?, errorCode: Int) { fallback(); runCatching { readyEngine.shutdown() } }
                 })
-                val result = engine.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "jarvis_order_$orderId")
+                val result = readyEngine.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "jarvis_order_$orderId")
                 if (result == TextToSpeech.ERROR) {
                     fallback()
-                    runCatching { engine.shutdown() }
+                    runCatching { readyEngine.shutdown() }
                 } else {
                     val updated = (announced + orderId).toList().takeLast(100).toSet()
                     prefs.edit().putStringSet("announced_order_ids", updated).apply()
                 }
             }
+            engineRef[0] = engine
             true
         } catch (_: Exception) {
             fallback()
