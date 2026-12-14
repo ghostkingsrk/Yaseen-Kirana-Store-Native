@@ -1439,7 +1439,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          TextButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""}){Text("Clear")}
         }
         Text("Voice style: Male / Deep • Speed: Fast (1.22x)",style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)
-         OutlinedButton(onClick={runCatching{context.startActivity(Intent(Settings.ACTION_TEXT_TO_SPEECH_SETTINGS))}},modifier=Modifier.fillMaxWidth()){
+         OutlinedButton(onClick={runCatching{context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))}},modifier=Modifier.fillMaxWidth()){
           Text("Choose / Download Hindi Male Voice")
          }
          Text("JARVIS male-style pitch aur fast speed use karta hai. Actual male voice phone ke installed Text-to-Speech engine par depend karti hai; yahan se Hindi voice download/select kar sakte hain.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
