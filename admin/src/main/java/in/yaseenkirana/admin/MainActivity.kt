@@ -497,9 +497,31 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_price_edit_preview")
  }
 
+ fun openJarvisProductStockEditor(p:JSONObject,newStock:String){
+  selectedProductImageUri=null
+  editProduct=p
+  editPrice=p.optString("price")
+  editStock=newStock
+  editNameEn=p.optString("name_en").takeUnless{it=="null"}.orEmpty()
+  editNameHi=p.optString("name_hi").takeUnless{it=="null"}.orEmpty()
+  editDescription=p.optString("description_hi").takeUnless{it=="null"}.orEmpty()
+  editImageUrl=p.optString("image_url").takeUnless{it=="null"}.orEmpty()
+  editUnit=p.optString("unit","piece").takeUnless{it=="null"}.orEmpty()
+  editMrp=p.optString("mrp").takeUnless{it=="null"}.orEmpty()
+  editSku=p.optString("sku").takeUnless{it=="null"}.orEmpty()
+  editPurchaseCost=p.optString("purchase_cost").takeUnless{it=="null"}.orEmpty()
+  editExpiry=p.optString("expires_on").takeUnless{it=="null"}.orEmpty()
+  editKeywords=(p.optJSONArray("search_keywords")?.let{arr->(0 until arr.length()).mapNotNull{idx->arr.optString(idx).takeIf{v->v.isNotBlank()&&v!="null"}}.joinToString(", ")}?:p.optString("search_keywords").takeUnless{it=="null"}.orEmpty())
+  tab="Products"
+  jarvisReply="SRK BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka stock "+newStock+" "+p.optString("unit","unit")+" set karne ke liye Quick Edit khol diya hai. Check karke Save Changes dabaiye. Abhi save nahi hua."
+  jarvisStatus="Product stock edit preview • manual save required"
+  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_stock_edit_preview")
+ }
+
  fun answerJarvis(question:String){
   if(!jarvisEnabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
+  val stockChangeIntent=listOf("stock badlo","stock change","stock update","stock ko","quantity badlo","quantity change","quantity update","kar do","kardo","badal do").any{q.contains(it)} && (q.contains("stock")||q.contains("quantity"))
   val priceChangeIntent=listOf("price badlo","rate badlo","badal do","badalna","change price","change rate","update price","update rate","set price","set rate","kar do","kardo").any{q.contains(it)} && listOf("price","rate","bhav","daam").any{q.contains(it)}
   val orderIntent=listOf("order","orders","delivery","booking","pending order","order status").any{q.contains(it)}
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
@@ -508,7 +530,24 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo","order","orders","delivery","booking","pending","status","customer","number","kitne","kitna","total","count","badlo","badal","do","kardo","change","update","set","kar","karna","rupaye","rupees","rs")
   val terms=q.split(" ").filter{it.length>1&&it !in stop}
   val reply:String
-  if(priceChangeIntent){
+  if(stockChangeIntent){
+   val newStock=Regex("([0-9]+(?:[.,][0-9]+)?)").find(q)?.groupValues?.get(1)?.replace(",",".")
+   val productTerms=terms.filterNot{it.matches(Regex("[0-9]+(?:[.,][0-9]+)?"))}
+   val scored=products.mapNotNull{p->
+    val names=(p.optString("name_en")+" "+p.optString("name_hi")+" "+p.optString("search_keywords")+" "+p.optString("sku")).lowercase(Locale.ROOT)
+    val score=productTerms.count{term->names.contains(term)}
+    if(score>0)p to score else null
+   }.sortedByDescending{it.second}
+   val best=scored.firstOrNull()?.second?:0
+   val matches=scored.filter{it.second==best}
+   when{
+    newStock==null->reply="SRK BHAI, naya stock quantity bhi boliye. Jaise: aata ka stock 20 kar do."
+    newStock.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SRK BHAI, stock zero ya positive valid quantity honi chahiye."
+    matches.isEmpty()->reply="SRK BHAI, product match nahi hua. Product ka naam aur naya stock clearly boliye."
+    matches.size>1->reply="SRK BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
+    else->{openJarvisProductStockEditor(matches.first().first,newStock);reply=jarvisReply}
+   }
+  }else if(priceChangeIntent){
    val newPrice=Regex("([0-9]+(?:[.,][0-9]{1,2})?)").find(q)?.groupValues?.get(1)?.replace(",",".")
    val productTerms=terms.filterNot{it.matches(Regex("[0-9]+(?:[.,][0-9]+)?"))}
    val scored=products.mapNotNull{p->
