@@ -476,17 +476,56 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
  }
 
+ fun openJarvisProductPriceEditor(p:JSONObject,newPrice:String){
+  selectedProductImageUri=null
+  editProduct=p
+  editPrice=newPrice
+  editStock=p.optString("stock_qty")
+  editNameEn=p.optString("name_en").takeUnless{it=="null"}.orEmpty()
+  editNameHi=p.optString("name_hi").takeUnless{it=="null"}.orEmpty()
+  editDescription=p.optString("description_hi").takeUnless{it=="null"}.orEmpty()
+  editImageUrl=p.optString("image_url").takeUnless{it=="null"}.orEmpty()
+  editUnit=p.optString("unit","piece").takeUnless{it=="null"}.orEmpty()
+  editMrp=p.optString("mrp").takeUnless{it=="null"}.orEmpty()
+  editSku=p.optString("sku").takeUnless{it=="null"}.orEmpty()
+  editPurchaseCost=p.optString("purchase_cost").takeUnless{it=="null"}.orEmpty()
+  editExpiry=p.optString("expires_on").takeUnless{it=="null"}.orEmpty()
+  editKeywords=(p.optJSONArray("search_keywords")?.let{arr->(0 until arr.length()).mapNotNull{idx->arr.optString(idx).takeIf{v->v.isNotBlank()&&v!="null"}}.joinToString(", ")}?:p.optString("search_keywords").takeUnless{it=="null"}.orEmpty())
+  tab="Products"
+  jarvisReply="SRK BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka naya rate ₹"+newPrice+" set karne ke liye Quick Edit khol diya hai. Details check karke Save Changes dabaiye. Maine abhi kuch save nahi kiya."
+  jarvisStatus="Product price edit preview • manual save required"
+  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_price_edit_preview")
+ }
+
  fun answerJarvis(question:String){
   if(!jarvisEnabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
+  val priceChangeIntent=listOf("price badlo","rate badlo","badal do","badalna","change price","change rate","update price","update rate","set price","set rate","kar do","kardo").any{q.contains(it)} && listOf("price","rate","bhav","daam").any{q.contains(it)}
   val orderIntent=listOf("order","orders","delivery","booking","pending order","order status").any{q.contains(it)}
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
-  val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo","order","orders","delivery","booking","pending","status","customer","number")
+  val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo","order","orders","delivery","booking","pending","status","customer","number","kitne","kitna","total","count","badlo","badal","do","kardo","change","update","set","kar","karna","rupaye","rupees","rs")
   val terms=q.split(" ").filter{it.length>1&&it !in stop}
   val reply:String
-  if(orderIntent){
+  if(priceChangeIntent){
+   val newPrice=Regex("(?:₹|rs\\\\.?\\\\s*)?([0-9]+(?:[.,][0-9]{1,2})?)").find(q)?.groupValues?.get(1)?.replace(",",".")
+   val productTerms=terms.filterNot{it.matches(Regex("[0-9]+(?:[.,][0-9]+)?"))}
+   val scored=products.mapNotNull{p->
+    val names=(p.optString("name_en")+" "+p.optString("name_hi")+" "+p.optString("search_keywords")+" "+p.optString("sku")).lowercase(Locale.ROOT)
+    val score=productTerms.count{term->names.contains(term)}
+    if(score>0)p to score else null
+   }.sortedByDescending{it.second}
+   val best=scored.firstOrNull()?.second?:0
+   val matches=scored.filter{it.second==best}
+   when{
+    newPrice==null->reply="SRK BHAI, naya rate bhi boliye. Jaise: shakkar ka rate 55 rupaye kar do."
+    newPrice.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SRK BHAI, valid rate boliye."
+    matches.isEmpty()->reply="SRK BHAI, product match nahi hua. Product ka naam aur naya rate saaf boliye."
+    matches.size>1->reply="SRK BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
+    else->{openJarvisProductPriceEditor(matches.first().first,newPrice);reply=jarvisReply}
+   }
+  }else if(orderIntent){
    val pending=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("pending","received","placed","new")}
    val cancelled=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("cancelled","canceled","rejected")}
    val number=Regex("(?:#|order\\s*)?([0-9]{3,})").find(q)?.groupValues?.get(1)
