@@ -527,6 +527,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val complaintIntent=q.contains("complaint")||q.contains("shikayat")||q.contains("shikayatein")
   val offerIntent=q.contains("offer")||q.contains("discount")||q.contains("chhoot")
   val categoryIntent=q.contains("category")||q.contains("categories")||q.contains("subcategory")||q.contains("sub category")
+  val shopStatusIntent=(q.contains("shop")||q.contains("dukan")||q.contains("dukaan"))&&(q.contains("open")||q.contains("khuli")||q.contains("band")||q.contains("close"))
+  val salesIntent=listOf("sale","sales","report","business","bikri","aaj ka hisab","aaj ki sale").any{q.contains(it)}
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
@@ -582,6 +584,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     orderMatches.size>1->"SRK BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
     else->{val o=orderMatches.first();"SRK BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
    }
+  }else if(shopStatusIntent){
+   reply="SRK BHAI, shop abhi "+(if(shopOpen)"OPEN hai" else "CLOSED hai")+". Home delivery "+(if(deliveryOrdersEnabled)"ON" else "OFF")+" aur pickup "+(if(pickupOrdersEnabled)"ON" else "OFF")+" hai."
+  }else if(salesIntent){
+   val zone=java.time.ZoneId.of("Asia/Kolkata")
+   val today=java.time.LocalDate.now(zone)
+   fun isToday(row:JSONObject)=runCatching{java.time.Instant.parse(row.optString("created_at")).atZone(zone).toLocalDate()==today}.getOrDefault(false)
+   val todayOrders=orders.filter(::isToday)
+   val completedToday=todayOrders.filter{it.optString("order_status")=="completed"}
+   val todayCounter=counterSales.filter(::isToday)
+   val onlineSales=completedToday.sumOf{it.optDouble("total",0.0)}
+   val counterTotal=todayCounter.sumOf{it.optDouble("subtotal",0.0)}
+   reply="SRK BHAI, aaj ke loaded records ke hisaab se "+todayOrders.size+" online orders hain. Completed online sale ₹"+String.format(Locale.US,"%.2f",onlineSales)+" aur counter sale ₹"+String.format(Locale.US,"%.2f",counterTotal)+" hai. Dono mila kar ₹"+String.format(Locale.US,"%.2f",onlineSales+counterTotal)+"."
   }else if(complaintIntent){
    val openComplaints=complaints.filter{it.optString("status").lowercase(Locale.ROOT) !in setOf("resolved","rejected")}
    val recent=complaints.take(5)
