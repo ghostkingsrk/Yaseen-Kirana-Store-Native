@@ -297,11 +297,17 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisTtsReady by remember{mutableStateOf(false)}
  val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
  LaunchedEffect(jarvisTtsReady){if(jarvisTtsReady)runCatching{
+   val hindiVoices=jarvisTts.voices.orEmpty().filter{it.locale.language=="hi"}
+   val maleHindiVoice=hindiVoices
+    .filter{it.name.contains("male",true)||it.name.contains("masculine",true)}
+    .sortedBy{it.isNetworkConnectionRequired}
+    .firstOrNull()
+   val hindiFallback=hindiVoices.sortedBy{it.isNetworkConnectionRequired}.firstOrNull()
    jarvisTts.language=Locale("hi","IN")
-   val maleHindiVoice=jarvisTts.voices?.firstOrNull{it.locale.language=="hi"&&(it.name.contains("male",true)||it.name.contains("masculine",true))}
-   if(maleHindiVoice!=null)jarvisTts.voice=maleHindiVoice
-   jarvisTts.setPitch(0.82f)
-   jarvisTts.setSpeechRate(1.22f)
+   (maleHindiVoice?:hindiFallback)?.let{jarvisTts.voice=it}
+   jarvisTts.setPitch(0.74f)
+   jarvisTts.setSpeechRate(1.18f)
+   jarvisStatus=if(maleHindiVoice!=null) "Male Hindi voice model active • Fast speech" else "Male Hindi model phone mein available nahi mila • Deep voice fallback active"
   }}
  DisposableEffect(jarvisTts){onDispose{runCatching{jarvisTts.stop();jarvisTts.shutdown()}}}
  val jarvisAudioPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -1439,11 +1445,11 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          if(jarvisReply.isNotBlank()){Text("JARVIS:",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary);Text(jarvisReply,style=MaterialTheme.typography.bodyLarge)}
          TextButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""}){Text("Clear")}
         }
-        Text("Voice style: Male / Deep • Speed: Fast (1.22x)",style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)
+        Text("Voice style: Male Hindi preferred • Deep fallback • Speed: Fast (1.18x)",style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)
          OutlinedButton(onClick={runCatching{context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))}},modifier=Modifier.fillMaxWidth()){
           Text("Choose / Download Hindi Male Voice")
          }
-         Text("JARVIS male-style pitch aur fast speed use karta hai. Actual male voice phone ke installed Text-to-Speech engine par depend karti hai; yahan se Hindi voice download/select kar sakte hain.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+         Text("JARVIS pehle installed Male Hindi voice model choose karta hai aur offline voice ko priority deta hai. Agar phone mein male Hindi model nahi hai to deep-pitch Hindi fallback chalega. Neeche se Hindi voice download/select karke JARVIS ko male model mil sakta hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
          Text("JARVIS store commands, Hindi voice capture aur voice replies ke saath kaam karta hai. Mic sirf aapke tap par active hota hai; background listening nahi hoti.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
        }
       }}
