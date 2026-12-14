@@ -1425,7 +1425,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    confirmButton={Button(enabled=!busy,onClick={
     val ss=session!!
     scope.launch{busy=true;try{
-     val uploadedUrl=selectedProductImageUri?.let{uri->withContext(Dispatchers.IO){api.uploadProductImage("categories/\${UUID.randomUUID()}.jpg",prepareProductImage(context,uri),"image/jpeg",ss)}}
+     val uploadedUrl=selectedProductImageUri?.let{uri->withContext(Dispatchers.IO){api.uploadProductImage("categories/${UUID.randomUUID()}.jpg",prepareProductImage(context,uri),"image/jpeg",ss)}}
      val parent=categories.firstOrNull{it.optString("id")==categoryParentDraft}
      if(parent?.optString("parent_id").orEmpty().isNotBlank()&&parent?.optString("parent_id")!="null")throw IOException("Third-level categories are not supported.")
      if(categories.any{it.optString("parent_id")==category.optString("id")}&&categoryParentDraft.isNotBlank())throw IOException("Main category ke andar subcategories hain; ise subcategory nahi bana sakte.")
