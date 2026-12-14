@@ -399,3 +399,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Admin source now saves the theme first, then reads `store_site_theme` back and verifies all affected header/homepage fields and enabled flags before reporting Theme as saved. A verification mismatch now surfaces as a failure rather than a false success. Other settings continue to save afterward.
 - Source change: `987d75c29aca5408893758439d4a0ca312c57d76`; all work remains on `main`.
 - Release version advanced to 1.2.9 / versionCode 30 for both APKs; CI must pass before distributing. This source/CI change does not count as physical-device verification; user confirmation is still required after installing the new Admin APK.
+
+
+## JARVIS dashboard section — 2026-12-14
+- Commit: 17281c05dafaae79fd6d5448bd634175adcc29cf.
+- Added a dedicated JARVIS assistant card to the Admin Dashboard with a persistent ON/OFF switch, explicit mic action, current voice status, latest transcript/reply, clear-chat action, and shortcut to Settings.
+- Dashboard switch shares the existing `jarvis_settings/enabled_v1` preference with the Settings switch; disabling stops TTS and mic remains tap-to-start only. Existing Settings switch retained.
+- Updated obsolete Settings copy to reflect existing store-command support.
+- CI build and physical-device UI/voice verification are pending; do not mark device behavior complete until tested.
