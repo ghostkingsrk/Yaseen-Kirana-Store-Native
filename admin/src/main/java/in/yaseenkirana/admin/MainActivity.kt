@@ -285,6 +285,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisTranscript by remember{mutableStateOf("")}
  var jarvisReply by remember{mutableStateOf("")}
  var jarvisLastHandled by remember{mutableStateOf("")}
+ var jarvisCounterStatus by remember{mutableStateOf("")}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
  val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
@@ -396,6 +397,67 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }
  }
 
+
+ fun prepareJarvisCounterBill(spoken:String){
+  val ss=session
+  if(ss==null){jarvisCounterStatus="SRK BHAI, pehle Admin login karein.";return}
+  scope.launch{
+   jarvisCounterStatus="Voice order ke products aur rates verify ho rahe hain..."
+   try{
+    val normalized=spoken.lowercase(Locale.ROOT).replace("₹"," ").replace(Regex("[!?]")," ").trim()
+    val pattern=Regex("""(\d+(?:[.,]\d+)?)\s*(kg|kilo|kilos|kilogram|kilograms|gram|grams|g|piece|pieces|pcs|pc|packet|pack)?\s+(.+?)(?=\s+(?:aur|and)\s+\d|\s*[,;]\s*\d|$)""",RegexOption.IGNORE_CASE)
+    val parts=pattern.findAll(normalized).map{m->Triple(m.groupValues[1].replace(',','.').toDouble(),m.groupValues[2].lowercase(Locale.ROOT),m.groupValues[3].trim())}.toList()
+    if(parts.isEmpty())throw IOException("Quantity aur product ka naam is tarah boliye: 2 kilo shakkar, 5 kilo chawal.")
+    val prepared=mutableListOf<JSONObject>()
+    val unresolved=mutableListOf<String>()
+    for((qty,spokenUnit,rawName) in parts){
+     if(!qty.isFinite()||qty<=0)throw IOException("Quantity positive honi chahiye.")
+     val tokens=rawName.replace(Regex("[^\\p{L}\\p{N} ]")," ").split(Regex("\\s+")).filter{it.length>1}.toSet()
+     val candidates=products.filter{it.optBoolean("is_available",true)}.mapNotNull{p->
+      val hay=(p.optString("name_en")+" "+p.optString("name_hi")+" "+p.optString("search_keywords")+" "+p.optString("sku")).lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]")," ").split(Regex("\\s+")).filter{it.length>1}.toSet()
+      val score=if(tokens.isEmpty())0.0 else tokens.intersect(hay).size.toDouble()/tokens.size
+      if(score>0)p to score else null
+     }.sortedByDescending{it.second}
+     val product=candidates.firstOrNull()?.takeIf{it.second>=0.65&&(candidates.size==1||it.second-candidates[1].second>=0.15)}?.first
+     if(product==null){unresolved.add(rawName);continue}
+     val productId=product.optString("id")
+     val unit=product.optString("unit","piece")
+     val unitNorm=unit.lowercase(Locale.ROOT).replace(" ","")
+     val speechNorm=spokenUnit.replace("kilograms","kg").replace("kilogram","kg").replace("kilos","kg").replace("kilo","kg").replace("grams","g").replace("gram","g").replace("pieces","piece").replace("pcs","piece").replace("pc","piece").replace("packets","packet").replace("packs","pack")
+     val compatible=spokenUnit.isBlank()||when(speechNorm){"kg"->unitNorm in setOf("kg","kgs","kilogram","kilograms");"g"->unitNorm in setOf("g","gm","gram","grams");"piece"->unitNorm in setOf("piece","pieces","pc","pcs");"packet"->unitNorm in setOf("packet","packets","pack");else->spokenUnit.equals(unit,true)}
+     if(!compatible){unresolved.add(rawName+" (unit mismatch: "+unit+")");continue}
+     if(qty>product.optDouble("stock_qty",0.0)){unresolved.add(rawName+" (stock sirf "+product.optString("stock_qty")+" "+unit+")");continue}
+     val pricing=withContext(Dispatchers.IO){Pair(api.adminTable("store_product_pricing","pricing_mode,single_unit_price,bundle_quantity,bundle_price,custom_weight_enabled",ss,"&product_id=eq."+productId+"&limit=1"),api.adminTable("store_product_price_options","id,option_kind,label,price,is_active",ss,"&product_id=eq."+productId+"&is_active=eq.true&order=sort_order.asc"))}
+     val pr=pricing.first.optJSONObject(0)
+     val weightOptions=(0 until pricing.second.length()).mapNotNull{pricing.second.optJSONObject(it)}.filter{it.optString("option_kind")=="weight"}
+     if(pr?.optBoolean("custom_weight_enabled")==true||weightOptions.isNotEmpty()){unresolved.add(rawName+" (pack/weight rate counter mein select karna hoga)");continue}
+     val base=if(pr?.optString("pricing_mode")=="quantity")pr.optDouble("single_unit_price",product.optDouble("price")) else product.optDouble("price")
+     val bundleQty=pr?.optInt("bundle_quantity")?:0
+     val bundlePrice=pr?.optDouble("bundle_price")?:0.0
+     val whole=qty.toInt()
+     val total=if(pr?.optString("pricing_mode")=="quantity"&&qty==whole.toDouble()&&bundleQty>1&&bundlePrice>0)whole/bundleQty*bundlePrice+(whole%bundleQty)*base else qty*base
+     prepared.add(JSONObject().put("product_id",productId).put("product_name",product.optString("name_hi").ifBlank{product.optString("name_en")}).put("unit",unit).put("quantity",qty).put("unit_price",total/qty))
+    }
+    if(unresolved.isNotEmpty())throw IOException("In items ko confirm/manual select karna hoga: "+unresolved.joinToString(", ")+". Baaki bill add nahi kiya, taaki galat bill na bane.")
+    if(prepared.isEmpty())throw IOException("Koi valid product match nahi hua.")
+    withContext(Dispatchers.Main){
+     counterLines=counterLines+prepared
+     tab="Counter"
+     val amount=String.format(Locale.US,"%.2f",prepared.sumOf{it.optDouble("quantity")*it.optDouble("unit_price")})
+     jarvisCounterStatus="Preview ready • "+prepared.size+" items • ₹"+amount+". Counter screen par rate/quantity check karke Save Counter Bill dabayein."
+     jarvisReply="Ji SRK BHAI. "+prepared.size+" items counter bill ke preview mein add kar diye hain. Total ₹"+amount+". Aap check karke Save Counter Bill dabaiye."
+     jarvisStatus="Counter bill preview ready • save aapki confirmation ke baad"
+     if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_preview")
+    }
+   }catch(e:Exception){
+    jarvisCounterStatus=e.message?: "Voice bill prepare nahi hua."
+    jarvisReply=jarvisCounterStatus
+    jarvisStatus="Bill preview nahi bana"
+    if(jarvisTtsReady)jarvisTts.speak(jarvisCounterStatus,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_error")
+   }
+  }
+ }
+
  fun answerJarvis(question:String){
   if(!jarvisEnabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
@@ -444,7 +506,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold){
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
    jarvisLastHandled=jarvisTranscript
-   if(jarvisEnabled)answerJarvis(jarvisTranscript)
+   if(jarvisEnabled){val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)};if(tab=="Counter"||billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
   }
  }
 
@@ -777,6 +839,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      "Delivery"->LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){item{DeliverySlotManager(api,session!!){message=it}};item{Text("Live Delivery Control",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Shop map origin: $shopLatitude, $shopLongitude");Text("Out for Delivery par location sharing automatically start hoti hai.");if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED&&ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED){Text("Live location ke liye app ko Location permission dein.",color=MaterialTheme.colorScheme.error);OutlinedButton(onClick={deliveryLocationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()){Text("Grant location permission")}}};items(orders.filter{it.optString("order_status")=="out_for_delivery"&&it.optString("order_type")=="home_delivery"}){o->ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)){Column(Modifier.padding(12.dp)){Text("Order #${o.optString("order_number")} • ${o.optString("customer_name")}",fontWeight=FontWeight.Bold);Text(o.optString("delivery_address"));Button(onClick={trackingOrderId=if(trackingOrderId==o.optString("id"))null else o.optString("id")}){Text(if(trackingOrderId==o.optString("id"))"Stop location sharing" else "Start live location sharing")};Text(if(trackingOrderId==o.optString("id"))"Location sharing active while this screen remains open." else "Tap to share current delivery location.")}}}}
      "Counter"->Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
       Text("Offline Sale / Counter Billing",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+      if(jarvisEnabled){ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("JARVIS Voice Billing",fontWeight=FontWeight.Bold);Text("Boliye: 2 kilo shakkar, 5 kilo chawal. JARVIS bill preview banayega; save aap manually confirm karenge.",style=MaterialTheme.typography.bodySmall);if(jarvisCounterStatus.isNotBlank())Text(jarvisCounterStatus,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary);Button(onClick={startJarvisListening()},modifier=Modifier.fillMaxWidth()){Text("🎙 Speak items for bill")}}}}
       OutlinedTextField(counterName,{counterName=it},Modifier.fillMaxWidth(),label={Text("Customer name (optional)")})
       OutlinedTextField(counterMobile,{counterMobile=it.filter(Char::isDigit).take(15)},Modifier.fillMaxWidth(),label={Text("Mobile (optional)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
        OutlinedTextField(counterNotes,{counterNotes=it},Modifier.fillMaxWidth(),label={Text("Bill notes (optional)")},singleLine=true)
