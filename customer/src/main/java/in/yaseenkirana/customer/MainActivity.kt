@@ -2031,7 +2031,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 cartStockUsed(p.id) + stockUseForVariant(p, cardVariant, 1) <= p.stockQty + 0.0001
                             if (cardCartQty > 0) {
                                 Row(
-                                    Modifier.fillMaxWidth(),
+                                    Modifier.fillMaxWidth().animateContentSize(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                 ) {
@@ -2042,13 +2042,15 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) { Text("−", style = MaterialTheme.typography.titleLarge) }
-                                    Text(
-                                        cardCartQty.toString(),
-                                        modifier = Modifier.weight(1f),
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    AnimatedContent(targetState = cardCartQty, label = "product-card-quantity") { quantity ->
+                                        Text(
+                                            quantity.toString(),
+                                            modifier = Modifier.weight(1f),
+                                            textAlign = TextAlign.Center,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                     Button(
                                         onClick = { addProductToCart(p.id, cardCartKey, 1) },
                                         enabled = cardCanAdd,
@@ -2265,7 +2267,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (detailCartQty > 0) {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().animateContentSize(),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
@@ -2276,13 +2278,15 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 },
                                 modifier = Modifier.weight(1f)
                             ) { Text("−", style = MaterialTheme.typography.titleLarge) }
-                            Text(
-                                detailCartQty.toString(),
-                                modifier = Modifier.weight(1f),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
+                            AnimatedContent(targetState = detailCartQty, label = "product-detail-quantity") { quantity ->
+                                Text(
+                                    quantity.toString(),
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             Button(
                                 onClick = { addProductToCart(detail.id, detailCartKey, 1) },
                                 enabled = detailCanAdd,
