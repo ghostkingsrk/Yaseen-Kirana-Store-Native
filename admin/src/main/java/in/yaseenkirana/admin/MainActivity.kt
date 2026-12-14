@@ -298,7 +298,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  LaunchedEffect(jarvisTtsReady){if(jarvisTtsReady)runCatching{jarvisTts.language=Locale("hi","IN")}}
  DisposableEffect(jarvisTts){onDispose{runCatching{jarvisTts.stop();jarvisTts.shutdown()}}}
  val jarvisAudioPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-  if(granted){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Namaste SRK Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
+  if(granted){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
   else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="Microphone permission nahi mili. JARVIS OFF hai."}
  }
  val jarvisSpeechLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
@@ -316,7 +316,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    putExtra(RecognizerIntent.EXTRA_LANGUAGE,"hi-IN")
    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"hi-IN")
    putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE,false)
-   putExtra(RecognizerIntent.EXTRA_PROMPT,"SRK Bhai, JARVIS sun raha hai...")
+   putExtra(RecognizerIntent.EXTRA_PROMPT,"Shahrukh Bhai, JARVIS sun raha hai...")
    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3)
   }
   runCatching{jarvisSpeechLauncher.launch(speechIntent)}.onFailure{jarvisStatus="Is phone mein speech recognition service available nahi hai."}
@@ -407,7 +407,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
 
  fun prepareJarvisCounterBill(spoken:String){
   val ss=session
-  if(ss==null){jarvisCounterStatus="SRK BHAI, pehle Admin login karein.";return}
+  if(ss==null){jarvisCounterStatus="SHAHRUKH BHAI, pehle Admin login karein.";return}
   scope.launch{
    jarvisCounterStatus="Voice order ke products aur rates verify ho rahe hain..."
    try{
@@ -452,7 +452,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      tab="Counter"
      val amount=String.format(Locale.US,"%.2f",prepared.sumOf{it.optDouble("quantity")*it.optDouble("unit_price")})
      jarvisCounterStatus="Preview ready • "+prepared.size+" items • ₹"+amount+". Counter screen par rate/quantity check karke Save Counter Bill dabayein."
-     jarvisReply="Ji SRK BHAI. "+prepared.size+" items counter bill ke preview mein add kar diye hain. Total ₹"+amount+". Aap check karke Save Counter Bill dabaiye."
+     jarvisReply="Ji SHAHRUKH BHAI. "+prepared.size+" items counter bill ke preview mein add kar diye hain. Total ₹"+amount+". Aap check karke Save Counter Bill dabaiye."
      jarvisStatus="Counter bill preview ready • save aapki confirmation ke baad"
      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_preview")
     }
@@ -467,11 +467,11 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
 
  fun prepareJarvisCashbookExpense(amount:String,description:String){
   val value=amount.replace(",","").toDoubleOrNull()
-  if(value==null||!value.isFinite()||value<=0){jarvisReply="SRK BHAI, amount sahi se boliye. Jaise cashbook mein 1500 rupaye kharcha.";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid");return}
+  if(value==null||!value.isFinite()||value<=0){jarvisReply="SHAHRUKH BHAI, amount sahi se boliye. Jaise cashbook mein 1500 rupaye kharcha.";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid");return}
   jarvisCashbookAmount=String.format(Locale.US,"%.2f",value)
   jarvisCashbookDescription=description.trim().ifBlank{"General expense"}
   showJarvisCashbookConfirm=true
-  jarvisReply="SRK BHAI, ₹$jarvisCashbookAmount ka expense preview bana diya hai. Save karne se pehle details check kar lijiye."
+  jarvisReply="SHAHRUKH BHAI, ₹$jarvisCashbookAmount ka expense preview bana diya hai. Save karne se pehle details check kar lijiye."
   jarvisStatus="Cashbook expense preview • confirmation required"
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
  }
@@ -492,7 +492,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   editExpiry=p.optString("expires_on").takeUnless{it=="null"}.orEmpty()
   editKeywords=(p.optJSONArray("search_keywords")?.let{arr->(0 until arr.length()).mapNotNull{idx->arr.optString(idx).takeIf{v->v.isNotBlank()&&v!="null"}}.joinToString(", ")}?:p.optString("search_keywords").takeUnless{it=="null"}.orEmpty())
   tab="Products"
-  jarvisReply="SRK BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka naya rate ₹"+newPrice+" set karne ke liye Quick Edit khol diya hai. Details check karke Save Changes dabaiye. Maine abhi kuch save nahi kiya."
+  jarvisReply="SHAHRUKH BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka naya rate ₹"+newPrice+" set karne ke liye Quick Edit khol diya hai. Details check karke Save Changes dabaiye. Maine abhi kuch save nahi kiya."
   jarvisStatus="Product price edit preview • manual save required"
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_price_edit_preview")
  }
@@ -513,7 +513,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   editExpiry=p.optString("expires_on").takeUnless{it=="null"}.orEmpty()
   editKeywords=(p.optJSONArray("search_keywords")?.let{arr->(0 until arr.length()).mapNotNull{idx->arr.optString(idx).takeIf{v->v.isNotBlank()&&v!="null"}}.joinToString(", ")}?:p.optString("search_keywords").takeUnless{it=="null"}.orEmpty())
   tab="Products"
-  jarvisReply="SRK BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka stock "+newStock+" "+p.optString("unit","unit")+" set karne ke liye Quick Edit khol diya hai. Check karke Save Changes dabaiye. Abhi save nahi hua."
+  jarvisReply="SHAHRUKH BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka stock "+newStock+" "+p.optString("unit","unit")+" set karne ke liye Quick Edit khol diya hai. Check karke Save Changes dabaiye. Abhi save nahi hua."
   jarvisStatus="Product stock edit preview • manual save required"
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_stock_edit_preview")
  }
@@ -548,10 +548,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val best=scored.firstOrNull()?.second?:0
    val matches=scored.filter{it.second==best}
    when{
-    newStock==null->reply="SRK BHAI, naya stock quantity bhi boliye. Jaise: aata ka stock 20 kar do."
-    newStock.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SRK BHAI, stock zero ya positive valid quantity honi chahiye."
-    matches.isEmpty()->reply="SRK BHAI, product match nahi hua. Product ka naam aur naya stock clearly boliye."
-    matches.size>1->reply="SRK BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
+    newStock==null->reply="SHAHRUKH BHAI, naya stock quantity bhi boliye. Jaise: aata ka stock 20 kar do."
+    newStock.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SHAHRUKH BHAI, stock zero ya positive valid quantity honi chahiye."
+    matches.isEmpty()->reply="SHAHRUKH BHAI, product match nahi hua. Product ka naam aur naya stock clearly boliye."
+    matches.size>1->reply="SHAHRUKH BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
     else->{openJarvisProductStockEditor(matches.first().first,newStock);reply=jarvisReply}
    }
   }else if(priceChangeIntent){
@@ -565,10 +565,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val best=scored.firstOrNull()?.second?:0
    val matches=scored.filter{it.second==best}
    when{
-    newPrice==null->reply="SRK BHAI, naya rate bhi boliye. Jaise: shakkar ka rate 55 rupaye kar do."
-    newPrice.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SRK BHAI, valid rate boliye."
-    matches.isEmpty()->reply="SRK BHAI, product match nahi hua. Product ka naam aur naya rate saaf boliye."
-    matches.size>1->reply="SRK BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
+    newPrice==null->reply="SHAHRUKH BHAI, naya rate bhi boliye. Jaise: shakkar ka rate 55 rupaye kar do."
+    newPrice.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SHAHRUKH BHAI, valid rate boliye."
+    matches.isEmpty()->reply="SHAHRUKH BHAI, product match nahi hua. Product ka naam aur naya rate saaf boliye."
+    matches.size>1->reply="SHAHRUKH BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
     else->{openJarvisProductPriceEditor(matches.first().first,newPrice);reply=jarvisReply}
    }
   }else if(orderIntent){
@@ -581,10 +581,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     (number!=null&&orderNo.contains(number))||(number==null&&terms.any{it.length>2&&customer.contains(it)})
    }
    reply=when{
-    number==null&&terms.isEmpty()->"SRK BHAI, abhi "+orders.size+" orders loaded hain, jinmein "+pending.size+" pending aur "+cancelled.size+" cancelled/rejected hain. Kisi order ka number boliye, uska status bata deta hoon."
-    orderMatches.isEmpty()->"SRK BHAI, diye gaye order number ya customer naam se order nahi mila. Number dobara check karke boliye."
-    orderMatches.size>1->"SRK BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
-    else->{val o=orderMatches.first();"SRK BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
+    number==null&&terms.isEmpty()->"SHAHRUKH BHAI, abhi "+orders.size+" orders loaded hain, jinmein "+pending.size+" pending aur "+cancelled.size+" cancelled/rejected hain. Kisi order ka number boliye, uska status bata deta hoon."
+    orderMatches.isEmpty()->"SHAHRUKH BHAI, diye gaye order number ya customer naam se order nahi mila. Number dobara check karke boliye."
+    orderMatches.size>1->"SHAHRUKH BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
+    else->{val o=orderMatches.first();"SHAHRUKH BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
    }
   }else if(reviewIntent){
    val approvedReviews=reviews.count{it.optString("status").equals("approved",true)}
@@ -595,16 +595,16 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val reviewedFeedback=customerFeedback.count{it.optString("status").equals("reviewed",true)}
    val resolvedFeedback=customerFeedback.count{it.optString("status").equals("resolved",true)}
    val openFeedback=customerFeedback.size-reviewedFeedback-resolvedFeedback
-   reply="SRK BHAI, loaded "+reviews.size+" product reviews mein "+pendingReviews+" approval ke liye pending, "+approvedReviews+" approved aur "+rejectedReviews+" rejected hain. Average rating "+(if(ratedReviews.isEmpty())"abhi available nahi" else String.format(Locale.US,"%.1f/5",averageRating))+". Customer feedback "+customerFeedback.size+" hai; "+openFeedback+" abhi review/resolution ke liye baaki hain."
+   reply="SHAHRUKH BHAI, loaded "+reviews.size+" product reviews mein "+pendingReviews+" approval ke liye pending, "+approvedReviews+" approved aur "+rejectedReviews+" rejected hain. Average rating "+(if(ratedReviews.isEmpty())"abhi available nahi" else String.format(Locale.US,"%.1f/5",averageRating))+". Customer feedback "+customerFeedback.size+" hai; "+openFeedback+" abhi review/resolution ke liye baaki hain."
   }else if(customerIntent){
    val allCustomerRows=orders+customerFeedback
    fun customerKey(row:JSONObject)=(row.optString("customer_mobile").filter{it.isDigit()}.takeIf{it.isNotBlank()}?:row.optString("customer_name").trim().lowercase(Locale.ROOT))
    val customerRows=allCustomerRows.filter{row->customerKey(row).isNotBlank()&&(terms.isEmpty()||terms.any{term->(row.optString("customer_name")+" "+row.optString("customer_mobile")).lowercase(Locale.ROOT).contains(term)})}.distinctBy(::customerKey)
    reply=if(terms.isEmpty()){
     val count=allCustomerRows.filter{customerKey(it).isNotBlank()}.distinctBy(::customerKey).size
-    "SRK BHAI, loaded orders aur feedback mein "+count+" unique customers mile. Kisi customer ka naam ya mobile ke aakhri digits boliye, details nikal deta hoon."
+    "SHAHRUKH BHAI, loaded orders aur feedback mein "+count+" unique customers mile. Kisi customer ka naam ya mobile ke aakhri digits boliye, details nikal deta hoon."
    }else if(customerRows.isEmpty()){
-    "SRK BHAI, is naam ya number se customer nahi mila. Naam ya mobile ke aakhri digits dobara boliye."
+    "SHAHRUKH BHAI, is naam ya number se customer nahi mila. Naam ya mobile ke aakhri digits dobara boliye."
    }else{
     val summaries=customerRows.take(3).map{row->
      val key=customerKey(row)
@@ -613,10 +613,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      val lastStatus=relatedOrders.firstOrNull()?.optString("order_status").orEmpty()
      name+" • "+relatedOrders.size+" orders"+(if(lastStatus.isNotBlank())" • latest "+lastStatus else "")
     }
-    "SRK BHAI, customer match mila: "+summaries.joinToString("; ")+(if(customerRows.size>3)"; aur "+(customerRows.size-3)+" records bhi hain." else ".")
+    "SHAHRUKH BHAI, customer match mila: "+summaries.joinToString("; ")+(if(customerRows.size>3)"; aur "+(customerRows.size-3)+" records bhi hain." else ".")
    }
   }else if(shopStatusIntent){
-   reply="SRK BHAI, shop abhi "+(if(shopOpen)"OPEN hai" else "CLOSED hai")+". Home delivery "+(if(deliveryOrdersEnabled)"ON" else "OFF")+" aur pickup "+(if(pickupOrdersEnabled)"ON" else "OFF")+" hai."
+   reply="SHAHRUKH BHAI, shop abhi "+(if(shopOpen)"OPEN hai" else "CLOSED hai")+". Home delivery "+(if(deliveryOrdersEnabled)"ON" else "OFF")+" aur pickup "+(if(pickupOrdersEnabled)"ON" else "OFF")+" hai."
   }else if(salesIntent){
    val zone=java.time.ZoneId.of("Asia/Kolkata")
    val today=java.time.LocalDate.now(zone)
@@ -626,24 +626,24 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val todayCounter=counterSales.filter(::isToday)
    val onlineSales=completedToday.sumOf{it.optDouble("total",0.0)}
    val counterTotal=todayCounter.sumOf{it.optDouble("subtotal",0.0)}
-   reply="SRK BHAI, aaj ke loaded records ke hisaab se "+todayOrders.size+" online orders hain. Completed online sale ₹"+String.format(Locale.US,"%.2f",onlineSales)+" aur counter sale ₹"+String.format(Locale.US,"%.2f",counterTotal)+" hai. Dono mila kar ₹"+String.format(Locale.US,"%.2f",onlineSales+counterTotal)+"."
+   reply="SHAHRUKH BHAI, aaj ke loaded records ke hisaab se "+todayOrders.size+" online orders hain. Completed online sale ₹"+String.format(Locale.US,"%.2f",onlineSales)+" aur counter sale ₹"+String.format(Locale.US,"%.2f",counterTotal)+" hai. Dono mila kar ₹"+String.format(Locale.US,"%.2f",onlineSales+counterTotal)+"."
   }else if(complaintIntent){
    val openComplaints=complaints.filter{it.optString("status").lowercase(Locale.ROOT) !in setOf("resolved","rejected")}
    val recent=complaints.take(5)
-   reply="SRK BHAI, total "+complaints.size+" complaints hain, jinmein "+openComplaints.size+" abhi open/pending hain."+(if(recent.isNotEmpty())" Recent: "+recent.joinToString("; "){c->"#"+c.optString("complaint_number")+" "+c.optString("item_name")+" ("+c.optString("status")+")"} else "")
+   reply="SHAHRUKH BHAI, total "+complaints.size+" complaints hain, jinmein "+openComplaints.size+" abhi open/pending hain."+(if(recent.isNotEmpty())" Recent: "+recent.joinToString("; "){c->"#"+c.optString("complaint_number")+" "+c.optString("item_name")+" ("+c.optString("status")+")"} else "")
   }else if(offerIntent){
    val activeOffers=offers.filter{it.optBoolean("is_active")}
-   reply=if(activeOffers.isEmpty())"SRK BHAI, abhi koi active offer nahi hai." else "SRK BHAI, "+activeOffers.size+" active offer hain: "+activeOffers.take(5).joinToString("; "){o->o.optString("title")+" • minimum ₹"+o.optDouble("minimum_order",0.0)+(if(o.optString("code").isNotBlank())" • code "+o.optString("code") else "")}
+   reply=if(activeOffers.isEmpty())"SHAHRUKH BHAI, abhi koi active offer nahi hai." else "SHAHRUKH BHAI, "+activeOffers.size+" active offer hain: "+activeOffers.take(5).joinToString("; "){o->o.optString("title")+" • minimum ₹"+o.optDouble("minimum_order",0.0)+(if(o.optString("code").isNotBlank())" • code "+o.optString("code") else "")}
   }else if(categoryIntent){
    val mainCategories=categories.filter{it.isNull("parent_id")||it.optString("parent_id").isBlank()}
    val subCategories=categories.size-mainCategories.size
-   reply="SRK BHAI, "+mainCategories.size+" main categories aur "+subCategories+" subcategories hain. Main categories: "+mainCategories.take(10).joinToString(", "){it.optString("name_hi").ifBlank{it.optString("name_en")}}+(if(mainCategories.size>10)" aur "+(mainCategories.size-10)+" bhi hain." else ".")
+   reply="SHAHRUKH BHAI, "+mainCategories.size+" main categories aur "+subCategories+" subcategories hain. Main categories: "+mainCategories.take(10).joinToString(", "){it.optString("name_hi").ifBlank{it.optString("name_en")}}+(if(mainCategories.size>10)" aur "+(mainCategories.size-10)+" bhi hain." else ".")
   }else if(products.isEmpty()){
-   reply=if(adminDataLoading)"SRK BHAI, store ka data abhi load ho raha hai. Thodi der baad poochhiye." else "SRK BHAI, product data abhi available nahi hai. Admin data refresh karke phir poochhiye."
+   reply=if(adminDataLoading)"SHAHRUKH BHAI, store ka data abhi load ho raha hai. Thodi der baad poochhiye." else "SHAHRUKH BHAI, product data abhi available nahi hai. Admin data refresh karke phir poochhiye."
   }else if(lowIntent&&terms.isEmpty()){
    val threshold=lowStockThreshold.toDoubleOrNull()?:5.0
    val low=products.filter{it.optBoolean("is_available",true)&&it.optDouble("stock_qty",0.0)<=threshold}.sortedBy{it.optDouble("stock_qty",0.0)}
-   reply=if(low.isEmpty())"SRK BHAI, achhi khabar hai. ${threshold.toInt()} ya usse kam stock wala koi active product nahi mila." else "SRK BHAI, kam stock wale ${low.size} product hain: "+low.take(8).joinToString("; "){p->"${p.optString("name_en").ifBlank{p.optString("name_hi")}} ${p.optDouble("stock_qty",0.0)} ${p.optString("unit","unit")}"}+(if(low.size>8)"; aur ${low.size-8} bhi hain." else ".")
+   reply=if(low.isEmpty())"SHAHRUKH BHAI, achhi khabar hai. ${threshold.toInt()} ya usse kam stock wala koi active product nahi mila." else "SHAHRUKH BHAI, kam stock wale ${low.size} product hain: "+low.take(8).joinToString("; "){p->"${p.optString("name_en").ifBlank{p.optString("name_hi")}} ${p.optDouble("stock_qty",0.0)} ${p.optString("unit","unit")}"}+(if(low.size>8)"; aur ${low.size-8} bhi hain." else ".")
   }else{
    val scored=products.mapNotNull{p->
     val names=(p.optString("name_en")+" "+p.optString("name_hi")+" "+p.optString("search_keywords")+" "+p.optString("sku")).lowercase(Locale.ROOT)
@@ -653,9 +653,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val best=scored.firstOrNull()?.second?:0
    val matches=scored.filter{it.second==best}
    if(matches.isEmpty()){
-    reply="SRK BHAI, is naam ka product nahi mila. Product ka naam thoda aur clearly boliye."
+    reply="SHAHRUKH BHAI, is naam ka product nahi mila. Product ka naam thoda aur clearly boliye."
    }else if(matches.size>1){
-    reply="SRK BHAI, ek se zyada product match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Inmein se kaunsa product?"
+    reply="SHAHRUKH BHAI, ek se zyada product match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Inmein se kaunsa product?"
    }else{
     val p=matches.first().first
     val name=p.optString("name_en").ifBlank{p.optString("name_hi")}
@@ -664,9 +664,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     val price=p.optDouble("price",0.0)
     val available=p.optBoolean("is_available",true)
     reply=when{
-     !available->"SRK BHAI, $name abhi customer ke liye inactive hai. Record mein stock ${qty} $unit aur price ₹${price} hai."
-     priceIntent&&!stockIntent->"$name ka selling rate ₹${price} per $unit hai, SRK BHAI."
-     else->"$name ka available stock ${qty} $unit hai, SRK BHAI. Selling price ₹${price} per $unit hai."+(if(qty<=(lowStockThreshold.toDoubleOrNull()?:5.0))" Stock kam hai, refill karna achha rahega." else "")
+     !available->"SHAHRUKH BHAI, $name abhi customer ke liye inactive hai. Record mein stock ${qty} $unit aur price ₹${price} hai."
+     priceIntent&&!stockIntent->"$name ka selling rate ₹${price} per $unit hai, SHAHRUKH BHAI."
+     else->"$name ka available stock ${qty} $unit hai, SHAHRUKH BHAI. Selling price ₹${price} per $unit hai."+(if(qty<=(lowStockThreshold.toDoubleOrNull()?:5.0))" Stock kam hai, refill karna achha rahega." else "")
     }
    }
   }
@@ -685,10 +685,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     val incomeIntent=listOf("income","jama","aaya","sale ki entry","paise mile").any{spoken.contains(it)}
     when{
      jarvisCashbookPendingAmount.isNotBlank()&&expenseIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription);jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
-     jarvisCashbookPendingAmount.isNotBlank()&&incomeIntent->{jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription="";jarvisReply="SRK BHAI, abhi Cashbook mein sirf expense entry ka support hai. Income entry ke liye cashbook ka database structure upgrade karna hoga.";jarvisStatus="Income entry not supported yet";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_income")}
+     jarvisCashbookPendingAmount.isNotBlank()&&incomeIntent->{jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription="";jarvisReply="SHAHRUKH BHAI, abhi Cashbook mein sirf expense entry ka support hai. Income entry ke liye cashbook ka database structure upgrade karna hoga.";jarvisStatus="Income entry not supported yet";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_income")}
      cashbookIntent&&amountMatch!=null&&expenseIntent->{val desc=spoken.substring(amountMatch.range.last+1).replace(Regex("\\b(rupees?|rupaye|rs|cashbook|cash book|hisab|kitab|mein|me|entry|karni|karna|hai|ka|ki|kharcha|kharch|expense|purchase|kharida|diya|paid|bill|aaya)\\b")," ").trim();prepareJarvisCashbookExpense(amountMatch.value,desc)}
-     cashbookIntent&&amountMatch!=null->{jarvisCashbookPendingAmount=amountMatch.value;jarvisCashbookPendingDescription=spoken.substring(amountMatch.range.last+1).trim();jarvisReply="SRK BHAI, ₹${amountMatch.value} ki entry kis type ki hai—kharcha ya income? Mic dabakar bataiye.";jarvisStatus="Cashbook entry type clarification required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_type")}
-     cashbookIntent->{jarvisReply="SRK BHAI, amount aur entry type boliye. Jaise: cashbook mein 1500 rupaye shakkar ka kharcha.";jarvisStatus="Cashbook details required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_amount")}
+     cashbookIntent&&amountMatch!=null->{jarvisCashbookPendingAmount=amountMatch.value;jarvisCashbookPendingDescription=spoken.substring(amountMatch.range.last+1).trim();jarvisReply="SHAHRUKH BHAI, ₹${amountMatch.value} ki entry kis type ki hai—kharcha ya income? Mic dabakar bataiye.";jarvisStatus="Cashbook entry type clarification required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_type")}
+     cashbookIntent->{jarvisReply="SHAHRUKH BHAI, amount aur entry type boliye. Jaise: cashbook mein 1500 rupaye shakkar ka kharcha.";jarvisStatus="Cashbook details required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_amount")}
      else->{val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)}||Regex("[0-9]+(?:[.,][0-9]+)?\\s*(?:kg|kilo|gram|g|piece|pcs|packet)?\\s+").containsMatchIn(spoken);if(billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
     }
    }
@@ -856,7 +856,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     when(tab){
      "Dashboard"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
       item{ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),elevation=CardDefaults.elevatedCardElevation(defaultElevation=3.dp)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("YASEEN KIRANA STORE",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Store overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Live snapshot from the latest loaded store data.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onPrimaryContainer)}}}
-      item{ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant),elevation=CardDefaults.elevatedCardElevation(defaultElevation=3.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Aapka voice store assistant",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(if(jarvisEnabled)"SRK BHAI, JARVIS ready hai." else "JARVIS abhi band hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Switch(checked=jarvisEnabled,onCheckedChange={enabled->if(enabled){if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Namaste SRK Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)}else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts.stop()}}})};Text(if(jarvisEnabled)"Voice ON • Mic sirf button dabane par chalega. Background listening band hai." else "Voice OFF • Mic aur JARVIS voice replies inactive hain.",style=MaterialTheme.typography.bodySmall);Button(onClick={startJarvisListening()},enabled=jarvisEnabled,modifier=Modifier.fillMaxWidth()){Text("🎙  SRK BHAI • JARVIS SE BAAT KAREIN")};Text("Quick voice commands",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Low stock" to "low stock","Pending orders" to "pending orders").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Aaj ki sales" to "aaj ki sales report","Reviews" to "reviews ka summary").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Text(jarvisStatus,style=MaterialTheme.typography.labelMedium,color=if(jarvisEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary);if(jarvisTranscript.isNotBlank()){Text("Aapne kaha: $jarvisTranscript",style=MaterialTheme.typography.bodyMedium);if(jarvisReply.isNotBlank()){Text("JARVIS: $jarvisReply",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={tab="Settings"},modifier=Modifier.weight(1f)){Text("Voice settings")};OutlinedButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""},enabled=jarvisTranscript.isNotBlank()||jarvisReply.isNotBlank(),modifier=Modifier.weight(1f)){Text("Clear chat")}}}}}
+      item{ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant),elevation=CardDefaults.elevatedCardElevation(defaultElevation=3.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Aapka voice store assistant",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(if(jarvisEnabled)"SHAHRUKH BHAI, JARVIS ready hai." else "JARVIS abhi band hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Switch(checked=jarvisEnabled,onCheckedChange={enabled->if(enabled){if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)}else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts.stop()}}})};Text(if(jarvisEnabled)"Voice ON • Mic sirf button dabane par chalega. Background listening band hai." else "Voice OFF • Mic aur JARVIS voice replies inactive hain.",style=MaterialTheme.typography.bodySmall);Button(onClick={startJarvisListening()},enabled=jarvisEnabled,modifier=Modifier.fillMaxWidth()){Text("🎙  SHAHRUKH BHAI • JARVIS SE BAAT KAREIN")};Text("Quick voice commands",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Low stock" to "low stock","Pending orders" to "pending orders").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Aaj ki sales" to "aaj ki sales report","Reviews" to "reviews ka summary").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Text(jarvisStatus,style=MaterialTheme.typography.labelMedium,color=if(jarvisEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary);if(jarvisTranscript.isNotBlank()){Text("Aapne kaha: $jarvisTranscript",style=MaterialTheme.typography.bodyMedium);if(jarvisReply.isNotBlank()){Text("JARVIS: $jarvisReply",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={tab="Settings"},modifier=Modifier.weight(1f)){Text("Voice settings")};OutlinedButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""},enabled=jarvisTranscript.isNotBlank()||jarvisReply.isNotBlank(),modifier=Modifier.weight(1f)){Text("Clear chat")}}}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ElevatedCard(Modifier.weight(1f).clickable{tab="Orders"},shape=RoundedCornerShape(18.dp),elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Total Orders",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);Text(orders.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}};ElevatedCard(Modifier.weight(1f).clickable{tab="Products"},shape=RoundedCornerShape(18.dp),elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Products",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);Text(products.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){ElevatedCard(Modifier.weight(1f).clickable{tab="Orders";orderStatusFilter="new"},shape=RoundedCornerShape(18.dp),elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Pending Orders",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);Text(orders.count{it.optString("order_status") in listOf("new","accepted","processing")}.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}};ElevatedCard(Modifier.weight(1f).clickable{tab="Complaints"},shape=RoundedCornerShape(18.dp),elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Complaints",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);Text(complaints.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}}}
       item{
@@ -1334,10 +1334,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       item{ElevatedCard(Modifier.fillMaxWidth(),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-         Column(Modifier.weight(1f)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Personal store assistant • SRK BHAI",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+         Column(Modifier.weight(1f)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Personal store assistant • SHAHRUKH BHAI",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
          Switch(checked=jarvisEnabled,onCheckedChange={enabled->
           if(enabled){
-           if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Namaste SRK Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
+           if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
            else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
           }else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts.stop()}}
          })
@@ -1345,7 +1345,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Text(if(jarvisEnabled)"JARVIS ON hai. Microphone sirf Mic button dabane par use hoga; background listening nahi hogi." else "JARVIS OFF hai. Microphone aur voice response inactive rahenge.",style=MaterialTheme.typography.bodySmall)
         Text(jarvisStatus,style=MaterialTheme.typography.labelMedium,color=if(jarvisEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
         Button(onClick={startJarvisListening()},enabled=jarvisEnabled,modifier=Modifier.fillMaxWidth()){
-         Text("🎙  SRK BHAI • JARVIS SE BAAT KAREIN")
+         Text("🎙  SHAHRUKH BHAI • JARVIS SE BAAT KAREIN")
         }
         if(jarvisTranscript.isNotBlank()){
          Text("Aapne kaha:",fontWeight=FontWeight.SemiBold)
@@ -1829,12 +1829,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        api.adminInsert("store_cashbook_entries",JSONObject().put("business_date",date).put("entry_type","expense").put("category",jarvisCashbookDescription.ifBlank{"General expense"}).put("description",jarvisCashbookDescription.ifBlank{"General expense"}).put("amount",jarvisCashbookAmount.toDouble()),ss)
       }
       showJarvisCashbookConfirm=false
-      jarvisReply="Ji SRK BHAI, ₹$jarvisCashbookAmount ka expense Cashbook mein save ho gaya."
+      jarvisReply="Ji SHAHRUKH BHAI, ₹$jarvisCashbookAmount ka expense Cashbook mein save ho gaya."
       jarvisStatus="Cashbook entry saved"
       message=jarvisReply
       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saved")
       tab="Cashbook"
-     }catch(e:Exception){message="Cashbook entry save nahi hui: ${e.message?: "retry karein"}";jarvisStatus="Cashbook save failed";if(jarvisTtsReady)jarvisTts.speak("SRK BHAI, cashbook entry save nahi hui. "+(e.message?:"Dobara try karein."),TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")}
+     }catch(e:Exception){message="Cashbook entry save nahi hui: ${e.message?: "retry karein"}";jarvisStatus="Cashbook save failed";if(jarvisTtsReady)jarvisTts.speak("SHAHRUKH BHAI, cashbook entry save nahi hui. "+(e.message?:"Dobara try karein."),TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")}
      finally{jarvisCashbookSaving=false}
     }
    }){Text(if(jarvisCashbookSaving)"Saving…" else "Confirm & Save Expense")}},
