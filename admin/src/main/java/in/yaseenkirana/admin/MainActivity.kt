@@ -524,6 +524,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val stockChangeIntent=listOf("stock badlo","stock change","stock update","stock ko","quantity badlo","quantity change","quantity update","kar do","kardo","badal do").any{q.contains(it)} && (q.contains("stock")||q.contains("quantity"))
   val priceChangeIntent=listOf("price badlo","rate badlo","badal do","badalna","change price","change rate","update price","update rate","set price","set rate","kar do","kardo").any{q.contains(it)} && listOf("price","rate","bhav","daam").any{q.contains(it)}
   val orderIntent=listOf("order","orders","delivery","booking","pending order","order status").any{q.contains(it)}
+  val reviewIntent=listOf("review","reviews","rating","ratings","feedback","sujhav","raay").any{q.contains(it)}
   val customerIntent=listOf("customer","customers","grahak","grahakon").any{q.contains(it)}
   val complaintIntent=q.contains("complaint")||q.contains("shikayat")||q.contains("shikayatein")
   val offerIntent=q.contains("offer")||q.contains("discount")||q.contains("chhoot")
@@ -533,7 +534,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
-  val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo","order","orders","delivery","booking","pending","status","customer","customers","grahak","grahakon","number","kitne","kitna","total","count","badlo","badal","do","kardo","change","update","set","kar","karna","rupaye","rupees","rs")
+  val stop=setOf("stock","kitna","kitni","bacha","bache","baki","hai","hain","ka","ki","ke","kya","rate","price","bhav","daam","available","quantity","kam","low","list","batao","bata","dikhao","dikhaye","product","products","store","mein","me","kaunse","kaunsa","kaunsi","mere","dukan","dukaan","please","jara","zara","check","kar","do","karo","order","orders","delivery","booking","pending","status","customer","customers","grahak","grahakon","number","kitne","kitna","total","count","review","reviews","rating","ratings","feedback","sujhav","raay","badlo","badal","do","kardo","change","update","set","kar","karna","rupaye","rupees","rs")
   val terms=q.split(" ").filter{it.length>1&&it !in stop}
   val reply:String
   if(stockChangeIntent){
@@ -585,6 +586,16 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     orderMatches.size>1->"SRK BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
     else->{val o=orderMatches.first();"SRK BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
    }
+  }else if(reviewIntent){
+   val approvedReviews=reviews.count{it.optString("status").equals("approved",true)}
+   val rejectedReviews=reviews.count{it.optString("status").equals("rejected",true)}
+   val pendingReviews=reviews.size-approvedReviews-rejectedReviews
+   val ratedReviews=reviews.mapNotNull{row->row.optInt("rating",0).takeIf{it in 1..5}}
+   val averageRating=if(ratedReviews.isEmpty())0.0 else ratedReviews.average()
+   val reviewedFeedback=customerFeedback.count{it.optString("status").equals("reviewed",true)}
+   val resolvedFeedback=customerFeedback.count{it.optString("status").equals("resolved",true)}
+   val openFeedback=customerFeedback.size-reviewedFeedback-resolvedFeedback
+   reply="SRK BHAI, loaded "+reviews.size+" product reviews mein "+pendingReviews+" approval ke liye pending, "+approvedReviews+" approved aur "+rejectedReviews+" rejected hain. Average rating "+(if(ratedReviews.isEmpty())"abhi available nahi" else String.format(Locale.US,"%.1f/5",averageRating))+". Customer feedback "+customerFeedback.size+" hai; "+openFeedback+" abhi review/resolution ke liye baaki hain."
   }else if(customerIntent){
    val allCustomerRows=orders+customerFeedback
    fun customerKey(row:JSONObject)=(row.optString("customer_mobile").filter{it.isDigit()}.takeIf{it.isNotBlank()}?:row.optString("customer_name").trim().lowercase(Locale.ROOT))
