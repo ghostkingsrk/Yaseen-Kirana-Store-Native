@@ -658,7 +658,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       }
      }
      "Categories"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-      item{Button(onClick={showAddCategory=true},modifier=Modifier.fillMaxWidth()){Text("＋ Add Category")};Text("Change storefront order with arrows",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+      item{Button(onClick={newCategoryEn="";newCategoryHi="";newCategorySlug="";newCategoryParentId="";showAddCategory=true},modifier=Modifier.fillMaxWidth()){Text("＋ Add Category / Subcategory")};Text("Main category aur uske neeche subcategory banayein. Change storefront order with arrows.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       items(categories.sortedBy { it.optInt("sort_order") }) { row ->
        ElevatedCard(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
