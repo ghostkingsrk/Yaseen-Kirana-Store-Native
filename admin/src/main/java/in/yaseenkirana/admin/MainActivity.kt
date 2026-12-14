@@ -544,8 +544,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val topProductsIntent=listOf("top selling","top products","best selling","sabse jyada bikne","sabse zyada bikne","popular products","fast moving","zyada bikne wale").any{q.contains(it)}
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
-  val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("available")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
-  val productDataIntent=stockChangeIntent||priceChangeIntent||priceIntent||lowIntent||(stockIntent&&!orderIntent&&!salesIntent&&!dailyBriefingIntent)
+  val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("bache")||q.contains("baki")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
+  val nonProductIntent=deliveryAvailabilityIntent||dailyBriefingIntent||orderIntent||reviewIntent||customerIntent||complaintIntent||offerIntent||categoryIntent||shopStatusIntent||salesIntent||topProductsIntent
+  val productDataIntent=!nonProductIntent&&(stockChangeIntent||priceChangeIntent||priceIntent||lowIntent||stockIntent)
   if(products.isEmpty()&&productDataIntent){
    val activeSession=session
    if(adminDataLoading){
@@ -723,8 +724,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val mainCategories=categories.filter{it.isNull("parent_id")||it.optString("parent_id").isBlank()}
    val subCategories=categories.size-mainCategories.size
    reply="SHAHRUKH BHAI, "+mainCategories.size+" main categories aur "+subCategories+" subcategories hain. Main categories: "+mainCategories.take(10).joinToString(", "){it.optString("name_hi").ifBlank{it.optString("name_en")}}+(if(mainCategories.size>10)" aur "+(mainCategories.size-10)+" bhi hain." else ".")
-  }else if(products.isEmpty()&&(priceIntent||stockIntent||terms.isNotEmpty())){
-   reply=if(adminDataLoading)"SHAHRUKH BHAI, store ka product data abhi load ho raha hai. Thodi der baad poochhiye." else "SHAHRUKH BHAI, product list abhi available nahi hai. JARVIS ne refresh ki koshish ki; Admin Products section ka data status check karein."
+  }else if(products.isEmpty()&&(priceIntent||stockIntent||lowIntent||priceChangeIntent||stockChangeIntent)){
+   reply=if(adminDataLoading)"SHAHRUKH BHAI, product data abhi load ho raha hai. Thodi der baad poochhiye." else "SHAHRUKH BHAI, product list abhi available nahi hai. Admin Products section ka data status check karein."
   }else if(lowIntent&&terms.isEmpty()){
    val threshold=lowStockThreshold.toDoubleOrNull()?:5.0
    val low=products.filter{it.optBoolean("is_available",true)&&it.optDouble("stock_qty",0.0)<=threshold}.sortedBy{it.optDouble("stock_qty",0.0)}
@@ -738,7 +739,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    val best=scored.firstOrNull()?.second?:0
    val matches=scored.filter{it.second==best}
    if(matches.isEmpty()){
-    reply="SHAHRUKH BHAI, is naam ka product nahi mila. Product ka naam thoda aur clearly boliye."
+    reply="SHAHRUKH BHAI, main is sawaal ko abhi samajh nahi paaya. Order, sales, stock, price, customer, delivery ya cashbook ke baare mein alag-alag poochhiye."
    }else if(matches.size>1){
     reply="SHAHRUKH BHAI, ek se zyada product match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Inmein se kaunsa product?"
    }else{
