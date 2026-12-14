@@ -28,7 +28,7 @@ data class StoreFestivalCampaign(val id:String,val title:String,val subtitle:Str
 data class StoreProductReview(val id:String,val productId:String,val customerName:String,val rating:Int,val reviewText:String,val createdAt:String)
 data class StorePhotoMatch(val productId:String,val confidence:Double,val reason:String)
 data class StoreProduct(val id:String,val nameEn:String,val nameHi:String,val descriptionHi:String,val price:Double,val mrp:Double?,val unit:String,val imageUrl:String?,val categoryId:String?,val available:Boolean,val stockQty:Double=0.0,val expiresOn:String?=null,val searchKeywords:String?=null,val sku:String?=null,val brand:String?=null)
-data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?)
+data class StoreCategory(val id:String,val nameEn:String,val nameHi:String,val imageUrl:String?,val parentId:String?=null)
 data class StoreBanner(val id:String,val title:String?,val subtitle:String?,val imageUrl:String,val mobileImageUrl:String?,val linkUrl:String?)
 data class StoreOffer(val id:String,val title:String,val description:String?,val minimumOrder:Double,val firstOrderOnly:Boolean,val offerKind:String,val rewardProductId:String?,val rewardPrice:Double,val code:String?=null,val startsAt:String?=null,val endsAt:String?=null)
 data class StorePriceOption(val id:String,val productId:String,val kind:String,val label:String,val weightGrams:Int?,val price:Double,val mrp:Double?)
@@ -71,8 +71,8 @@ class StoreApi {
  }
  fun approvedProductReviews():JSONArray = JSONArray(call("rest/v1/store_product_reviews?select=product_id,rating,customer_name,review_text,created_at&status=eq.approved&order=created_at.desc&limit=500"))
  fun categories():List<StoreCategory> {
-  val a=JSONArray(call("rest/v1/store_categories?select=id,name_en,name_hi,image_url&is_active=eq.true&order=sort_order.asc"))
-  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreCategory(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("image_url").takeIf{v->v.isNotBlank()})} }
+  val a=JSONArray(call("rest/v1/store_categories?select=id,name_en,name_hi,image_url,parent_id&is_active=eq.true&order=sort_order.asc"))
+  return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreCategory(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("parent_id").takeIf{v->v.isNotBlank()&&v!="null"})} }
  }
  fun banners():List<StoreBanner> {
   val a=JSONArray(call("rest/v1/store_banners?select=id,title,subtitle,image_url,mobile_image_url,link_url&is_active=eq.true&order=sort_order.asc"))
