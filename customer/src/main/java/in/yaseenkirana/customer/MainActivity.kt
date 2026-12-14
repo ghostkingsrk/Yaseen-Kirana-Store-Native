@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.os.Bundle
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1103,8 +1104,17 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             ) { Text("🔔") }
             IconButton(
                 onClick = { activeTab = 3 },
-                modifier = Modifier.semantics { contentDescription = "Cart, " + cartCount + " items" }
-            ) { Text("🛒") }
+                modifier = Modifier.semantics { contentDescription = "Shopping bag, " + cartCount + " items" }
+            ) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("🛍️")
+                    AnimatedContent(targetState = cartCount, label = "top-shopping-bag-count") { count ->
+                        if (count > 0) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.secondary) {
+                            Text(count.toString(), modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSecondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        } else Spacer(Modifier.width(0.dp))
+                    }
+                }
+            }
             Box {
                 IconButton(onClick = { moreActionsExpanded = true }, modifier = Modifier.semantics { contentDescription = "More store options" }) { Text("⋮") }
                 DropdownMenu(expanded = moreActionsExpanded, onDismissRequest = { moreActionsExpanded = false }) {
@@ -1125,8 +1135,17 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     NavigationBarItem(
                         selected = activeTab == index,
                         onClick = { activeTab = index },
-                        icon = { Text(listOf("⌂", "▦", "▣", "🛒")[index]) },
-                        label = { Text(if (index == 3 && cartCount > 0) "$label ($cartCount)" else label) }
+                        icon = {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(listOf("⌂", "▦", "▣", "🛍️")[index])
+                                if (index == 3) AnimatedContent(targetState = cartCount, label = "cart-navigation-count") { count ->
+                                    if (count > 0) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
+                                        Text(count.toString(), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    } else Spacer(Modifier.width(0.dp))
+                                }
+                            }
+                        },
+                        label = { Text(label) }
                     )
                 }
             }
