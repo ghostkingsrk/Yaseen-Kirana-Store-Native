@@ -496,7 +496,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val selectedCategoryRow = categories.firstOrNull { it.id == selectedCategory }
     val selectedChildIds = if (selectedCategoryRow != null && selectedCategoryRow.parentId == null) categories.filter { it.parentId == selectedCategoryRow.id }.map { it.id }.toSet() else emptySet()
     val filtered = products.mapNotNull { p ->
-        val searchable = listOf(p.nameEn, p.nameHi, p.descriptionHi, p.searchKeywords.orEmpty(), p.sku.orEmpty())
+        val searchable = listOf(p.nameEn, p.nameHi, p.descriptionHi, p.descriptionEn, p.searchKeywords.orEmpty(), p.sku.orEmpty())
             .joinToString(" ").lowercase(Locale.ROOT)
         val matchedTerms = searchTerms.count { term -> searchable.contains(term) }
         val categoryVisible = selectedCategory == null || p.categoryId == selectedCategory || p.categoryId in selectedChildIds
@@ -2102,7 +2102,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("View Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            if (detail.descriptionHi.isNotBlank()) Text(detail.descriptionHi)
+                            if (detail.descriptionHi.isNotBlank()) Text(detail.descriptionHi);if (detail.descriptionEn.isNotBlank()) Text(detail.descriptionEn, color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
                             detail.expiresOn?.takeIf { it.isNotBlank() }?.let { expiryDate ->
                                 HorizontalDivider()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
