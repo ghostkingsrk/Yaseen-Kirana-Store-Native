@@ -264,6 +264,11 @@ class StoreApi {
  fun adminInsert(table:String,body:JSONObject,session:StoreSession):String =
   call("rest/v1/$table",session.accessToken,"POST",body.toString())
 
+ fun generateStoreDescription(kind:String,fields:JSONObject,session:StoreSession):JSONObject {
+  val payload=JSONObject(fields.toString()).put("kind",kind)
+  return JSONObject(call("functions/v1/store-description-generator",session.accessToken,"POST",payload.toString()))
+ }
+
  fun uploadProductImage(path:String,bytes:ByteArray,contentType:String,session:StoreSession):String {
   val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/product-images/$path")
    .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
