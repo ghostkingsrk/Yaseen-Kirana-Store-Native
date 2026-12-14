@@ -96,12 +96,15 @@ class StoreMessagingService : FirebaseMessagingService() {
                 val language = runCatching { readyEngine.setLanguage(Locale("hi", "IN")) }
                     .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
                 runCatching {
-                    val maleHindiVoice = readyEngine.voices?.firstOrNull {
-                        it.locale.language == "hi" && (it.name.contains("male", true) || it.name.contains("masculine", true))
-                    }
-                    if (maleHindiVoice != null) readyEngine.voice = maleHindiVoice
-                    readyEngine.setPitch(0.82f)
-                    readyEngine.setSpeechRate(1.22f)
+                    val hindiVoices = readyEngine.voices.orEmpty().filter { it.locale.language == "hi" }
+                    val maleHindiVoice = hindiVoices
+                        .filter { it.name.contains("male", true) || it.name.contains("masculine", true) }
+                        .sortedBy { it.isNetworkConnectionRequired }
+                        .firstOrNull()
+                    val hindiFallback = hindiVoices.sortedBy { it.isNetworkConnectionRequired }.firstOrNull()
+                    (maleHindiVoice ?: hindiFallback)?.let { readyEngine.voice = it }
+                    readyEngine.setPitch(0.74f)
+                    readyEngine.setSpeechRate(1.18f)
                 }
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                     fallback()
