@@ -95,6 +95,14 @@ class StoreMessagingService : FirebaseMessagingService() {
                 }
                 val language = runCatching { readyEngine.setLanguage(Locale("hi", "IN")) }
                     .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                runCatching {
+                    val maleHindiVoice = readyEngine.voices?.firstOrNull {
+                        it.locale.language == "hi" && (it.name.contains("male", true) || it.name.contains("masculine", true))
+                    }
+                    if (maleHindiVoice != null) readyEngine.voice = maleHindiVoice
+                    readyEngine.setPitch(0.82f)
+                    readyEngine.setSpeechRate(1.22f)
+                }
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                     fallback()
                     runCatching { readyEngine.shutdown() }
