@@ -286,6 +286,12 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisReply by remember{mutableStateOf("")}
  var jarvisLastHandled by remember{mutableStateOf("")}
  var jarvisCounterStatus by remember{mutableStateOf("")}
+ var jarvisCashbookAmount by remember{mutableStateOf("")}
+ var jarvisCashbookDescription by remember{mutableStateOf("")}
+ var jarvisCashbookPendingAmount by remember{mutableStateOf("")}
+ var jarvisCashbookPendingDescription by remember{mutableStateOf("")}
+ var showJarvisCashbookConfirm by remember{mutableStateOf(false)}
+ var jarvisCashbookSaving by remember{mutableStateOf(false)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
  val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
@@ -459,6 +465,17 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }
  }
 
+ fun prepareJarvisCashbookExpense(amount:String,description:String){
+  val value=amount.replace(",","").toDoubleOrNull()
+  if(value==null||!value.isFinite()||value<=0){jarvisReply="SRK BHAI, amount sahi se boliye. Jaise cashbook mein 1500 rupaye kharcha.";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid");return}
+  jarvisCashbookAmount=String.format(Locale.US,"%.2f",value)
+  jarvisCashbookDescription=description.trim().ifBlank{"General expense"}
+  showJarvisCashbookConfirm=true
+  jarvisReply="SRK BHAI, ₹$jarvisCashbookAmount ka expense preview bana diya hai. Save karne se pehle details check kar lijiye."
+  jarvisStatus="Cashbook expense preview • confirmation required"
+  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
+ }
+
  fun answerJarvis(question:String){
   if(!jarvisEnabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
@@ -507,7 +524,21 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold){
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
    jarvisLastHandled=jarvisTranscript
-   if(jarvisEnabled){val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)}||Regex("\\d+(?:[.,]\\d+)?\\s*(?:kg|kilo|gram|g|piece|pcs|packet)?\\s+").containsMatchIn(jarvisTranscript.lowercase(Locale.ROOT));if(billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
+   if(jarvisEnabled){
+    val spoken=jarvisTranscript.lowercase(Locale.ROOT)
+    val cashbookIntent=listOf("cashbook","cash book","hisab kitab","hisaab kitab").any{spoken.contains(it)}
+    val amountMatch=Regex("([0-9]+(?:[.,][0-9]+)?)").find(spoken)
+    val expenseIntent=listOf("kharcha","kharch","expense","purchase","kharida","diya","paid","bill aaya").any{spoken.contains(it)}
+    val incomeIntent=listOf("income","jama","aaya","sale ki entry","paise mile").any{spoken.contains(it)}
+    when{
+     jarvisCashbookPendingAmount.isNotBlank()&&expenseIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription);jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
+     jarvisCashbookPendingAmount.isNotBlank()&&incomeIntent->{jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription="";jarvisReply="SRK BHAI, abhi Cashbook mein sirf expense entry ka support hai. Income entry ke liye cashbook ka database structure upgrade karna hoga.";jarvisStatus="Income entry not supported yet";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_income")}
+     cashbookIntent&&amountMatch!=null&&expenseIntent->{val desc=spoken.substring(amountMatch.range.last+1).replace(Regex("\\b(rupees?|rupaye|rs|cashbook|cash book|hisab|kitab|mein|me|entry|karni|karna|hai|ka|ki|kharcha|kharch|expense|purchase|kharida|diya|paid|bill|aaya)\\b")," ").trim();prepareJarvisCashbookExpense(amountMatch.value,desc)}
+     cashbookIntent&&amountMatch!=null->{jarvisCashbookPendingAmount=amountMatch.value;jarvisCashbookPendingDescription=spoken.substring(amountMatch.range.last+1).trim();jarvisReply="SRK BHAI, ₹${amountMatch.value} ki entry kis type ki hai—kharcha ya income? Mic dabakar bataiye.";jarvisStatus="Cashbook entry type clarification required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_type")}
+     cashbookIntent->{jarvisReply="SRK BHAI, amount aur entry type boliye. Jaise: cashbook mein 1500 rupaye shakkar ka kharcha.";jarvisStatus="Cashbook details required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_amount")}
+     else->{val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)}||Regex("[0-9]+(?:[.,][0-9]+)?\\s*(?:kg|kilo|gram|g|piece|pcs|packet)?\\s+").containsMatchIn(spoken);if(billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
+    }
+   }
   }
  }
 
@@ -1612,6 +1643,42 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     }catch(e:Exception){message=e.message?: "Category update failed"}finally{busy=false}}
    }){Text("Save category")}},
    dismissButton={TextButton(enabled=!busy,onClick={editingCategory=null;selectedProductImageUri=null}){Text("Cancel")}}
+  )
+ }
+ if(showJarvisCashbookConfirm){
+  AlertDialog(
+   onDismissRequest={if(!jarvisCashbookSaving)showJarvisCashbookConfirm=false},
+   title={Text("JARVIS • Cashbook expense confirm karein")},
+   text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text("Entry type: Expense / Kharcha",fontWeight=FontWeight.SemiBold)
+    Text("Amount: ₹$jarvisCashbookAmount",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+    Text("Category: ${jarvisCashbookDescription.ifBlank{"General expense"}}")
+    Text("Date: "+java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString(),style=MaterialTheme.typography.bodySmall)
+    Text("Confirm karne par shared Yaseen Kirana Store Cashbook mein entry save hogi. Voice command se bina aapki confirmation ke kuch save nahi hota.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   }},
+   confirmButton={Button(enabled=!jarvisCashbookSaving,onClick={
+    val ss=session
+    if(ss==null){message="Cashbook entry ke liye Admin login zaroori hai.";showJarvisCashbookConfirm=false}
+    else scope.launch{
+     jarvisCashbookSaving=true
+     try{
+      val date=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
+      withContext(Dispatchers.IO){
+       val dayRows=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
+       if(dayRows.length()==0)api.adminInsert("store_cashbook_days",JSONObject().put("business_date",date).put("opening_cash",0),ss)
+       api.adminInsert("store_cashbook_entries",JSONObject().put("business_date",date).put("entry_type","expense").put("category",jarvisCashbookDescription.ifBlank{"General expense"}).put("description",jarvisCashbookDescription.ifBlank{"General expense"}).put("amount",jarvisCashbookAmount.toDouble()),ss)
+      }
+      showJarvisCashbookConfirm=false
+      jarvisReply="Ji SRK BHAI, ₹$jarvisCashbookAmount ka expense Cashbook mein save ho gaya."
+      jarvisStatus="Cashbook entry saved"
+      message=jarvisReply
+      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saved")
+      tab="Cashbook"
+     }catch(e:Exception){message="Cashbook entry save nahi hui: ${e.message?: "retry karein"}";jarvisStatus="Cashbook save failed";if(jarvisTtsReady)jarvisTts.speak("SRK BHAI, cashbook entry save nahi hui. "+(e.message?:"Dobara try karein."),TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")}
+     finally{jarvisCashbookSaving=false}
+    }
+   }){Text(if(jarvisCashbookSaving)"Saving…" else "Confirm & Save Expense")}},
+   dismissButton={TextButton(enabled=!jarvisCashbookSaving,onClick={showJarvisCashbookConfirm=false}){Text("Cancel")}}
   )
  }
  if(bulkCategoryId.isNotBlank()){val bulkCategory=categories.firstOrNull{it.optString("id")==bulkCategoryId};val categoryProducts=products.filter{it.optString("category_id")==bulkCategoryId};AlertDialog(onDismissRequest={if(!bulkSaving)bulkCategoryId=""},title={Text("Category-wise Quick Manager")},text={Column(Modifier.heightIn(max=540.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
