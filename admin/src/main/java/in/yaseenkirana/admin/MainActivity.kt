@@ -509,7 +509,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val terms=q.split(" ").filter{it.length>1&&it !in stop}
   val reply:String
   if(priceChangeIntent){
-   val newPrice=Regex("(?:₹|rs\\\\.?\\\\s*)?([0-9]+(?:[.,][0-9]{1,2})?)").find(q)?.groupValues?.get(1)?.replace(",",".")
+   val newPrice=Regex("([0-9]+(?:[.,][0-9]{1,2})?)").find(q)?.groupValues?.get(1)?.replace(",",".")
    val productTerms=terms.filterNot{it.matches(Regex("[0-9]+(?:[.,][0-9]+)?"))}
    val scored=products.mapNotNull{p->
     val names=(p.optString("name_en")+" "+p.optString("name_hi")+" "+p.optString("search_keywords")+" "+p.optString("sku")).lowercase(Locale.ROOT)
