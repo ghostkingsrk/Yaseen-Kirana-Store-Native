@@ -18,6 +18,11 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -1154,7 +1159,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
         }
     ) { padding ->
-        AnimatedContent(targetState = activeTab, label = "customer-main-screen-transition") { screen ->
+        AnimatedContent(targetState = activeTab, transitionSpec = { (slideInHorizontally(initialOffsetX = { it / 7 }, animationSpec = tween(260)) + fadeIn(animationSpec = tween(220))) togetherWith (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween(180)) + fadeOut(animationSpec = tween(160))) }, label = "customer-main-screen-transition") { screen ->
         when (screen) {
 
             5 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
