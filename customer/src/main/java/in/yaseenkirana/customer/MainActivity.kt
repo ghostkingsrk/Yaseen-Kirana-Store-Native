@@ -1341,7 +1341,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 items(customerOrders, key = { it.optString("id") }) { order ->
                     StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Order # + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             OutlinedButton(onClick = { selectedBillOrder = order }, modifier = Modifier.fillMaxWidth()) { Text("View Bill Details") }
                             Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
                             val orderQr = remember(order.optString("id"), order.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + order.optString("id") + "|" + order.optString("order_number")) }
@@ -1715,7 +1715,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Text("Offers & Highlights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(banners, key = { it.id }) { b ->
-                            ElevatedCard(Modifier.width(270.dp).animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                            StorePremiumSurface(Modifier.width(270.dp).animateContentSize(), shape = RoundedCornerShape(18.dp)) {
                                 Column {
                                     if (b.mobileImageUrl?.isNotBlank() == true || b.imageUrl.isNotBlank()) AsyncImage(model = b.mobileImageUrl ?: b.imageUrl, contentDescription = b.title, modifier = Modifier.fillMaxWidth().height(120.dp))
                                     Column(Modifier.padding(14.dp)) {
@@ -1737,7 +1737,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             if (festivalCampaignsError) TextButton(onClick = { catalogRetry++ }) { Text("Retry") }
                         }
                         festivalCampaigns.forEach { campaign ->
-                            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
+                            StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (!campaign.imageUrl.isNullOrBlank()) {
                                         AsyncImage(model = campaign.imageUrl, contentDescription = campaign.title, modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1754,7 +1754,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         if (campaignProducts.isNotEmpty()) {
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                                                 items(campaignProducts, key = { it.id }) { product ->
-                                                    ElevatedCard(Modifier.width(164.dp).animateContentSize().clickable { selectedProductDetail = product }, shape = RoundedCornerShape(16.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)) {
+                                                    StorePremiumSurface(Modifier.width(164.dp).animateContentSize().clickable { selectedProductDetail = product }, shape = RoundedCornerShape(18.dp)) {
                                                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                             if (!product.imageUrl.isNullOrBlank()) {
                                                                 AsyncImage(model = product.imageUrl, contentDescription = product.nameHi.ifBlank { product.nameEn }, modifier = Modifier.fillMaxWidth().height(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1815,7 +1815,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                             slideInVertically(initialOffsetY = { it / 10 }, animationSpec = tween(220, delayMillis = categoryIndex * 35)),
                                         label = "customer-category-enter"
                                     ) {
-                                    ElevatedCard(
+                                    StorePremiumSurface(
                                         modifier = Modifier.weight(1f).clickable {
                                             selectedCategory = c.id
                                             activeTab = 0
