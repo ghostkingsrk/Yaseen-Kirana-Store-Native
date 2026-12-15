@@ -305,6 +305,11 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var showJarvisCashbookConfirm by remember{mutableStateOf(false)}
  var jarvisAwaitingConfirmation by remember{mutableStateOf(false)}
  var jarvisCashbookSaving by remember{mutableStateOf(false)}
+ var jarvisPendingActionType by remember{mutableStateOf("cashbook")}
+ var jarvisPendingFeedbackId by remember{mutableStateOf("")}
+ var jarvisPendingFeedbackCustomer by remember{mutableStateOf("")}
+ var jarvisPendingFeedbackMessage by remember{mutableStateOf("")}
+ var jarvisPendingFeedbackReply by remember{mutableStateOf("")}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
  val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
@@ -562,6 +567,50 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     jarvisStatus="Cashbook save failed • verify manually"
     message=jarvisReply
     if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")
+   }finally{jarvisCashbookSaving=false}
+  }
+ }
+
+ fun saveJarvisFeedbackReply(feedbackId:String,replyText:String,customerName:String){
+  val ss=session
+  if(ss==null||feedbackId.isBlank()||replyText.isBlank()){
+   jarvisReply="SHAHRUKH BHAI, feedback reply ke liye valid Admin session ya details nahi mili. Kuch save nahi hua."
+   jarvisStatus="Feedback reply validation failed"
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_invalid")
+   return
+  }
+  if(jarvisCashbookSaving)return
+  jarvisCashbookSaving=true
+  jarvisReply=customerName+" ke feedback ka reply save aur verify kar raha hoon."
+  jarvisStatus="Feedback reply saving…"
+  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_saving")
+  scope.launch{
+   try{
+    withContext(Dispatchers.IO){
+     api.adminPatch("store_customer_feedback",feedbackId,JSONObject().put("status","reviewed").put("admin_reply",replyText).put("updated_at",java.time.Instant.now().toString()),ss)
+     val verify=api.adminTable("store_customer_feedback","id,admin_reply,status",ss,"&id=eq.$feedbackId&limit=1")
+     val row=verify.optJSONObject(0)?:throw IOException("Feedback reply database read-back nahi mila.")
+     if(row.optString("admin_reply")!=replyText||row.optString("status")!="reviewed")throw IOException("Feedback reply database read-back preview se match nahi hua.")
+    }
+    jarvisPendingActionType="cashbook";jarvisPendingFeedbackId="";jarvisPendingFeedbackCustomer="";jarvisPendingFeedbackMessage="";jarvisPendingFeedbackReply=""
+    jarvisAwaitingConfirmation=false
+    tab="Feedback"
+    val pushAttempt=runCatching{withContext(Dispatchers.IO){api.sendFeedbackReplyNotification(feedbackId,ss)}}
+    val push=pushAttempt.getOrNull()
+    val pushFailure=push?.optJSONArray("failures")?.optJSONObject(0)
+    val pushDetail=pushAttempt.exceptionOrNull()?.message?:pushFailure?.optString("error_code")?.takeIf{it.isNotBlank()}
+    val pushText=if((push?.optInt("sent",0)?:0)>0&&(push?.optInt("failed",0)?:0)==0)" Customer notification sent." else " Reply save ho gaya; customer notification delivery confirm nahi hui."+(pushDetail?.let{" $it"}?:"")
+    jarvisReply="Ji, "+customerName+" ke feedback ka reply '"+replyText+"' database mein save aur verify ho gaya."+pushText
+    jarvisStatus="Feedback reply saved and verified"
+    message=jarvisReply
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_saved")
+    loadAll(ss)
+   }catch(e:Exception){
+    jarvisAwaitingConfirmation=true
+    jarvisReply="SHAHRUKH BHAI, feedback reply save verify nahi hua: "+(e.message?:"error")+". Wahi preview pending rakha hai; dobara confirm karne se pehle Feedback section check karein."
+    jarvisStatus="Feedback reply failed • verify manually"
+    message=jarvisReply
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_failed")
    }finally{jarvisCashbookSaving=false}
   }
  }
@@ -878,7 +927,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   jarvisStatus="Store data se jawab diya gaya"
   if(jarvisTtsReady)jarvisTts.speak(reply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_answer")
  }
- LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold,jarvisAwaitingConfirmation,jarvisCashbookAmount,jarvisCashbookEntryType){
+ LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold,jarvisAwaitingConfirmation,jarvisCashbookAmount,jarvisCashbookEntryType,jarvisPendingActionType,jarvisPendingFeedbackId,jarvisPendingFeedbackReply){
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
    jarvisLastHandled=jarvisTranscript
    if(jarvisEnabled){
@@ -892,12 +941,16 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       cancelIntent->{
        jarvisAwaitingConfirmation=false;showJarvisCashbookConfirm=false
        jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""
-       jarvisReply="Theek hai bhai, entry cancel kar di. Kuch save nahi hua."
-       jarvisStatus="Cashbook action cancelled"
-       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_cancelled")
+       jarvisPendingActionType="cashbook";jarvisPendingFeedbackId="";jarvisPendingFeedbackCustomer="";jarvisPendingFeedbackMessage="";jarvisPendingFeedbackReply=""
+       jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
+       jarvisStatus="JARVIS action cancelled"
+       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
       }
       confirmIntent->{
-       if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
+       if(jarvisPendingActionType=="feedback_reply"){
+        jarvisAwaitingConfirmation=false
+        saveJarvisFeedbackReply(jarvisPendingFeedbackId,jarvisPendingFeedbackReply,jarvisPendingFeedbackCustomer)
+       }else if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
         jarvisReply="Bhai, confirmation mein amount alag sunai diya. Preview ₹"+jarvisCashbookAmount+" hai. Sahi amount bolkar confirm karein."
         jarvisStatus="Confirmation amount mismatch"
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_amount_mismatch")
@@ -907,9 +960,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }
       }
       else->{
-       jarvisReply="Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."
+       jarvisReply=if(jarvisPendingActionType=="feedback_reply")"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye." else "Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."
        jarvisStatus="Waiting for one final confirmation"
-       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_wait_confirm")
+       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_wait_confirm")
       }
      }
     }else{
@@ -932,6 +985,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          message=jarvisReply
          jarvisStatus="Cashbook details clarification required"
         }else{
+         jarvisPendingActionType="cashbook"
          jarvisCashbookAmount=String.format(Locale.US,"%.2f",amount)
          jarvisCashbookDescription=description
          jarvisCashbookEntryType=entryType
@@ -944,6 +998,45 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="One final voice confirmation required"
         }
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
+       }else if(intent=="review_reply"){
+        val target=interpreted.optString("target").trim()
+        val replyText=interpreted.optString("reply_text").trim()
+        val confidence=interpreted.optDouble("confidence",0.0)
+        if(interpreted.optBoolean("needs_clarification")||confidence<0.65||target.isBlank()||replyText.isBlank()){
+         jarvisReply=interpreted.optString("clarification").ifBlank{"Bhai, kis customer ke feedback ka jawab dena hai aur kya likhna hai, ye clear kar dein."}
+         message=jarvisReply
+         jarvisStatus="Feedback reply details required"
+        }else{
+         val targetNorm=target.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}\\s]")," ").replace(Regex("\\s+")," ").trim()
+         val targetDigits=target.filter{it.isDigit()}
+         val matches=customerFeedback.filter{row->
+          val name=row.optString("customer_name").lowercase(Locale.ROOT).trim()
+          val mobile=row.optString("customer_mobile").filter{it.isDigit()}
+          val feedbackText=row.optString("message").lowercase(Locale.ROOT)
+          (targetDigits.length>=10&&mobile==targetDigits)||
+           (name.isNotBlank()&&(name==targetNorm||name.contains(targetNorm)||targetNorm.contains(name)))||
+           (targetNorm.length>=5&&feedbackText.contains(targetNorm))
+         }
+         if(matches.size!=1){
+          val possible=matches.take(3).joinToString(", "){it.optString("customer_name").ifBlank{"Customer"}}
+          jarvisReply=if(matches.isEmpty())"Bhai, is naam ya detail se koi exact customer feedback nahi mila. Customer ka naam ya mobile batayein." else "Bhai, ek se zyada feedback match hue: $possible. Sahi customer ka naam ya mobile batayein."
+          message=jarvisReply
+          jarvisStatus="Feedback target ambiguous • no reply saved"
+         }else{
+          val row=matches.single()
+          jarvisPendingActionType="feedback_reply"
+          jarvisPendingFeedbackId=row.optString("id")
+          jarvisPendingFeedbackCustomer=row.optString("customer_name").ifBlank{"Customer"}
+          jarvisPendingFeedbackMessage=row.optString("message").take(180)
+          jarvisPendingFeedbackReply=replyText.take(1000)
+          jarvisAwaitingConfirmation=true
+          showJarvisCashbookConfirm=false
+          jarvisReply="Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka jawab '"+jarvisPendingFeedbackReply+"' save karna hai? Ek baar 'haan confirm' boliye."
+          message=jarvisReply
+          jarvisStatus="Feedback reply preview • one final confirmation required"
+         }
+        }
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_preview")
        }else if(intent=="clarify"){
         jarvisReply=interpreted.optString("clarification").ifBlank{"Bhai, command thoda clear boliye. Main galat action nahi karunga."}
         message=jarvisReply
