@@ -1642,11 +1642,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             }
                         }
                     } else {
-                        ElevatedCard(
+                        StorePremiumSurface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                            shape = RoundedCornerShape(24.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
