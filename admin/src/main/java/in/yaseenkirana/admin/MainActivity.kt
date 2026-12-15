@@ -687,6 +687,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }else if(orderIntent){
    val pending=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("pending","received","placed","new")}
    val cancelled=orders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("cancelled","canceled","rejected")}
+   val todayIntent=listOf("today","aaj","aaj ke","aaj ki").any{q.contains(it)}
+   val pendingIntent=q.contains("pending")||q.contains("baaki")||q.contains("baki")
+   val zone=java.time.ZoneId.of("Asia/Kolkata")
+   val today=java.time.LocalDate.now(zone)
+   fun orderIsToday(row:JSONObject)=runCatching{java.time.Instant.parse(row.optString("created_at")).atZone(zone).toLocalDate()==today}.getOrDefault(false)
+   val todayOrders=orders.filter(::orderIsToday)
+   val todayPending=todayOrders.filter{it.optString("order_status").lowercase(Locale.ROOT) in setOf("pending","received","placed","new")}
    val number=Regex("(?:#|order\\s*)?([0-9]{3,})").find(q)?.groupValues?.get(1)
    val orderMatches=orders.filter{o->
     val orderNo=o.optString("order_number")
@@ -694,6 +701,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     (number!=null&&orderNo.contains(number))||(number==null&&terms.any{it.length>2&&customer.contains(it)})
    }
    reply=when{
+    todayIntent&&pendingIntent->if(todayPending.isEmpty())"SHAHRUKH BHAI, aaj ke loaded records mein koi pending order nahi mila. Aaj ke total "+todayOrders.size+" orders hain." else "SHAHRUKH BHAI, aaj ke "+todayPending.size+" pending orders hain: "+todayPending.take(5).joinToString("; "){o->"#"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+" ("+o.optString("order_status")+")"}+(if(todayPending.size>5)"; aur "+(todayPending.size-5)+" bhi hain." else ".")
+    todayIntent->"SHAHRUKH BHAI, aaj ke loaded records mein "+todayOrders.size+" orders hain, "+todayPending.size+" pending hain."
     number==null&&terms.isEmpty()->"SHAHRUKH BHAI, abhi "+orders.size+" orders loaded hain, jinmein "+pending.size+" pending aur "+cancelled.size+" cancelled/rejected hain. Kisi order ka number boliye, uska status bata deta hoon."
     orderMatches.isEmpty()->"SHAHRUKH BHAI, diye gaye order number ya customer naam se order nahi mila. Number dobara check karke boliye."
     orderMatches.size>1->"SHAHRUKH BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
@@ -816,7 +825,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     when{
      jarvisCashbookPendingAmount.isNotBlank()&&expenseIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription,"expense");jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
      jarvisCashbookPendingAmount.isNotBlank()&&incomeIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription,"income");jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
-     cashbookIntent&&amountMatch!=null&&expenseIntent->{val desc=spoken.substring(amountMatch.range.last+1).replace(Regex("\\b(rupees?|rupaye|rs|cashbook|cash book|hisab|kitab|mein|me|entry|karni|karna|hai|ka|ki|kharcha|kharch|expense|purchase|kharida|diya|paid|bill|aaya)\\b")," ").trim();prepareJarvisCashbookExpense(amountMatch.value,desc)}
+     cashbookIntent&&amountMatch!=null&&(expenseIntent||listOf("entry karo","entry kar do","entry karna","likh do","likh dena","darj karo","record karo").any{spoken.contains(it)})->{val desc=spoken.substring(amountMatch.range.last+1).replace(Regex("\\b(rupees?|rupaye|rs|cashbook|cash book|hisab|kitab|mein|me|entry|karo|kar|karna|karni|kar do|kar dena|hai|ka|ki|kharcha|kharch|expense|purchase|kharida|diya|paid|bill|aaya)\\b")," ").trim();prepareJarvisCashbookExpense(amountMatch.value,desc,"expense")}
      cashbookIntent&&amountMatch!=null->{jarvisCashbookPendingAmount=amountMatch.value;jarvisCashbookPendingDescription=spoken.substring(amountMatch.range.last+1).trim();jarvisReply="SHAHRUKH BHAI, ₹${amountMatch.value} ki entry kis type ki hai—kharcha ya income? Mic dabakar bataiye.";jarvisStatus="Cashbook entry type clarification required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_type")}
      cashbookIntent->{jarvisReply="SHAHRUKH BHAI, amount aur entry type boliye. Jaise: cashbook mein 1500 rupaye shakkar ka kharcha.";jarvisStatus="Cashbook details required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_amount")}
      else->{val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)}||Regex("[0-9]+(?:[.,][0-9]+)?\\s*(?:kg|kilo|gram|g|piece|pcs|packet)?\\s+").containsMatchIn(spoken);if(billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
