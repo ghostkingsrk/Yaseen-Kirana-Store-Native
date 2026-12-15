@@ -1972,9 +1972,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 val count = pricing.bundleQuantity!!
                                 val bundle = pricing.bundlePrice!!
                                 val perPiece = bundle / count
-                                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("Piece-wise price comparison", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                                StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("PIECE-WISE PRICE COMPARISON", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                         Text("1 piece: ${money.format(single)}  •  ${count} pieces: ${money.format(bundle)}")
                                         Text("Bundle rate: ${money.format(perPiece)} per piece", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                         if (bundle < single * count) Text("Bundle lene par ${money.format(single * count - bundle)} ki bachat", style = MaterialTheme.typography.bodySmall)
