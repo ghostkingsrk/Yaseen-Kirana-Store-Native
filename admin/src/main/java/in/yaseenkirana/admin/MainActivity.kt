@@ -313,6 +313,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingOrderId by remember{mutableStateOf("")}
  var jarvisPendingOrderNumber by remember{mutableStateOf("")}
  var jarvisPendingOrderStatus by remember{mutableStateOf("")}
+ var jarvisRunOrderAction by remember{mutableStateOf<((JSONObject,String)->Unit)?>(null)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
  val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
@@ -987,6 +988,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }else if(jarvisPendingActionType=="order_status"){
         val targetOrder=orders.firstOrNull{it.optString("id")==jarvisPendingOrderId}
         if(targetOrder==null){
+         jarvisAwaitingConfirmation=false
+         jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus="";jarvisPendingActionType="cashbook"
          jarvisReply="Bhai, order ab loaded list mein nahi mila. Koi status change nahi hua; Orders refresh karke dobara check karein."
          jarvisStatus="Order target missing • no action performed"
          if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_order_missing")
@@ -994,7 +997,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisAwaitingConfirmation=false
          val targetStatus=jarvisPendingOrderStatus
          jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus="";jarvisPendingActionType="cashbook"
-         runOrderAction(targetOrder,targetStatus)
+         jarvisRunOrderAction?.invoke(targetOrder,targetStatus)
         }
        }else if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
         jarvisReply="Bhai, confirmation mein amount alag sunai diya. Preview ₹"+jarvisCashbookAmount+" hai. Sahi amount bolkar confirm karein."
@@ -1200,6 +1203,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    loadAll(s)
   }catch(e:Exception){message=e.message?: "Order update nahi hua"}finally{busy=false}}
  }
+ jarvisRunOrderAction={order,status->runOrderAction(order,status)}
  DisposableEffect(lifecycleOwner,session?.userId,session?.accessToken){
   val activeSession=session
   val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
