@@ -883,8 +883,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    jarvisLastHandled=jarvisTranscript
    if(jarvisEnabled){
     val spoken=jarvisTranscript.lowercase(Locale.ROOT)
-    val confirmIntent=listOf("haan","ha","yes","confirm","sahi hai","bilkul","kar do","entry kar do","save kar do").any{spoken.contains(it)}
-    val cancelIntent=listOf("nahi","cancel","mat karo","rehne do","galat hai").any{spoken.contains(it)}
+    val confirmIntent=listOf("haan","ha","हाँ","हां","yes","confirm","पुष्टि","sahi hai","सही है","bilkul","बिल्कुल","ठीक है","kar do","कर दो","entry kar do","save kar do").any{spoken.contains(it)}
+    val cancelIntent=listOf("nahi","नहीं","नही","cancel","रद्द","mat karo","मत करो","rehne do","रहने दो","galat hai","गलत है").any{spoken.contains(it)}
     val spokenAmount=Regex("([0-9]+(?:[.,][0-9]+)?)").find(spoken)?.groupValues?.get(1)?.replace(",",".")?.toDoubleOrNull()
     if(jarvisAwaitingConfirmation){
      when{
