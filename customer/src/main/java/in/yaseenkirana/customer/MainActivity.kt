@@ -305,6 +305,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var selectedProductDetail by remember { mutableStateOf<StoreProduct?>(null) }
     var query by remember { mutableStateOf("") }
+    var brandFilter by remember { mutableStateOf("") }
+    var budgetLimit by remember { mutableDoubleStateOf(0.0) }
+    var customBudgetInput by remember { mutableStateOf("") }
     var photoMatchIds by remember { mutableStateOf<Set<String>?>(null) }
     var photoSearchBusy by remember { mutableStateOf(false) }
     var photoSearchMessage by remember { mutableStateOf("") }
@@ -511,7 +514,10 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             .joinToString(" ").lowercase(Locale.ROOT)
         val matchedTerms = searchTerms.count { term -> searchable.contains(term) }
         val categoryVisible = selectedCategory == null || p.categoryId == selectedCategory || p.categoryId in selectedChildIds
-        val visible = categoryVisible &&
+        val bestAvailablePrice = (listOf(p.price) + priceOptions[p.id].orEmpty().map { it.price }).filter { it > 0.0 }.minOrNull() ?: p.price
+        val brandVisible = brandFilter.isBlank() || p.brand?.equals(brandFilter, ignoreCase = true) == true
+        val budgetVisible = budgetLimit <= 0.0 || bestAvailablePrice <= budgetLimit
+        val visible = categoryVisible && brandVisible && budgetVisible &&
             (!wishlistOnly || p.id in wishlistIds) &&
             (photoMatchIds == null || p.id in photoMatchIds!!) &&
             (searchTerms.isEmpty() || matchedTerms > 0)
@@ -1689,6 +1695,28 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             }
                             runCatching { voiceSearchLauncher.launch(speech) }.onFailure { info = "Voice search is not available on this device." }
                         }) { Text("🎙") }
+                    }
+                }
+                item {
+                    val availableBrands = products.mapNotNull { it.brand?.trim()?.takeIf(String::isNotBlank) }.distinct().sorted()
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Brand", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            item { FilterChip(selected = brandFilter.isBlank(), onClick = { brandFilter = "" }, label = { Text("All brands") }) }
+                            items(availableBrands) { brand -> FilterChip(selected = brandFilter.equals(brand, true), onClick = { brandFilter = if (brandFilter.equals(brand, true)) "" else brand }, label = { Text(brand) }) }
+                        }
+                        Text("Budget", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            item { FilterChip(selected = budgetLimit == 0.0, onClick = { budgetLimit = 0.0 }, label = { Text("Any price") }) }
+                            listOf(100.0, 250.0, 500.0, 1000.0).forEach { limit ->
+                                item { FilterChip(selected = budgetLimit == limit, onClick = { budgetLimit = limit; customBudgetInput = "" }, label = { Text("Up to ₹" + limit.toInt()) }) }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            OutlinedTextField(customBudgetInput, { value -> customBudgetInput = value.filter { it.isDigit() }.take(6) }, Modifier.weight(1f), label = { Text("Custom ₹ budget") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            Button(onClick = { budgetLimit = customBudgetInput.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0 }, enabled = customBudgetInput.isNotBlank()) { Text("Apply") }
+                            TextButton(onClick = { brandFilter = ""; budgetLimit = 0.0; customBudgetInput = "" }) { Text("Clear") }
+                        }
                     }
                 }
                 item { AnimatedContent(targetState = info, transitionSpec = { (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(220))) togetherWith fadeOut(animationSpec = tween(120)) }, label = "customer-feedback-message-secondary") { feedback -> Text(feedback, style = MaterialTheme.typography.bodySmall) } }
