@@ -423,3 +423,13 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Release run 896: `49300860917`, source head `71e68e66d08431c303395208ab975e8ef755ca23`. Customer/Admin release compilation, configured signing-key decode, signed APK build, package/version/Firebase/signature checks, artifact upload and public APK publish steps all reported success. Artifact `16759162403` (`yaseen-kirana-store-signed-apks`) was uploaded; workflow post-job cleanup was still running at the last check. Verify final run conclusion before distributing.
 - Physical-device animation verification remains pending. A successful build does not prove the motion has been seen on a phone.
 - Both native and website animation work continues on their single `main` branches. Product uploads remain ordinary image uploads; no 3D upload is required.
+
+
+## 2026-12-15 — Animation project continuation status
+- Animation work remains the active priority across Customer Website, Admin Website, Customer APK and Admin APK. JARVIS is still paused and must not be modified until the animation scope is complete.
+- Native main head for this animation batch: `dcd72f1877147ad7b1015471ea27962ef7b974b5`. Native Release Build 904 run `49431667503` completed successfully: Customer/Admin release compilation, signing key decode, signed APK creation, APK signature/package/version/Firebase verification, artifact upload and public APK publishing all passed. This confirms the native source head above, not subsequent future commits.
+- Website/Admin Web commit `db14b82d83a0e2ddbf8a932ca53b792aac29d264`: animated selected-image previews for product, category, desktop banner and mobile banner, with reduced-motion support. Existing upload remains attached to the pre-existing Save flow.
+- Website/Customer commit `abe4fe9c0b0dda7f2b17e88b8dc1721195f5fb38`: cart and order-history sheets enter smoothly and checkout sections fade/rise; reduced-motion disables these new effects. No cart/stock/payment/order logic changed.
+- Website syntax-check run `49435321684` passed all steps, including required shopping-control checks and parsing storefront/admin inline scripts, for the Admin preview commit. No workflow run was returned for Customer Website commit `abe4fe9c0b0dda7f2b17e88b8dc1721195f5fb38`; do not call that commit workflow-verified.
+- Animation handover document updated in website repository at commit `5d095229c9d5c288edd3ae14e282c4e13bbae09d`.
+- Live Cloudflare deployment, browser visual QA and physical-device UI testing are still not confirmed. Do not claim those checks or overall 100% completion. Do not distribute APKs as the final consolidated animation release until the latest Native main head has a successful signed release workflow and artifact verification.
