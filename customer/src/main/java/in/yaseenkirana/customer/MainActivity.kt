@@ -1795,9 +1795,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (categories.isNotEmpty()) {
                     val selectedRow = categories.firstOrNull { it.id == selectedCategory }
                     val categoryParentId = selectedRow?.parentId ?: selectedRow?.id
-                    // Show every active category on Home, including child categories, so the
-                    // full catalogue is discoverable without requiring a parent tap.
-                    val visibleCategories = if (selectedCategory == null) categories
+                    // Home shows only top-level categories. Child categories appear only
+                    // after the customer opens their parent category.
+                    val visibleCategories = if (selectedCategory == null) categories.filter { it.parentId == null }
                         else categories.filter { it.parentId == categoryParentId }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
