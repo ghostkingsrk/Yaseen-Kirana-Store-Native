@@ -1154,7 +1154,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
         }
     ) { padding ->
-        when (activeTab) {
+        AnimatedContent(targetState = activeTab, label = "customer-main-screen-transition") { screen ->
+        when (screen) {
 
             5 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!initialNotificationTitle.isNullOrBlank() && !initialNotificationBody.isNullOrBlank()) item {
@@ -2718,6 +2719,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 complaintPhotoUri = null
             } catch (ex: Exception) { ordersMessage = ex.message ?: "Complaint submit nahi hui." } finally { complaintBusy = false } }
         }) { Text(if (complaintBusy) "Submitting..." else "Submit complaint") } }, dismissButton = { TextButton(onClick = { complaintOrder = null }, enabled = !complaintBusy) { Text("Cancel") } })
+        }
     }
 }
 
