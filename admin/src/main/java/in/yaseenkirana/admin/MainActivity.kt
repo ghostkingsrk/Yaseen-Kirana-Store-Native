@@ -310,6 +310,9 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingFeedbackCustomer by remember{mutableStateOf("")}
  var jarvisPendingFeedbackMessage by remember{mutableStateOf("")}
  var jarvisPendingFeedbackReply by remember{mutableStateOf("")}
+ var jarvisPendingOrderId by remember{mutableStateOf("")}
+ var jarvisPendingOrderNumber by remember{mutableStateOf("")}
+ var jarvisPendingOrderStatus by remember{mutableStateOf("")}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
  val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
@@ -822,12 +825,34 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     val customer=(o.optString("customer_name")+" "+o.optString("customer_mobile")).lowercase(Locale.ROOT)
     (number!=null&&orderNo.contains(number))||(number==null&&terms.any{it.length>2&&customer.contains(it)})
    }
+   val requestedOrderStatus=when{
+    listOf("accept","accepted","approve","manzoor","स्वीकार","मंजूर").any{q.contains(it)}->"accepted"
+    listOf("cancel","cancelled","canceled","radd","रद्द").any{q.contains(it)}->"cancelled"
+    else->""
+   }
    reply=when{
     todayIntent&&pendingIntent->if(todayPending.isEmpty())"SHAHRUKH BHAI, aaj ke loaded records mein koi pending order nahi mila. Aaj ke total "+todayOrders.size+" orders hain." else "SHAHRUKH BHAI, aaj ke "+todayPending.size+" pending orders hain: "+todayPending.take(5).joinToString("; "){o->"#"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+" ("+o.optString("order_status")+")"}+(if(todayPending.size>5)"; aur "+(todayPending.size-5)+" bhi hain." else ".")
     todayIntent->"SHAHRUKH BHAI, aaj ke loaded records mein "+todayOrders.size+" orders hain, "+todayPending.size+" pending hain."
     number==null&&terms.isEmpty()->"SHAHRUKH BHAI, abhi "+orders.size+" orders loaded hain, jinmein "+pending.size+" pending aur "+cancelled.size+" cancelled/rejected hain. Kisi order ka number boliye, uska status bata deta hoon."
     orderMatches.isEmpty()->"SHAHRUKH BHAI, diye gaye order number ya customer naam se order nahi mila. Number dobara check karke boliye."
     orderMatches.size>1->"SHAHRUKH BHAI, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye."
+    requestedOrderStatus.isNotBlank()&&number==null&&terms.isEmpty()->"Bhai, jis order ka status badalna hai uska exact order number boliye. Abhi koi change nahi hua."
+    requestedOrderStatus.isNotBlank()->{
+     val o=orderMatches.first()
+     val current=o.optString("order_status").lowercase(Locale.ROOT)
+     val canAccept=current in setOf("pending","received","placed","new")
+     val canCancel=current !in setOf("completed","cancelled","canceled","rejected")
+     if((requestedOrderStatus=="accepted"&&!canAccept)||(requestedOrderStatus=="cancelled"&&!canCancel)){
+      "Bhai, order #"+o.optString("order_number")+" ka current status "+current+" hai. Is status se "+requestedOrderStatus+" karna allowed nahi; koi change nahi hua."
+     }else{
+      jarvisPendingActionType="order_status"
+      jarvisPendingOrderId=o.optString("id")
+      jarvisPendingOrderNumber=o.optString("order_number")
+      jarvisPendingOrderStatus=requestedOrderStatus
+      jarvisAwaitingConfirmation=true
+      "Bhai, order #"+o.optString("order_number")+" • "+o.optString("customer_name").ifBlank{"customer"}+" • ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Is order ko "+(if(requestedOrderStatus=="accepted")"ACCEPT" else "CANCEL")+" karna hai? Ek baar 'haan confirm' boliye. Cancel bolenge to kuch change nahi hoga."
+     }
+    }
     else->{val o=orderMatches.first();"SHAHRUKH BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
    }
   }else if(reviewIntent){
@@ -950,6 +975,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisAwaitingConfirmation=false;showJarvisCashbookConfirm=false
        jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""
        jarvisPendingActionType="cashbook";jarvisPendingFeedbackId="";jarvisPendingFeedbackCustomer="";jarvisPendingFeedbackMessage="";jarvisPendingFeedbackReply=""
+       jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus=""
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
@@ -958,6 +984,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        if(jarvisPendingActionType=="feedback_reply"){
         jarvisAwaitingConfirmation=false
         saveJarvisFeedbackReply(jarvisPendingFeedbackId,jarvisPendingFeedbackReply,jarvisPendingFeedbackCustomer)
+       }else if(jarvisPendingActionType=="order_status"){
+        val targetOrder=orders.firstOrNull{it.optString("id")==jarvisPendingOrderId}
+        if(targetOrder==null){
+         jarvisReply="Bhai, order ab loaded list mein nahi mila. Koi status change nahi hua; Orders refresh karke dobara check karein."
+         jarvisStatus="Order target missing • no action performed"
+         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_order_missing")
+        }else{
+         jarvisAwaitingConfirmation=false
+         val targetStatus=jarvisPendingOrderStatus
+         jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus="";jarvisPendingActionType="cashbook"
+         runOrderAction(targetOrder,targetStatus)
+        }
        }else if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
         jarvisReply="Bhai, confirmation mein amount alag sunai diya. Preview ₹"+jarvisCashbookAmount+" hai. Sahi amount bolkar confirm karein."
         jarvisStatus="Confirmation amount mismatch"
