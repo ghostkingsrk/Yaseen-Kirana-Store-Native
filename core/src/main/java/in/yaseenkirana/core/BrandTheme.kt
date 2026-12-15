@@ -119,9 +119,15 @@ fun StorePremiumSurface(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
     content: @Composable () -> Unit
 ) {
+    val motion = LocalStoreMotion.current
+    val shadowDepth = when (motion.tier) {
+        StoreMotionTier.LIGHT -> 5.dp
+        StoreMotionTier.BALANCED -> 8.dp
+        StoreMotionTier.RICH -> 10.dp
+    }
     Box(
         modifier = modifier
-            .shadow(9.dp, shape, clip = false)
+            .shadow(shadowDepth, shape, clip = false)
             .clip(shape)
             .background(
                 brush = androidx.compose.ui.graphics.Brush.linearGradient(
@@ -141,12 +147,23 @@ fun StoreGlassSurface(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
     content: @Composable () -> Unit
 ) {
+    val motion = LocalStoreMotion.current
+    val shadowDepth = when (motion.tier) {
+        StoreMotionTier.LIGHT -> 6.dp
+        StoreMotionTier.BALANCED -> 9.dp
+        StoreMotionTier.RICH -> 11.dp
+    }
     Box(
         modifier = modifier
-            .shadow(12.dp, shape, clip = false)
+            .shadow(shadowDepth, shape, clip = false)
             .clip(shape)
-            .background(Color(0xEFFFFFFF), shape)
-            .border(1.dp, Color(0xCCFFFFFF), shape)
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(Color(0xF7FFFFFF), Color(0xEFFFFFFF), Color(0xEAF5F7F2))
+                ),
+                shape = shape
+            )
+            .border(1.dp, Color(0xD6FFFFFF), shape)
     ) {
         content()
     }
