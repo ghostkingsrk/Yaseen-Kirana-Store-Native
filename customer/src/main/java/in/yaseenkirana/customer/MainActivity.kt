@@ -1807,7 +1807,13 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     visibleCategories.chunked(4).forEach { categoryRow ->
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                categoryRow.forEach { c ->
+                                categoryRow.forEachIndexed { categoryIndex, c ->
+                                    AnimatedVisibility(
+                                        visible = true,
+                                        enter = fadeIn(animationSpec = tween(220, delayMillis = categoryIndex * 35)) +
+                                            slideInVertically(initialOffsetY = { it / 10 }, animationSpec = tween(220, delayMillis = categoryIndex * 35)),
+                                        label = "customer-category-enter"
+                                    ) {
                                     ElevatedCard(
                                         modifier = Modifier.weight(1f).clickable {
                                             selectedCategory = c.id
@@ -1849,6 +1855,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                                 minLines = 1
                                             )
                                         }
+                                    }
                                     }
                                 }
                                 repeat(4 - categoryRow.size) { Spacer(Modifier.weight(1f)) }
