@@ -11,7 +11,12 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -101,6 +106,51 @@ private val StoreTypography = Typography(
         fontWeight = FontWeight.Medium
     )
 )
+
+
+/**
+ * Premium store surface shared by Customer and Admin.
+ * Combines restrained skeuomorphic depth, a soft neumorphic highlight and
+ * a translucent-looking top edge without requiring blur or heavy rendering.
+ */
+@Composable
+fun StorePremiumSurface(
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .shadow(9.dp, shape, clip = false)
+            .clip(shape)
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8F7F1), Color(0xFFF1F4EF))
+                ),
+                shape = shape
+            )
+            .border(1.dp, Color(0xFFE5E9E2), shape)
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun StoreGlassSurface(
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .shadow(12.dp, shape, clip = false)
+            .clip(shape)
+            .background(Color(0xEFFFFFFF), shape)
+            .border(1.dp, Color(0xCCFFFFFF), shape)
+    ) {
+        content()
+    }
+}
 
 enum class StoreMotionTier { LIGHT, BALANCED, RICH }
 
