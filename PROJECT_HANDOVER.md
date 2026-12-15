@@ -433,3 +433,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Website syntax-check run `49435321684` passed all steps, including required shopping-control checks and parsing storefront/admin inline scripts, for the Admin preview commit. No workflow run was returned for Customer Website commit `abe4fe9c0b0dda7f2b17e88b8dc1721195f5fb38`; do not call that commit workflow-verified.
 - Animation handover document updated in website repository at commit `5d095229c9d5c288edd3ae14e282c4e13bbae09d`.
 - Live Cloudflare deployment, browser visual QA and physical-device UI testing are still not confirmed. Do not claim those checks or overall 100% completion. Do not distribute APKs as the final consolidated animation release until the latest Native main head has a successful signed release workflow and artifact verification.
+
+
+## 2026-12-15 continuation — native main-tab transition polish
+- Customer APK commit `05a714b71445ef08c07822f487e40f7353b1170e`: main customer tab content now uses a visible horizontal slide + fade transition (260 ms in / 180 ms out). Existing tab selection, navigation and business logic are unchanged.
+- Admin APK commit `8182eceb82dfee0d0041ba4320688e123c01157c`: Admin content inside the main section container now uses the same restrained horizontal slide + fade transition. Existing tab routing and actions are unchanged; JARVIS code was not edited.
+- Native Release run `49448715161` (Build 909) includes both commits at exact head `8182eceb82dfee0d0041ba4320688e123c01157c`. Customer/Admin release compilation, signing-key decode and signed APK build steps passed; APK signature/package/version/Firebase verification and artifact publishing were still pending at this update. Do not distribute Build 909 until the remaining verification and publishing steps pass.
+- Physical-device visual QA remains pending. JARVIS remains paused and product upload remains ordinary image selection + existing Save flow.
