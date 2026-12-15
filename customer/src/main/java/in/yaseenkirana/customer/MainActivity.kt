@@ -1895,13 +1895,18 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Text("Is photo se catalogue mein koi matching product nahi mila.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard((if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier).fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 5.dp)) {
+                    StorePremiumSurface(
+                        modifier = (if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier)
+                            .fillMaxWidth()
+                            .animateContentSize(),
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) {
                                 AsyncImage(
                                     model = p.imageUrl,
                                     contentDescription = p.nameHi.ifBlank { p.nameEn },
-                                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)).clickable { selectedProductDetail = p },
+                                    modifier = Modifier.size(104.dp).shadow(6.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).clickable { selectedProductDetail = p },
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                 )
                             } else {
