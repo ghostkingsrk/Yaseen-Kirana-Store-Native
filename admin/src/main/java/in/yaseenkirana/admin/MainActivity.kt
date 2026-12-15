@@ -928,6 +928,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val needs=interpreted.optBoolean("needs_clarification")||amount<=0.0||entryType !in setOf("income","expense")||description.isBlank()
         if(needs){
          jarvisReply=interpreted.optString("clarification").ifBlank{"Bhai, amount, kharcha ya income, aur kis cheez ki entry hai ye clear kar dein."}
+         message=jarvisReply
          jarvisStatus="Cashbook details clarification required"
         }else{
          jarvisCashbookAmount=String.format(Locale.US,"%.2f",amount)
@@ -942,16 +943,23 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="One final voice confirmation required"
         }
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
+       }else if(intent=="clarify"){
+        jarvisReply=interpreted.optString("clarification").ifBlank{"Bhai, command thoda clear boliye. Main galat action nahi karunga."}
+        message=jarvisReply
+        jarvisStatus="JARVIS needs clarification"
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_clarification")
        }else{
         val destination=interpreted.optString("navigation")
         if(destination in adminTabs)tab=destination
         answerJarvis(jarvisTranscript)
+        message=jarvisReply
        }
       }catch(e:Exception){
        val spokenText=jarvisTranscript.lowercase(Locale.ROOT)
        val looksCashbook=(spokenText.contains("cashbook")||spokenText.contains("cash book")||spokenText.contains("hisab kitab")||spokenText.contains("hisaab kitab"))&&Regex("[0-9]+").containsMatchIn(spokenText)
        if(looksCashbook){
         jarvisReply="Bhai, JARVIS AI se connection nahi ho paya. Koi entry save nahi hui. Network check karke dobara boliye."
+        message=jarvisReply
         jarvisStatus="JARVIS AI unavailable • no action performed"
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_ai_unavailable")
        }else answerJarvis(jarvisTranscript)
