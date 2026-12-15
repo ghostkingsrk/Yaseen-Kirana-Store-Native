@@ -463,3 +463,14 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Build run `49459265150` was triggered for this commit and must pass all release/signature/package/Firebase/artifact checks before the change is called build-verified.
 - Website card-depth polish commit `67c5ab01a3e9dee2c1e7cc40a3c0bf12a57a8e52` passed Website CI run `49458548356`.
 - Physical-device UI testing and live website visual QA remain pending; do not claim them based on CI.
+
+
+## 2026-12-15 — Professional polish Build 955 and regression handoff
+- Admin APK visual polish batch is complete in source; the remaining JARVIS Voice Billing card was intentionally left visually unchanged to respect the paused JARVIS scope.
+- Customer APK visual polish batch is complete in source, including the final piece-wise bundle price comparison surface. Admin Counter Billing received its final section hierarchy and Bill Summary/Grand Total treatment. Existing business logic and click/navigation handlers were preserved in these visual-only changes.
+- Latest native source head: `99b63041bc665cebb16393212be1c2d29565087c` on `main`.
+- Build 955 run `49493252319` completed successfully. All 23 workflow steps passed: Customer/Admin release compilation, existing signing-key decode, signed APK generation, signature/package ID/version/Firebase service verification, artifact upload and public release publishing.
+- Release tag: `android-v1.3.0-build-955`; versionName `1.3.0`; versionCode `31`. Release assets: `customer-release.apk` (13,473,520 bytes) and `admin-release.apk` (14,325,355 bytes). Artifact ZIP ID `16857126267`, size 26,693,743 bytes, expires 2027-03-15.
+- Native repository branch listing and website repository branch listing both show only `main`.
+- Static source review confirmed the final Customer change only replaces the bundle comparison card wrapper and heading treatment; the displayed pricing calculations and savings text remain unchanged. No TODO search hits were returned by GitHub code search. This is not a complete semantic or runtime regression test.
+- Remaining Step 5 validation: install both Build 955 APKs on the target Android phone and check visual layout/scrolling, customer product options/Add to Cart/cart/checkout, Admin login/dashboard/Counter Billing/Order QR, and notifications/permission behavior. FCM end-to-end delivery, Play Protect, live website visual QA, and physical-device behavior are not verified by CI. Do not call the entire project 100% complete until the relevant device checks and outstanding feature-parity checks are completed.
