@@ -1821,8 +1821,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                             wishlistOnly = false
                                             info = if (categories.any { it.parentId == c.id }) "Choose a subcategory" else "Showing category products"
                                         },
-                                        shape = RoundedCornerShape(18.dp),
-                                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                                        shape = RoundedCornerShape(20.dp),
+                                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
                                     ) {
                                         Column(
                                             Modifier.fillMaxWidth().padding(6.dp),
@@ -1895,7 +1895,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Text("Is photo se catalogue mein koi matching product nahi mila.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
                 items(filtered, key = { it.id }) { p ->
-                    ElevatedCard((if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier).fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)) {
+                    ElevatedCard((if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier).fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 5.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) {
                                 AsyncImage(
