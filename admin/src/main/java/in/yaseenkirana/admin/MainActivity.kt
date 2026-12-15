@@ -1764,7 +1764,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    packingNote=order.optString("packing_note","")
   }
  }
- if(selectedOrder!=null){val o=selectedOrder!!;AlertDialog(onDismissRequest={selectedOrder=null},title={Text("Order #${o.optString("order_number")}")},text={Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){Text("Customer: ${o.optString("customer_name")} • ${o.optString("customer_mobile")}");Text("Status: ${o.optString("order_status")}");Text("Address: ${o.optString("delivery_address")}");Text("Total: ₹${o.optString("total")}");
+ if(selectedOrder!=null){val o=selectedOrder!!;AlertDialog(onDismissRequest={selectedOrder=null},title={Text("Order #${o.optString("order_number")}")},text={Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){StoreGlassSurface(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Customer: ${o.optString("customer_name")} • ${o.optString("customer_mobile")}",fontWeight=FontWeight.SemiBold);Text("Status: ${o.optString("order_status")}",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Address: ${o.optString("delivery_address")}");Text("Total: ₹${o.optString("total")}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}};
  if(o.optString("order_status") in listOf("accepted","processing")){
   val packLines=o.optJSONArray("items")?:JSONArray()
   Text("📦 Packaging Verification",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
