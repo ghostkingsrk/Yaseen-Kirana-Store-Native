@@ -2132,11 +2132,27 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         val detailReviews = approvedReviews.filter { it.optString("product_id") == detail.id }
         AlertDialog(
             onDismissRequest = { selectedProductDetail = null },
-            title = { Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn) },
+            title = { Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2) },
             text = {
-                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!detail.imageUrl.isNullOrBlank()) AnimatedVisibility(visible = true, enter = fadeIn(animationSpec = tween(280)) + slideInVertically(initialOffsetY = { it / 8 }, animationSpec = tween(280))) { AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!detail.imageUrl.isNullOrBlank()) {
+                        AnimatedVisibility(visible = true, enter = fadeIn(animationSpec = tween(280)) + slideInVertically(initialOffsetY = { it / 8 }, animationSpec = tween(280))) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                tonalElevation = 2.dp
+                            ) {
+                                AsyncImage(
+                                    model = detail.imageUrl,
+                                    contentDescription = detail.nameHi.ifBlank { detail.nameEn },
+                                    modifier = Modifier.fillMaxWidth().height(200.dp).padding(8.dp).clip(RoundedCornerShape(16.dp)),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                )
+                            }
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("View Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (detail.descriptionHi.isNotBlank()) Text(detail.descriptionHi);if (detail.descriptionEn.isNotBlank()) Text(detail.descriptionEn, color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
