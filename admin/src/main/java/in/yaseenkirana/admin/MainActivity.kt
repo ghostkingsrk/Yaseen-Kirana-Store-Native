@@ -547,12 +547,20 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       val verifyDay=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
       if(verifyDay.length()==0)throw IOException("Aaj ka Cashbook day create verify nahi hua.")
      }
-     val payload=JSONObject().put("business_date",date).put("entry_type",entryType).put("category",cleanDescription).put("description",cleanDescription).put("amount",value)
-     val insertStartedAt=java.time.Instant.now().minusSeconds(2).toString()
-     api.adminInsert("store_cashbook_entries",payload,ss)
-     val verifyRows=api.adminTable("store_cashbook_entries","id,business_date,entry_type,category,description,amount,created_at,is_voided",ss,"&business_date=eq.$date&entry_type=eq.$entryType&amount=eq.$amountText&is_voided=eq.false&created_at=gte.$insertStartedAt&order=created_at.desc&limit=30")
-     val verified=(0 until verifyRows.length()).mapNotNull{verifyRows.optJSONObject(it)}.firstOrNull{it.optString("description")==cleanDescription&&kotlin.math.abs(it.optDouble("amount",-1.0)-value)<0.005}
-     if(verified==null)throw IOException("Database mein entry insert hone ke baad verify nahi hui. Cashbook refresh karke check karein.")
+     // Stable client-generated ID makes a retry/read-back safe if the insert response is lost.
+     val entryId=java.util.UUID.randomUUID().toString()
+     val payload=JSONObject().put("id",entryId).put("business_date",date).put("entry_type",entryType).put("category",cleanDescription).put("description",cleanDescription).put("amount",value)
+     var insertFailure:Exception?=null
+     try{api.adminInsert("store_cashbook_entries",payload,ss)}catch(e:Exception){insertFailure=e}
+     val verifyRows=try{
+      api.adminTable("store_cashbook_entries","id,business_date,entry_type,category,description,amount,is_voided",ss,"&id=eq.$entryId&limit=1")
+     }catch(readError:Exception){
+      if(insertFailure!=null)throw IOException("Insert response aur database read-back dono confirm nahi hue. Cashbook manually check karein; dobara entry abhi na karein.",readError)
+      throw readError
+     }
+     val verified=verifyRows.optJSONObject(0)
+     val exactMatch=verified!=null&&verified.optString("business_date")==date&&verified.optString("entry_type")==entryType&&verified.optString("category")==cleanDescription&&verified.optString("description")==cleanDescription&&kotlin.math.abs(verified.optDouble("amount",-1.0)-value)<0.005&&!verified.optBoolean("is_voided",true)
+     if(!exactMatch)throw insertFailure?:IOException("Database mein entry insert hone ke baad exact ID se verify nahi hui. Cashbook refresh karke check karein.")
     }
     showJarvisCashbookConfirm=false
     jarvisCashbookPendingAmount=""
