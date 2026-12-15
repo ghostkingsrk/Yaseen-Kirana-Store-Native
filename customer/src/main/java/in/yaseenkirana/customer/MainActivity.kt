@@ -16,6 +16,9 @@ import android.speech.RecognizerIntent
 import android.os.Bundle
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1427,7 +1430,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 invoicePdfLauncher.launch("Yaseen_Invoice_${order.optString("order_number").ifBlank { "order" }}.pdf")
                             }, modifier = Modifier.fillMaxWidth()) { Text("Save Invoice as PDF") }
                             val history = order.optJSONArray("status_history") ?: JSONArray()
-                            if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), style = MaterialTheme.typography.bodySmall) } }
+                            if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); AnimatedVisibility(visible = true, enter = fadeIn() + slideInVertically(initialOffsetY = { it / 4 })) { Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), shape = RoundedCornerShape(10.dp)) { Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.bodySmall) } } } } }
                             val delivery = order.optJSONObject("delivery_location")
                             if (order.optString("order_type") == "home_delivery") {
                                 Text("Delivery route • Shop to your location", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
