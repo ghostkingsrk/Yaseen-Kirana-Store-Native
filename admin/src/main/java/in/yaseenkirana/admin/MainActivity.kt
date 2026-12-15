@@ -303,6 +303,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisCashbookPendingAmount by remember{mutableStateOf("")}
  var jarvisCashbookPendingDescription by remember{mutableStateOf("")}
  var showJarvisCashbookConfirm by remember{mutableStateOf(false)}
+ var jarvisAwaitingConfirmation by remember{mutableStateOf(false)}
  var jarvisCashbookSaving by remember{mutableStateOf(false)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
@@ -316,9 +317,9 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
    val hindiFallback=hindiVoices.sortedBy{it.isNetworkConnectionRequired}.firstOrNull()
    jarvisTts.language=Locale("hi","IN")
    (maleHindiVoice?:hindiFallback)?.let{jarvisTts.voice=it}
-   jarvisTts.setPitch(0.74f)
-   jarvisTts.setSpeechRate(1.18f)
-   jarvisStatus=if(maleHindiVoice!=null) "Male Hindi voice model active • Fast speech" else "Male Hindi model phone mein available nahi mila • Deep voice fallback active"
+   jarvisTts.setPitch(0.96f)
+   jarvisTts.setSpeechRate(1.0f)
+   jarvisStatus=if(maleHindiVoice!=null) "Calm Hindi voice active • Normal speed" else "Hindi voice active • Calm tone • Normal speed (voice type depends on phone TTS)"
   }}
  DisposableEffect(jarvisTts){onDispose{runCatching{jarvisTts.stop();jarvisTts.shutdown()}}}
  val jarvisAudioPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -870,22 +871,84 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   jarvisStatus="Store data se jawab diya gaya"
   if(jarvisTtsReady)jarvisTts.speak(reply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_answer")
  }
- LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold){
+ LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold,jarvisAwaitingConfirmation,jarvisCashbookAmount,jarvisCashbookEntryType){
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
    jarvisLastHandled=jarvisTranscript
    if(jarvisEnabled){
     val spoken=jarvisTranscript.lowercase(Locale.ROOT)
-    val cashbookIntent=listOf("cashbook","cash book","hisab kitab","hisaab kitab").any{spoken.contains(it)}
-    val amountMatch=Regex("([0-9]+(?:[.,][0-9]+)?)").find(spoken)
-    val expenseIntent=listOf("kharcha","kharch","expense","purchase","kharida","diya","paid","bill aaya").any{spoken.contains(it)}
-    val incomeIntent=listOf("income","jama","aaya","sale ki entry","paise mile").any{spoken.contains(it)}
-    when{
-     jarvisCashbookPendingAmount.isNotBlank()&&expenseIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription,"expense");jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
-     jarvisCashbookPendingAmount.isNotBlank()&&incomeIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription,"income");jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
-     cashbookIntent&&amountMatch!=null&&(expenseIntent||incomeIntent||listOf("entry karo","entry kar do","entry karna","entry kar dena","likh do","likh dena","darj karo","record karo","add karo","jod do").any{spoken.contains(it)})->{val desc=spoken.substring(amountMatch.range.last+1).replace(Regex("\\b(rupees?|rupaye|rs|cashbook|cash book|khata|hisab|hisaab|kitab|mein|me|entry|karo|kar|karna|karni|kar do|kar dena|hai|ka|ki|kharcha|kharch|expense|purchase|kharida|diya|paid|bill|aaya|jama|income|add|jod)\\b")," ").trim();saveJarvisCashbookEntry(amountMatch.value,desc,if(incomeIntent)"income" else "expense")}
-     cashbookIntent&&amountMatch!=null->{jarvisCashbookPendingAmount=amountMatch.value;jarvisCashbookPendingDescription=spoken.substring(amountMatch.range.last+1).trim();jarvisReply="SHAHRUKH BHAI, ₹${amountMatch.value} ki entry kis type ki hai—kharcha ya income? Mic dabakar bataiye.";jarvisStatus="Cashbook entry type clarification required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_type")}
-     cashbookIntent->{jarvisReply="SHAHRUKH BHAI, amount aur entry type boliye. Jaise: cashbook mein 1500 rupaye shakkar ka kharcha.";jarvisStatus="Cashbook details required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_amount")}
-     else->{val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)}||Regex("[0-9]+(?:[.,][0-9]+)?\\s*(?:kg|kilo|gram|g|piece|pcs|packet)?\\s+").containsMatchIn(spoken);if(billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
+    val confirmIntent=listOf("haan","ha","yes","confirm","sahi hai","bilkul","kar do","entry kar do","save kar do").any{spoken.contains(it)}
+    val cancelIntent=listOf("nahi","cancel","mat karo","rehne do","galat hai").any{spoken.contains(it)}
+    val spokenAmount=Regex("([0-9]+(?:[.,][0-9]+)?)").find(spoken)?.groupValues?.get(1)?.replace(",",".")?.toDoubleOrNull()
+    if(jarvisAwaitingConfirmation){
+     when{
+      cancelIntent->{
+       jarvisAwaitingConfirmation=false;showJarvisCashbookConfirm=false
+       jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""
+       jarvisReply="Theek hai bhai, entry cancel kar di. Kuch save nahi hua."
+       jarvisStatus="Cashbook action cancelled"
+       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_cancelled")
+      }
+      confirmIntent->{
+       if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-jarvisCashbookAmount.replace(",","").toDoubleOrNull().orZero())>0.005){
+        jarvisReply="Bhai, confirmation mein amount alag sunai diya. Preview ₹"+jarvisCashbookAmount+" hai. Sahi amount bolkar confirm karein."
+        jarvisStatus="Confirmation amount mismatch"
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_amount_mismatch")
+       }else{
+        jarvisAwaitingConfirmation=false
+        saveJarvisCashbookEntry(jarvisCashbookAmount,jarvisCashbookDescription,jarvisCashbookEntryType)
+       }
+      }
+      else->{
+       jarvisReply="Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."
+       jarvisStatus="Waiting for one final confirmation"
+       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_wait_confirm")
+      }
+     }
+    }else{
+     val activeSession=session
+     if(activeSession==null){
+      jarvisReply="SHAHRUKH BHAI, pehle Admin login karein. Koi action nahi hua."
+      jarvisStatus="Admin login required"
+      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_login_required")
+     }else{
+      try{
+       val interpreted=withContext(Dispatchers.IO){api.jarvisInterpret(jarvisTranscript,activeSession)}
+       val intent=interpreted.optString("intent")
+       if(intent=="cashbook_entry"){
+        val amount=interpreted.optDouble("amount",0.0)
+        val entryType=interpreted.optString("entry_type")
+        val description=interpreted.optString("description").trim()
+        val needs=interpreted.optBoolean("needs_clarification")||amount<=0.0||entryType !in setOf("income","expense")||description.isBlank()
+        if(needs){
+         jarvisReply=interpreted.optString("clarification").ifBlank{"Bhai, amount, kharcha ya income, aur kis cheez ki entry hai ye clear kar dein."}
+         jarvisStatus="Cashbook details clarification required"
+        }else{
+         jarvisCashbookAmount=String.format(Locale.US,"%.2f",amount)
+         jarvisCashbookDescription=description
+         jarvisCashbookEntryType=entryType
+         jarvisCashbookPendingAmount=jarvisCashbookAmount
+         jarvisCashbookPendingDescription=description
+         jarvisAwaitingConfirmation=true
+         showJarvisCashbookConfirm=true
+         jarvisReply="Bhai, ₹"+jarvisCashbookAmount+" "+(if(entryType=="income")"income" else "expense")+" • "+description+". Kya ye sahi hai? Sirf ek baar 'haan confirm' boliye."
+         jarvisStatus="One final voice confirmation required"
+        }
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
+       }else{
+        val destination=interpreted.optString("navigation")
+        if(destination in adminTabs)tab=destination
+        answerJarvis(jarvisTranscript)
+       }
+      }catch(e:Exception){
+       val spokenText=jarvisTranscript.lowercase(Locale.ROOT)
+       val looksCashbook=(spokenText.contains("cashbook")||spokenText.contains("cash book")||spokenText.contains("hisab kitab")||spokenText.contains("hisaab kitab"))&&Regex("[0-9]+").containsMatchIn(spokenText)
+       if(looksCashbook){
+        jarvisReply="Bhai, JARVIS AI se connection nahi ho paya. Koi entry save nahi hui. Network check karke dobara boliye."
+        jarvisStatus="JARVIS AI unavailable • no action performed"
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_ai_unavailable")
+       }else answerJarvis(jarvisTranscript)
+      }
+     }
     }
    }
   }
@@ -1047,6 +1110,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   Scaffold(modifier=Modifier.fillMaxSize(),topBar={TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),titleContentColor=MaterialTheme.colorScheme.onSurface,actionIconContentColor=MaterialTheme.colorScheme.primary),title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Refresh")};TextButton(onClick={secureSessionPrefs.edit().clear().apply();session=null;password="";passwordVisible=false}){Text("Logout")}})},bottomBar={NavigationBar(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),tonalElevation=8.dp){adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t;if(t=="Products")session?.let{refreshAdminProducts(it)}},icon={Text(when(t){"Dashboard"->"⌂";"Orders"->"▣";"Products"->"▤";"Categories"->"▦";else->"★"})},label={Text(t)})}}}){pad->
    Column(Modifier.fillMaxSize().padding(pad)){
     if(adminDataLoading)LinearProgressIndicator(Modifier.fillMaxWidth())
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=2.dp),horizontalArrangement=Arrangement.End){OutlinedButton(onClick={if(jarvisEnabled)startJarvisListening() else tab="Settings"},enabled=!jarvisAwaitingConfirmation&&!jarvisCashbookSaving){Text(if(jarvisEnabled)"🎙 JARVIS • MIC" else "JARVIS setup")}}
     LazyRow(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(adminTabs.drop(5)){t->FilterChip(selected=tab==t,onClick={tab=t;if(t=="Inventory"||t=="Counter")session?.let{refreshAdminProducts(it)}},label={Text(t)})}}
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=2.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
      AnimatedContent(targetState=if(activeDataFailures.isNotEmpty()) "$tab data adhura hai: ${activeDataFailures.joinToString()}. Retry karein." else message,label="admin-action-feedback"){feedback->Text(feedback,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=if(activeDataFailures.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,maxLines=2)}
@@ -2017,34 +2081,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     Text("Date: "+java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString(),style=MaterialTheme.typography.bodySmall)
     Text("Confirm karne par shared Yaseen Kirana Store Cashbook mein entry save hogi. Voice command se bina aapki confirmation ke kuch save nahi hota.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
    }},
-   confirmButton={Button(enabled=!jarvisCashbookSaving,onClick={
-    val ss=session
-    if(ss==null){message="Cashbook entry ke liye Admin login zaroori hai.";showJarvisCashbookConfirm=false}
-    else scope.launch{
-     jarvisCashbookSaving=true
-     try{
-      val date=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
-      withContext(Dispatchers.IO){
-       val dayRows=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
-       if(dayRows.length()==0){
-        val previous=api.adminTable("store_cashbook_days","closing_cash",ss,"&business_date=lt.$date&closing_cash=not.is.null&order=business_date.desc&limit=1")
-        val carriedOpening=previous.optJSONObject(0)?.optDouble("closing_cash",0.0)?:0.0
-        api.adminInsert("store_cashbook_days",JSONObject().put("business_date",date).put("opening_cash",carriedOpening),ss)
-        val verifyDay=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
-        if(verifyDay.length()==0)throw IOException("Cashbook day create verify nahi hua. Entry save nahi ki gayi.")
-       }
-       api.adminInsert("store_cashbook_entries",JSONObject().put("business_date",date).put("entry_type",jarvisCashbookEntryType).put("category",jarvisCashbookDescription.ifBlank{if(jarvisCashbookEntryType=="income")"Cash received" else "General expense"}).put("description",jarvisCashbookDescription.ifBlank{if(jarvisCashbookEntryType=="income")"Cash received" else "General expense"}).put("amount",jarvisCashbookAmount.toDouble()),ss)
-      }
-      showJarvisCashbookConfirm=false
-      jarvisReply="Ji SHAHRUKH BHAI, ₹$jarvisCashbookAmount ki "+(if(jarvisCashbookEntryType=="income")"income" else "expense")+" entry Cashbook mein save ho gayi."
-      jarvisStatus="Cashbook entry saved"
-      message=jarvisReply
-      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saved")
-      tab="Cashbook"
-     }catch(e:Exception){message="Cashbook entry save nahi hui: ${e.message?: "retry karein"}";jarvisStatus="Cashbook save failed";if(jarvisTtsReady)jarvisTts.speak("SHAHRUKH BHAI, cashbook entry save nahi hui. "+(e.message?:"Dobara try karein."),TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")}
-     finally{jarvisCashbookSaving=false}
-    }
-   }){Text(if(jarvisCashbookSaving)"Saving…" else if(jarvisCashbookEntryType=="income")"Confirm & Save Income" else "Confirm & Save Expense")}},
+   confirmButton={Button(enabled=!jarvisCashbookSaving,onClick={jarvisAwaitingConfirmation=false;saveJarvisCashbookEntry(jarvisCashbookAmount,jarvisCashbookDescription,jarvisCashbookEntryType)}){Text(if(jarvisCashbookSaving)"Saving…" else "Confirm & Save")}},
    dismissButton={TextButton(enabled=!jarvisCashbookSaving,onClick={showJarvisCashbookConfirm=false}){Text("Cancel")}}
   )
  }
