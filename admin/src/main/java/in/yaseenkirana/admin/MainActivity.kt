@@ -1001,12 +1001,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Business snapshot",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-         ElevatedCard(Modifier.weight(1f).animateContentSize()){Column(Modifier.padding(12.dp)){Text("Today's orders",style=MaterialTheme.typography.labelMedium);Text(todayOrders.size.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
-         ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Customers",style=MaterialTheme.typography.labelMedium);Text(uniqueCustomers.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
+         StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Today's orders",style=MaterialTheme.typography.labelMedium);Text(todayOrders.size.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
+         StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Customers",style=MaterialTheme.typography.labelMedium);Text(uniqueCustomers.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
         }
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-         ElevatedCard(Modifier.weight(1f).animateContentSize()){Column(Modifier.padding(12.dp)){Text("Completed order sales",style=MaterialTheme.typography.labelMedium);Text(money.format(completedRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
-         ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Recent counter sales (last 30 bills)",style=MaterialTheme.typography.labelMedium);Text(money.format(counterRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+         StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Completed order sales",style=MaterialTheme.typography.labelMedium);Text(money.format(completedRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+         StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Recent counter sales (last 30 bills)",style=MaterialTheme.typography.labelMedium);Text(money.format(counterRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
         }
         StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(12.dp)){Text("Average completed order value",style=MaterialTheme.typography.labelMedium);Text(money.format(averageCompleted),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Based on ${completedOrders.size} completed orders. Counter sales shown separately.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
        }
@@ -1370,12 +1370,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
          Text("Report: ${data.optString("from")} to ${data.optString("to")}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
          Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Paid revenue",style=MaterialTheme.typography.labelMedium);Text(money.format(revenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
-          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Paid orders",style=MaterialTheme.typography.labelMedium);Text(orderCount.toString(),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+          StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Paid revenue",style=MaterialTheme.typography.labelMedium);Text(money.format(revenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+          StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Paid orders",style=MaterialTheme.typography.labelMedium);Text(orderCount.toString(),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
          }
          Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Average order",style=MaterialTheme.typography.labelMedium);Text(money.format(average),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
-          ElevatedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text("Estimated gross profit",style=MaterialTheme.typography.labelMedium);Text(money.format(gross),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=if(gross>=0)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)}}
+          StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Average order",style=MaterialTheme.typography.labelMedium);Text(money.format(average),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+          StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Estimated gross profit",style=MaterialTheme.typography.labelMedium);Text(money.format(gross),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=if(gross>=0)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)}}
          }
          StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
           Text("Revenue breakdown",fontWeight=FontWeight.Bold)
@@ -1561,7 +1561,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val primaryPreview=runCatching{androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(themePrimary.trim()))}.getOrDefault(MaterialTheme.colorScheme.primary)
         val accentPreview=runCatching{androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(themeAccent.trim()))}.getOrDefault(MaterialTheme.colorScheme.secondary)
         val backgroundPreview=runCatching{androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(themeBackground.trim()))}.getOrDefault(MaterialTheme.colorScheme.surface)
-        ElevatedCard(colors=CardDefaults.elevatedCardColors(containerColor=backgroundPreview),modifier=Modifier.fillMaxWidth()){
+        StoreGlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){
          Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
           Text("Live theme preview",fontWeight=FontWeight.Bold,color=primaryPreview)
           if(headerTaglineEnabled)Text(headerTagline,color=accentPreview,style=MaterialTheme.typography.labelSmall)
