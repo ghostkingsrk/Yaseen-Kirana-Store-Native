@@ -1289,7 +1289,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         if (photoMatchIds != null && !photoSearchBusy) TextButton(onClick = { photoMatchIds = null; photoSearchMessage = "" }) { Text("Clear photo") }
                     }
                 }
-                if (info.isNotBlank()) item { Text(info, style = MaterialTheme.typography.bodySmall) }
+                if (info.isNotBlank()) item { AnimatedContent(targetState = info, transitionSpec = { (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(220))) togetherWith fadeOut(animationSpec = tween(120)) }, label = "customer-feedback-message") { feedback -> Text(feedback, style = MaterialTheme.typography.bodySmall) } }
                 }
             }
             2 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1691,7 +1691,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         }) { Text("🎙") }
                     }
                 }
-                item { Text(info, style = MaterialTheme.typography.bodySmall) }
+                item { AnimatedContent(targetState = info, transitionSpec = { (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(220))) togetherWith fadeOut(animationSpec = tween(120)) }, label = "customer-feedback-message-secondary") { feedback -> Text(feedback, style = MaterialTheme.typography.bodySmall) } }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if (catalogError && !loading) item {
                     OutlinedButton(onClick = { catalogRetry++ }, modifier = Modifier.fillMaxWidth()) {
