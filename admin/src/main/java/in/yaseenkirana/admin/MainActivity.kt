@@ -510,6 +510,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid")
    return
   }
+  if(entryType !in setOf("income","expense")){
+   jarvisReply="SHAHRUKH BHAI, entry type valid nahi hai. Koi entry save nahi hui."
+   jarvisStatus="Cashbook entry type invalid"
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_type_invalid")
+   return
+  }
   val ss=session
   if(ss==null){
    jarvisReply="SHAHRUKH BHAI, Admin login session nahi mila. Cashbook entry save nahi hui."
@@ -537,8 +543,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       if(verifyDay.length()==0)throw IOException("Aaj ka Cashbook day create verify nahi hua.")
      }
      val payload=JSONObject().put("business_date",date).put("entry_type",entryType).put("category",cleanDescription).put("description",cleanDescription).put("amount",value)
+     val insertStartedAt=java.time.Instant.now().minusSeconds(2).toString()
      api.adminInsert("store_cashbook_entries",payload,ss)
-     val verifyRows=api.adminTable("store_cashbook_entries","id,business_date,entry_type,category,description,amount,created_at,is_voided",ss,"&business_date=eq.$date&entry_type=eq.$entryType&amount=eq.$amountText&is_voided=eq.false&order=created_at.desc&limit=30")
+     val verifyRows=api.adminTable("store_cashbook_entries","id,business_date,entry_type,category,description,amount,created_at,is_voided",ss,"&business_date=eq.$date&entry_type=eq.$entryType&amount=eq.$amountText&is_voided=eq.false&created_at=gte.$insertStartedAt&order=created_at.desc&limit=30")
      val verified=(0 until verifyRows.length()).mapNotNull{verifyRows.optJSONObject(it)}.firstOrNull{it.optString("description")==cleanDescription&&kotlin.math.abs(it.optDouble("amount",-1.0)-value)<0.005}
      if(verified==null)throw IOException("Database mein entry insert hone ke baad verify nahi hui. Cashbook refresh karke check karein.")
     }
