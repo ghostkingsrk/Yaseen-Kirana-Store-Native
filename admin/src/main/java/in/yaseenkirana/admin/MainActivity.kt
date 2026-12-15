@@ -332,6 +332,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingShopOpen by remember{mutableStateOf<Boolean?>(null)}
  var jarvisPendingServiceField by remember{mutableStateOf("")}
  var jarvisPendingServiceEnabled by remember{mutableStateOf<Boolean?>(null)}
+ var jarvisPendingPrepMinutes by remember{mutableStateOf<Int?>(null)}
  var jarvisPendingOfferId by remember{mutableStateOf("")}
  var jarvisPendingOfferTitle by remember{mutableStateOf("")}
  var jarvisPendingOfferActive by remember{mutableStateOf(false)}
@@ -1141,7 +1142,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus=""
        jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus=""
        jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
-       jarvisPendingServiceField="";jarvisPendingServiceEnabled=null
+       jarvisPendingServiceField="";jarvisPendingServiceEnabled=null;jarvisPendingPrepMinutes=null
        jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
@@ -1156,6 +1157,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val field=jarvisPendingServiceField;val desired=jarvisPendingServiceEnabled
         if(field !in setOf("delivery_orders_enabled","pickup_orders_enabled","busy_mode","schedule_enabled")||desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Order setting action invalid hai; kuch save nahi hua."}
         else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put(field,desired),ss);val rows=api.adminTable("store_shop_control","id,delivery_orders_enabled,pickup_orders_enabled,busy_mode,schedule_enabled",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Shop setting read-back missing.");if(saved.optBoolean(field)!=desired)throw IOException("Saved "+field+" value mismatch.")};when(field){"delivery_orders_enabled"->deliveryOrdersEnabled=desired;"pickup_orders_enabled"->pickupOrdersEnabled=desired;"schedule_enabled"->scheduleEnabled=desired;else->busyMode=desired};shopControl=JSONObject(shopControl.toString()).put(field,desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingServiceField="";jarvisPendingServiceEnabled=null;val name=when(field){"delivery_orders_enabled"->"Home delivery";"pickup_orders_enabled"->"Pickup";"schedule_enabled"->"Scheduled orders";else->"Busy mode"};jarvisReply="Ji, "+name+" "+(if(desired)"ON" else "OFF")+" save aur verify ho gaya.";jarvisStatus="Order channel control verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, delivery/pickup setting verify nahi hui: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Order channel update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+       }else if(jarvisPendingActionType=="prep_minutes"){
+        val desired=jarvisPendingPrepMinutes
+        if(desired==null||desired !in 0..120){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingPrepMinutes=null;jarvisReply="Preparation time invalid hai; koi setting save nahi hui."}
+        else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put("extra_prep_minutes",desired).put("updated_at",java.time.Instant.now().toString()),ss);val rows=api.adminTable("store_shop_control","id,extra_prep_minutes",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Preparation setting read-back missing.");if(saved.optInt("extra_prep_minutes",-1)!=desired)throw IOException("Preparation minutes exact read-back mismatch.")};extraPrep=desired.toString();shopControl=JSONObject(shopControl.toString()).put("extra_prep_minutes",desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingPrepMinutes=null;jarvisReply="Ji, extra preparation time "+desired+" minute save aur verify ho gaya.";jarvisStatus="Preparation time verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, preparation time verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Preparation time update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
        }else if(jarvisPendingActionType=="offer_toggle"){
         val id=jarvisPendingOfferId;val desired=jarvisPendingOfferActive;val title=jarvisPendingOfferTitle
         if(id.isBlank()){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Offer target missing hai; kuch save nahi hua."}
@@ -1220,7 +1225,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }
       }
       else->{
-       jarvisReply=when(jarvisPendingActionType){"feedback_reply"->"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"product_update"->"Bhai, "+jarvisPendingProductName+" ka "+(if(jarvisPendingProductField=="price")"rate" else "stock")+" update pending hai. Sirf 'haan confirm' ya 'cancel' boliye."; "order_status"->"Bhai, order #"+jarvisPendingOrderNumber+" ka status update pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"payment_received"->"Bhai, order #"+jarvisPendingPaymentOrderNumber+" (₹"+jarvisPendingPaymentAmount+") ka payment PAID mark karna pending hai. Confirm tabhi karein jab paise sach mein receive hue hon.";"shop_toggle"->"Bhai, shop "+(if(jarvisPendingShopOpen==true)"OPEN" else "CLOSED")+" karna pending hai. Ek baar haan confirm ya cancel boliye.";"offer_toggle"->"Bhai, offer "+jarvisPendingOfferTitle+" ka status update pending hai. Ek baar haan confirm ya cancel boliye.";else->"Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."}
+       jarvisReply=when(jarvisPendingActionType){"feedback_reply"->"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"product_update"->"Bhai, "+jarvisPendingProductName+" ka "+(if(jarvisPendingProductField=="price")"rate" else "stock")+" update pending hai. Sirf 'haan confirm' ya 'cancel' boliye."; "order_status"->"Bhai, order #"+jarvisPendingOrderNumber+" ka status update pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"payment_received"->"Bhai, order #"+jarvisPendingPaymentOrderNumber+" (₹"+jarvisPendingPaymentAmount+") ka payment PAID mark karna pending hai. Confirm tabhi karein jab paise sach mein receive hue hon.";"shop_toggle"->"Bhai, shop "+(if(jarvisPendingShopOpen==true)"OPEN" else "CLOSED")+" karna pending hai. Ek baar haan confirm ya cancel boliye.";"prep_minutes"->"Bhai, extra preparation time "+(jarvisPendingPrepMinutes?.toString()?: "invalid")+" minute set karna pending hai. Sirf haan confirm ya cancel boliye.";"offer_toggle"->"Bhai, offer "+jarvisPendingOfferTitle+" ka status update pending hai. Ek baar haan confirm ya cancel boliye.";else->"Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."}
        jarvisStatus="Waiting for one final confirmation"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_wait_confirm")
       }
@@ -1235,7 +1240,15 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       try{
        val interpreted=withContext(Dispatchers.IO){api.jarvisInterpret(jarvisTranscript,activeSession)}
        val intent=interpreted.optString("intent")
-       if(intent=="cashbook_entry"){
+       val prepCommand=spoken.contains("prep")||spoken.contains("preparation")||spoken.contains("taiyari")||spoken.contains("तैयारी")||spoken.contains("extra time")||spoken.contains("order preparation")
+       val prepAmount=Regex("([0-9]{1,3})\\s*(?:minute|minutes|min|मिनट)").find(spoken)?.groupValues?.get(1)?.toIntOrNull()
+       if(prepCommand&&prepAmount!=null){
+        val current=extraPrep.toIntOrNull()?:0
+        val desired=when{listOf("badha","badhā","increase","add","zyada","ज्यादा","बढ़ा").any{spoken.contains(it)}->current+prepAmount;listOf("ghata","kam","decrease","reduce","कम","घटा").any{spoken.contains(it)}->current-prepAmount;else->prepAmount}
+        if(desired !in 0..120){jarvisReply="Bhai, extra preparation time 0 se 120 minute ke beech hona chahiye. Current value "+current+" minute hai; koi change nahi hua.";message=jarvisReply;jarvisStatus="Preparation time out of range • no change"}
+        else{jarvisPendingActionType="prep_minutes";jarvisPendingPrepMinutes=desired;jarvisAwaitingConfirmation=true;showJarvisCashbookConfirm=false;jarvisReply="Bhai, extra preparation time "+current+" se "+desired+" minute karna hai? Ek baar 'haan confirm' boliye. Cancel bolenge to kuch save nahi hoga.";message=jarvisReply;jarvisStatus="Preparation time preview • one final confirmation required"}
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_prep_preview")
+       }else if(intent=="cashbook_entry"){
         val amount=interpreted.optDouble("amount",0.0)
         val entryType=interpreted.optString("entry_type")
         val description=interpreted.optString("description").trim()
