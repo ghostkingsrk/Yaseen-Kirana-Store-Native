@@ -2155,11 +2155,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!detail.imageUrl.isNullOrBlank()) {
                         AnimatedVisibility(visible = true, enter = fadeIn(animationSpec = tween(280)) + slideInVertically(initialOffsetY = { it / 8 }, animationSpec = tween(280))) {
-                            Surface(
+                            StorePremiumSurface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                tonalElevation = 2.dp
+                                shape = RoundedCornerShape(22.dp)
                             ) {
                                 AsyncImage(
                                     model = detail.imageUrl,
@@ -2170,7 +2168,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             }
                         }
                     }
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                    StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("View Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (detail.descriptionHi.isNotBlank()) Text(detail.descriptionHi);if (detail.descriptionEn.isNotBlank()) Text(detail.descriptionEn, color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
