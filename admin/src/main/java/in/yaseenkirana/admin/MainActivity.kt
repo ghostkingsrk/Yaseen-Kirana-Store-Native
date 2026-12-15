@@ -330,6 +330,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingProductField by remember{mutableStateOf("")}
  var jarvisPendingProductValue by remember{mutableStateOf("")}
  var jarvisPendingShopOpen by remember{mutableStateOf<Boolean?>(null)}
+ var jarvisPendingServiceField by remember{mutableStateOf("")}
+ var jarvisPendingServiceEnabled by remember{mutableStateOf<Boolean?>(null)}
  var jarvisPendingOfferId by remember{mutableStateOf("")}
  var jarvisPendingOfferTitle by remember{mutableStateOf("")}
  var jarvisPendingOfferActive by remember{mutableStateOf(false)}
@@ -764,6 +766,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val offerIntent=q.contains("offer")||q.contains("discount")||q.contains("chhoot")
   val offerToggleDesired=when{listOf("activate","enable","start","chalu","on karo","active karo").any{q.contains(it)}->true;listOf("deactivate","disable","stop","band karo","off karo","inactive karo").any{q.contains(it)}->false;else->null}
   val shopToggleDesired=when{listOf("open shop","shop open","dukan kholo","dukaan kholo","dukan khol","dukaan khol").any{q.contains(it)}->true;listOf("close shop","shop close","dukan band","dukaan band","dukan bandh","dukaan bandh").any{q.contains(it)}->false;else->null}
+  val serviceToggleField=when{q.contains("pickup")||q.contains("pick up")||q.contains("counter pickup")->"pickup_orders_enabled";q.contains("delivery")||q.contains("home delivery")||q.contains("ghar delivery")->"delivery_orders_enabled";else->""}
+  val serviceToggleDesired=when{listOf("enable","activate","start","on karo","chalu karo","allow","shuru karo").any{q.contains(it)}->true;listOf("disable","deactivate","stop","off karo","band karo","rok do"," बंद").any{q.contains(it)}->false;else->null}
+  val serviceToggleIntent=serviceToggleField.isNotBlank()&&serviceToggleDesired!=null
   val categoryIntent=q.contains("category")||q.contains("categories")||q.contains("subcategory")||q.contains("sub category")
   val shopStatusIntent=(q.contains("shop")||q.contains("dukan")||q.contains("dukaan"))&&(q.contains("open")||q.contains("khuli")||q.contains("band")||q.contains("close"))
   val salesIntent=listOf("sale","sales","report","business","bikri","aaj ka hisab","aaj ki sale").any{q.contains(it)}
@@ -1017,6 +1022,11 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     }
     "SHAHRUKH BHAI, customer match mila: "+summaries.joinToString("; ")+(if(customerRows.size>3)"; aur "+(customerRows.size-3)+" records bhi hain." else ".")
    }
+  }else if(serviceToggleIntent){
+   val current=if(serviceToggleField=="delivery_orders_enabled")deliveryOrdersEnabled else pickupOrdersEnabled
+   val serviceName=if(serviceToggleField=="delivery_orders_enabled")"Home delivery" else "Pickup"
+   if(current==serviceToggleDesired)reply="Bhai, "+serviceName+" pehle se "+(if(current)"ON" else "OFF")+" hai. Koi change nahi kiya."
+   else{jarvisPendingActionType="service_toggle";jarvisPendingServiceField=serviceToggleField;jarvisPendingServiceEnabled=serviceToggleDesired;jarvisAwaitingConfirmation=true;reply="Bhai, "+serviceName+" ko "+(if(serviceToggleDesired)"ON" else "OFF")+" karna hai? Isse customer ke "+serviceName.lowercase(Locale.ROOT)+" orders par asar padega. Ek baar haan confirm boliye; cancel par kuch nahi badlega."}
   }else if(shopStatusIntent&&shopToggleDesired!=null){
    if(shopOpen==shopToggleDesired)reply="Bhai, shop pehle se "+(if(shopOpen)"OPEN" else "CLOSED")+" hai. Koi change nahi kiya."
    else{jarvisPendingActionType="shop_toggle";jarvisPendingShopOpen=shopToggleDesired;jarvisAwaitingConfirmation=true;reply="Bhai, shop ko "+(if(shopToggleDesired)"OPEN" else "CLOSED")+" karna hai? Isse customer ke naye orders par asar padega. Ek baar haan confirm boliye; cancel par kuch nahi badlega."}
@@ -1131,6 +1141,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus=""
        jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus=""
        jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
+       jarvisPendingServiceField="";jarvisPendingServiceEnabled=null
+       jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
@@ -1140,6 +1152,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val desired=jarvisPendingShopOpen
         if(desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Shop action invalid hai; kuch save nahi hua."}
         else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put("shop_open",desired).put("updated_at",java.time.Instant.now().toString()),ss);val rows=api.adminTable("store_shop_control","id,shop_open",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Shop setting read-back missing.");if(saved.optBoolean("shop_open")!=desired)throw IOException("Shop open/close value mismatch.")};shopOpen=desired;shopControl=JSONObject(shopControl.toString()).put("shop_open",desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingShopOpen=null;jarvisReply="Ji, shop "+(if(desired)"OPEN" else "CLOSED")+" save aur verify ho gayi.";jarvisStatus="Shop control verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, shop status verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Shop control failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+       }else if(jarvisPendingActionType=="service_toggle"){
+        val field=jarvisPendingServiceField;val desired=jarvisPendingServiceEnabled
+        if(field !in setOf("delivery_orders_enabled","pickup_orders_enabled")||desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Delivery/Pickup action invalid hai; kuch save nahi hua."}
+        else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put(field,desired),ss);val rows=api.adminTable("store_shop_control","id,delivery_orders_enabled,pickup_orders_enabled",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Delivery/Pickup setting read-back missing.");if(saved.optBoolean(field)!=desired)throw IOException("Saved "+field+" value mismatch.")};if(field=="delivery_orders_enabled")deliveryOrdersEnabled=desired else pickupOrdersEnabled=desired;shopControl=JSONObject(shopControl.toString()).put(field,desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingServiceField="";jarvisPendingServiceEnabled=null;val name=if(field=="delivery_orders_enabled")"Home delivery" else "Pickup";jarvisReply="Ji, "+name+" "+(if(desired)"ON" else "OFF")+" save aur verify ho gaya.";jarvisStatus="Order channel control verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, delivery/pickup setting verify nahi hui: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Order channel update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
        }else if(jarvisPendingActionType=="offer_toggle"){
         val id=jarvisPendingOfferId;val desired=jarvisPendingOfferActive;val title=jarvisPendingOfferTitle
         if(id.isBlank()){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Offer target missing hai; kuch save nahi hua."}
