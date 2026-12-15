@@ -70,7 +70,7 @@ The user installed earlier APKs and reported:
 - Next step: continue Step 6 from the remaining engineering list above; only move to Step 7 after Step 6 completion is supported by code review, successful build, and the relevant device-test results.
 
 ## New-chat starter
-Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed files, and latest GitHub Actions run on `kotlin-feature-parity`. Continue the active Yaseen Kirana Store Native Kotlin + Jetpack project from the exact current state. Do not ask me to upload a ZIP or repeat project details already documented. Work in meaningful batches, fix real remaining Customer/Admin issues, build both signed APKs, and update this handover. Be precise about what is source-verified, CI-verified, and physically tested. Never expose or alter signing secrets/keys.
+Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed files, and latest GitHub Actions run on `main`. Continue the active Yaseen Kirana Store Native Kotlin + Jetpack project from the exact current state. Do not ask me to upload a ZIP or repeat project details already documented. Work in meaningful batches, fix real remaining Customer/Admin issues, build both signed APKs, and update this handover. Be precise about what is source-verified, CI-verified, and physically tested. Never expose or alter signing secrets/keys.
 
 
 ## 2026-12-07 continuation — Customer/Admin search and next work
@@ -440,3 +440,18 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Admin APK commit `8182eceb82dfee0d0041ba4320688e123c01157c`: Admin content inside the main section container now uses the same restrained horizontal slide + fade transition. Existing tab routing and actions are unchanged; JARVIS code was not edited.
 - Native Release run `49448715161` (Build 909) includes both commits at exact head `8182eceb82dfee0d0041ba4320688e123c01157c`. Customer/Admin release compilation, signing-key decode and signed APK build steps passed; APK signature/package/version/Firebase verification and artifact publishing were still pending at this update. Do not distribute Build 909 until the remaining verification and publishing steps pass.
 - Physical-device visual QA remains pending. JARVIS remains paused and product upload remains ordinary image selection + existing Save flow.
+
+
+## 2026-12-15 animation continuation
+- Active branch remains `main` only. The repository branch listing was checked and showed only `main`.
+- Customer and Admin tab transitions were added in commits `05a714b71445ef08c07822f487e40f7353b1170e` and `8182eceb82dfee0d0041ba4320688e123c01157c`.
+- Build 910 completed successfully for source head `e35e826eed59c0074ae8b9fb040e6dcae96c9d98`: Customer/Admin release compilation, configured signing-key decode, signed APK builds, signature/package/version/Firebase verification, artifact upload, and public APK publishing all passed. Release tag: `android-v1.3.0-build-910`. Signed APK artifact ZIP size: 26,678,485 bytes. Release page: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/releases/tag/android-v1.3.0-build-910
+- Customer product-detail image entrance animation was added in commit `2c335a534fe66843a6f431fda06a6c75248129f6`. It applies a short fade + upward slide to the existing product image inside the existing detail dialog; product/cart/pricing logic is unchanged.
+- Build 911 was triggered for that commit and must be checked before calling the change release-ready: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/actions/runs/49451966697
+- No physical-device visual test has been performed by the assistant. Ask the user to confirm the new transition appearance only after Build 911 publishes signed APKs. Do not claim Play Protect or FCM end-to-end verification.
+
+## Updated continuation rules (2026-12-15)
+- Continue from the latest `main` head; do not use the stale branch name in older notes below.
+- Keep JARVIS paused while animation work is the active priority.
+- Keep product upload workflow unchanged: ordinary image selection and the existing Save action; no required 3D asset upload.
+- Continue visible but lightweight animation polish across Customer Website, Customer APK, and Admin APK. Preserve reduced-motion support and all business logic. Verify each source change with its relevant CI workflow before release claims.
