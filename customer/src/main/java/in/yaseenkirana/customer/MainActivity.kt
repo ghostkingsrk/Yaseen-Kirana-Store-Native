@@ -1205,7 +1205,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (customerNotifications.isEmpty() && customerMobile.length >= 10) item { Text("Naye order updates aur store notifications yahan dikhenge.") }
                 items(customerNotifications, key = { it.optString("id") }) { notification ->
                     val isRead = notification.optBoolean("is_read")
-                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+                    StoreGlassSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(notification.optString("title", "Yaseen Kirana Store"), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
@@ -1339,9 +1339,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }
                 item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
                 items(customerOrders, key = { it.optString("id") }) { order ->
-                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Order # + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             OutlinedButton(onClick = { selectedBillOrder = order }, modifier = Modifier.fillMaxWidth()) { Text("View Bill Details") }
                             Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
                             val orderQr = remember(order.optString("id"), order.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + order.optString("id") + "|" + order.optString("order_number")) }
@@ -1501,7 +1501,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 complaintHistory.forEach { complaint ->
                                     StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("Complaint # + complaint.optString("complaint_number") + " • " + complaint.optString("item_name"), fontWeight = FontWeight.Bold)
+                                            Text("Complaint #" + complaint.optString("complaint_number") + " • " + complaint.optString("item_name"), fontWeight = FontWeight.Bold)
                                             Text("Status: " + complaint.optString("status").replace("_", " "))
                                             Text(complaint.optString("description"))
                                             if (complaint.optString("admin_note").isNotBlank()) Text("Admin reply: " + complaint.optString("admin_note"))
@@ -1582,7 +1582,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     val product = products.firstOrNull { it.id == row.productId }
                     val option = priceOptions[row.productId].orEmpty().firstOrNull { it.id == row.optionId }
                     val unitPrice = option?.price ?: product?.price ?: 0.0
-                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(product?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Unavailable product", fontWeight = FontWeight.SemiBold)
