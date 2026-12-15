@@ -889,7 +889,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_cancelled")
       }
       confirmIntent->{
-       if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-jarvisCashbookAmount.replace(",","").toDoubleOrNull().orZero())>0.005){
+       if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
         jarvisReply="Bhai, confirmation mein amount alag sunai diya. Preview ₹"+jarvisCashbookAmount+" hai. Sahi amount bolkar confirm karein."
         jarvisStatus="Confirmation amount mismatch"
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_amount_mismatch")
@@ -2072,7 +2072,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  }
  if(showJarvisCashbookConfirm){
   AlertDialog(
-   onDismissRequest={if(!jarvisCashbookSaving)showJarvisCashbookConfirm=false},
+   onDismissRequest={if(!jarvisCashbookSaving){showJarvisCashbookConfirm=false;jarvisAwaitingConfirmation=false}},
    title={Text("JARVIS • Cashbook entry confirm karein")},
    text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text("Entry type: "+(if(jarvisCashbookEntryType=="income")"Income / Jama" else "Expense / Kharcha"),fontWeight=FontWeight.SemiBold)
@@ -2082,7 +2082,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     Text("Confirm karne par shared Yaseen Kirana Store Cashbook mein entry save hogi. Voice command se bina aapki confirmation ke kuch save nahi hota.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
    }},
    confirmButton={Button(enabled=!jarvisCashbookSaving,onClick={jarvisAwaitingConfirmation=false;saveJarvisCashbookEntry(jarvisCashbookAmount,jarvisCashbookDescription,jarvisCashbookEntryType)}){Text(if(jarvisCashbookSaving)"Saving…" else "Confirm & Save")}},
-   dismissButton={TextButton(enabled=!jarvisCashbookSaving,onClick={showJarvisCashbookConfirm=false}){Text("Cancel")}}
+   dismissButton={TextButton(enabled=!jarvisCashbookSaving,onClick={showJarvisCashbookConfirm=false;jarvisAwaitingConfirmation=false;jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}){Text("Cancel")}}
   )
  }
  if(bulkCategoryId.isNotBlank()){val bulkCategory=categories.firstOrNull{it.optString("id")==bulkCategoryId};val categoryProducts=products.filter{it.optString("category_id")==bulkCategoryId};AlertDialog(onDismissRequest={if(!bulkSaving)bulkCategoryId=""},title={Text("Category-wise Quick Manager")},text={Column(Modifier.heightIn(max=540.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
