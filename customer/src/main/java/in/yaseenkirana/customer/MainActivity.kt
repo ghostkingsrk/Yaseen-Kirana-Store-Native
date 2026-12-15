@@ -1820,8 +1820,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                             wishlistOnly = false
                                             info = if (categories.any { it.parentId == c.id }) "Choose a subcategory" else "Showing category products"
                                         },
-                                        shape = RoundedCornerShape(20.dp),
-                                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
+                                        shape = RoundedCornerShape(20.dp)
                                     ) {
                                         Column(
                                             Modifier.fillMaxWidth().padding(6.dp),
