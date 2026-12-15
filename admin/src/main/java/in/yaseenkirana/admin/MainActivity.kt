@@ -1014,12 +1014,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           val mobile=row.optString("customer_mobile").filter{it.isDigit()}
           val feedbackText=row.optString("message").lowercase(Locale.ROOT)
           (targetDigits.length>=10&&mobile==targetDigits)||
-           (name.isNotBlank()&&(name==targetNorm||name.contains(targetNorm)||targetNorm.contains(name)))||
+           (name.length>=3&&(name==targetNorm||name.contains(targetNorm)||targetNorm.contains(name)))||
            (targetNorm.length>=5&&feedbackText.contains(targetNorm))
          }
          if(matches.size!=1){
           val possible=matches.take(3).joinToString(", "){it.optString("customer_name").ifBlank{"Customer"}}
-          jarvisReply=if(matches.isEmpty())"Bhai, is naam ya detail se koi exact customer feedback nahi mila. Customer ka naam ya mobile batayein." else "Bhai, ek se zyada feedback match hue: $possible. Sahi customer ka naam ya mobile batayein."
+          jarvisReply=if(matches.isEmpty())"Bhai, is naam ya detail se koi exact customer feedback nahi mila. Agar aap product review ka reply keh rahe hain, wahan abhi sirf approve/reject hai; reply save nahi hua. Customer feedback ke liye naam ya mobile batayein." else "Bhai, ek se zyada feedback match hue: $possible. Sahi customer ka naam ya mobile batayein."
           message=jarvisReply
           jarvisStatus="Feedback target ambiguous • no reply saved"
          }else{
@@ -1031,7 +1031,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           jarvisPendingFeedbackReply=replyText.take(1000)
           jarvisAwaitingConfirmation=true
           showJarvisCashbookConfirm=false
-          jarvisReply="Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka jawab '"+jarvisPendingFeedbackReply+"' save karna hai? Ek baar 'haan confirm' boliye."
+          jarvisReply="Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback '"+jarvisPendingFeedbackMessage.take(100)+"' ka jawab '"+jarvisPendingFeedbackReply+"' save karna hai? Ek baar 'haan confirm' boliye."
           message=jarvisReply
           jarvisStatus="Feedback reply preview • one final confirmation required"
          }
