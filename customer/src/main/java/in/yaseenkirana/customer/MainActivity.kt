@@ -1795,7 +1795,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (categories.isNotEmpty()) {
                     val selectedRow = categories.firstOrNull { it.id == selectedCategory }
                     val categoryParentId = selectedRow?.parentId ?: selectedRow?.id
-                    val visibleCategories = if (selectedCategory == null) categories.filter { it.parentId == null }
+                    // Show every active category on Home, including child categories, so the
+                    // full catalogue is discoverable without requiring a parent tap.
+                    val visibleCategories = if (selectedCategory == null) categories
                         else categories.filter { it.parentId == categoryParentId }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1804,18 +1806,19 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             else TextButton(onClick = { selectedCategory = null; info = "All categories and products" }) { Text("View all") }
                         }
                     }
-                    visibleCategories.chunked(4).forEach { categoryRow ->
+                    visibleCategories.chunked(2).forEach { categoryRow ->
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 categoryRow.forEachIndexed { categoryIndex, c ->
                                     AnimatedVisibility(
+                                        modifier = Modifier.weight(1f),
                                         visible = true,
                                         enter = fadeIn(animationSpec = tween(220, delayMillis = categoryIndex * 35)) +
                                             slideInVertically(initialOffsetY = { it / 10 }, animationSpec = tween(220, delayMillis = categoryIndex * 35)),
                                         label = "customer-category-enter"
                                     ) {
                                     StorePremiumSurface(
-                                        modifier = Modifier.weight(1f).clickable {
+                                        modifier = Modifier.fillMaxWidth().clickable {
                                             selectedCategory = c.id
                                             activeTab = 0
                                             wishlistOnly = false
@@ -1857,7 +1860,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     }
                                     }
                                 }
-                                repeat(4 - categoryRow.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(2 - categoryRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
