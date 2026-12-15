@@ -1297,7 +1297,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 item { Text("My Orders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
                 item {
                     if (customerMobile.filter(Char::isDigit).length == 10) {
-                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("Orders linked to this device", fontWeight = FontWeight.SemiBold)
