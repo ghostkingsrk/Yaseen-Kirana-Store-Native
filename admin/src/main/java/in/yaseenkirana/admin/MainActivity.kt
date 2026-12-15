@@ -973,7 +973,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     if(adminDataLoading)LinearProgressIndicator(Modifier.fillMaxWidth())
     LazyRow(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(adminTabs.drop(5)){t->FilterChip(selected=tab==t,onClick={tab=t;if(t=="Inventory"||t=="Counter")session?.let{refreshAdminProducts(it)}},label={Text(t)})}}
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=2.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-     Text(if(activeDataFailures.isNotEmpty()) "$tab data adhura hai: ${activeDataFailures.joinToString()}. Retry karein." else message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=if(activeDataFailures.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,maxLines=2)
+     AnimatedContent(targetState=if(activeDataFailures.isNotEmpty()) "$tab data adhura hai: ${activeDataFailures.joinToString()}. Retry karein." else message,label="admin-action-feedback"){feedback->Text(feedback,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=if(activeDataFailures.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,maxLines=2)}
      if(activeDataFailures.isNotEmpty()||loadFailed)TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Retry $tab")}
     }
     Box(Modifier.weight(1f).fillMaxWidth()){
