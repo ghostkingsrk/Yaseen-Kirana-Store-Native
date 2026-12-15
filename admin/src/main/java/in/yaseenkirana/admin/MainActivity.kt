@@ -313,6 +313,10 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingOrderId by remember{mutableStateOf("")}
  var jarvisPendingOrderNumber by remember{mutableStateOf("")}
  var jarvisPendingOrderStatus by remember{mutableStateOf("")}
+ var jarvisPendingProductId by remember{mutableStateOf("")}
+ var jarvisPendingProductName by remember{mutableStateOf("")}
+ var jarvisPendingProductField by remember{mutableStateOf("")}
+ var jarvisPendingProductValue by remember{mutableStateOf("")}
  var jarvisRunOrderAction by remember{mutableStateOf<((JSONObject,String)->Unit)?>(null)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
@@ -669,6 +673,38 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_stock_edit_preview")
  }
 
+ fun saveJarvisProductChange(product:JSONObject,field:String,valueText:String,name:String){
+  val ss=session
+  val value=valueText.toDoubleOrNull()
+  if(ss==null||field !in setOf("price","stock_qty")||value==null||!value.isFinite()||value<0.0){
+   jarvisReply="Bhai, product update ke liye valid Admin session ya value nahi mili. Koi change save nahi hua."
+   jarvisStatus="Product update validation failed"
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_invalid")
+   return
+  }
+  scope.launch{
+   try{
+    val id=product.optString("id")
+    val saved=withContext(Dispatchers.IO){JSONArray(api.adminPatch("store_products",id,JSONObject().put(field,value),ss))}
+    val row=saved.optJSONObject(0)?:throw IOException("Server ne updated product return nahi kiya.")
+    if(kotlin.math.abs(row.optDouble(field)-value)>0.0001)throw IOException("Database read-back value match nahi hui.")
+    products=products.map{if(it.optString("id")==id)JSONObject(row.toString()) else it}
+    if(field=="stock_qty"&&product.optDouble("stock_qty",0.0)<=0.0&&value>0.0&&product.optBoolean("is_available",true)){
+     val sent=runCatching{withContext(Dispatchers.IO){api.notifyRestockAlerts(id,ss).optInt("sent",0)}}.getOrDefault(-1)
+     message=if(sent>0)name+" stock updated and "+sent+" restock alerts sent." else if(sent<0)name+" stock updated; restock alert delivery could not be confirmed." else name+" stock updated and verified."
+    }else message=name+" "+(if(field=="price")"price" else "stock")+" updated and database verified."
+    tab="Products"
+    jarvisReply="Ho gaya bhai. "+name+" ka "+(if(field=="price")"rate ₹"+String.format(Locale.US,"%.2f",value) else "stock "+value)+" database mein save aur verify ho gaya."
+    jarvisStatus="Product update saved • database verified"
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_saved")
+    loadAll(ss)
+   }catch(e:Exception){
+    jarvisReply="Bhai, "+name+" ka update verify nahi hua: "+(e.message?:"unknown error")+". Main ise successful nahi bataunga."
+    jarvisStatus="Product update failed or unverified"
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_failed")
+   }
+  }
+ }
  // Voice command router: read-only store insights and refill suggestions use only currently loaded Supabase data.
  // Any consequential stock/price/billing change still opens a preview and requires the admin's manual confirmation.
  fun answerJarvis(question:String){
@@ -751,7 +787,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     newStock.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SHAHRUKH BHAI, stock zero ya positive valid quantity honi chahiye."
     matches.isEmpty()->reply="SHAHRUKH BHAI, product match nahi hua. Product ka naam aur naya stock clearly boliye."
     matches.size>1->reply="SHAHRUKH BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
-    else->{openJarvisProductStockEditor(matches.first().first,newStock);reply=jarvisReply}
+    else->{
+     val p=matches.first().first
+     jarvisPendingActionType="product_update";jarvisPendingProductId=p.optString("id");jarvisPendingProductName=p.optString("name_en").ifBlank{p.optString("name_hi")};jarvisPendingProductField="stock_qty";jarvisPendingProductValue=newStock
+     jarvisAwaitingConfirmation=true
+     reply="Bhai, "+jarvisPendingProductName+" ka stock "+p.optDouble("stock_qty",0.0)+" se "+newStock+" "+p.optString("unit","unit")+" karna hai. Ek baar 'haan confirm' boliye. Cancel bolenge to kuch save nahi hoga."
+    }
    }
   }else if(priceChangeIntent){
    val newPrice=Regex("([0-9]+(?:[.,][0-9]{1,2})?)").find(q)?.groupValues?.get(1)?.replace(",",".")
@@ -768,7 +809,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     newPrice.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}!=true->reply="SHAHRUKH BHAI, valid rate boliye."
     matches.isEmpty()->reply="SHAHRUKH BHAI, product match nahi hua. Product ka naam aur naya rate saaf boliye."
     matches.size>1->reply="SHAHRUKH BHAI, multiple products match hue: "+matches.take(4).joinToString(", "){it.first.optString("name_en").ifBlank{it.first.optString("name_hi")}}+". Exact product ka naam boliye."
-    else->{openJarvisProductPriceEditor(matches.first().first,newPrice);reply=jarvisReply}
+    else->{
+     val p=matches.first().first
+     jarvisPendingActionType="product_update";jarvisPendingProductId=p.optString("id");jarvisPendingProductName=p.optString("name_en").ifBlank{p.optString("name_hi")};jarvisPendingProductField="price";jarvisPendingProductValue=newPrice
+     jarvisAwaitingConfirmation=true
+     reply="Bhai, "+jarvisPendingProductName+" ka rate ₹"+p.optDouble("price",0.0)+" se ₹"+newPrice+" karna hai. Ek baar 'haan confirm' boliye. Cancel bolenge to kuch save nahi hoga."
+    }
    }
   }else if(dailyBriefingIntent){
    val zone=java.time.ZoneId.of("Asia/Kolkata")
@@ -985,6 +1031,21 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        if(jarvisPendingActionType=="feedback_reply"){
         jarvisAwaitingConfirmation=false
         saveJarvisFeedbackReply(jarvisPendingFeedbackId,jarvisPendingFeedbackReply,jarvisPendingFeedbackCustomer)
+       }else if(jarvisPendingActionType=="product_update"){
+        val target=products.firstOrNull{it.optString("id")==jarvisPendingProductId}
+        if(target==null){
+         jarvisAwaitingConfirmation=false
+         jarvisPendingActionType="cashbook";jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
+         jarvisReply="Bhai, product ab loaded list mein nahi mila. Koi update nahi hua; Products refresh karke dobara boliye."
+         jarvisStatus="Product target missing • no action performed"
+        }else{
+         val field=jarvisPendingProductField
+         val value=jarvisPendingProductValue
+         val name=jarvisPendingProductName
+         jarvisAwaitingConfirmation=false
+         jarvisPendingActionType="cashbook";jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
+         saveJarvisProductChange(target,field,value,name)
+        }
        }else if(jarvisPendingActionType=="order_status"){
         val targetOrder=orders.firstOrNull{it.optString("id")==jarvisPendingOrderId}
         if(targetOrder==null){
