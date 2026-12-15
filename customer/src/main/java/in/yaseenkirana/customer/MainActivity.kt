@@ -1251,7 +1251,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 item { Text(if (cartLines.isEmpty()) "Your selected items will appear here." else "${cartLines.size} product line(s) in your basket", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (cartLines.isEmpty()) item { Text("Cart abhi khaali hai. Home se products add karein.") }
                 items(cartLines, key = { it.key }) { line ->
-                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)) {
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(if (line.product.nameHi.isNotBlank()) line.product.nameHi else line.product.nameEn, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
@@ -1274,7 +1274,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (cartLines.isNotEmpty()) {
                     if (claimedOffer != null) item { Text("Claimed offer: ${claimedOffer.title} • Reward price ${money.format(claimedOffer.rewardPrice)}", color = MaterialTheme.colorScheme.primary) }
                     item {
-                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("Order total", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(money.format(payableCartTotal), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -2360,10 +2360,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             title = { Text("Complete your order", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
+                    StoreGlassSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                        shape = RoundedCornerShape(20.dp)
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Your details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -2542,10 +2541,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             OutlinedTextField(packingNote, { if (it.length <= 300) packingNote = it }, Modifier.fillMaxWidth(), label = { Text("Packing note (optional)") }, supportingText = { Text(packingNote.length.toString() + "/300") }, minLines = 1)
                         }
                     }
-                    Surface(
+                    StoreGlassSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                        shape = RoundedCornerShape(20.dp)
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Payment method", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
