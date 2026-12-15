@@ -319,6 +319,12 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingComplaintId by remember{mutableStateOf("")}
  var jarvisPendingComplaintNumber by remember{mutableStateOf("")}
  var jarvisPendingComplaintStatus by remember{mutableStateOf("")}
+ var jarvisPendingReviewId by remember{mutableStateOf("")}
+ var jarvisPendingReviewCustomer by remember{mutableStateOf("")}
+ var jarvisPendingReviewStatus by remember{mutableStateOf("")}
+ var jarvisPendingFeedbackStatusId by remember{mutableStateOf("")}
+ var jarvisPendingFeedbackStatusCustomer by remember{mutableStateOf("")}
+ var jarvisPendingFeedbackStatus by remember{mutableStateOf("")}
  var jarvisPendingProductId by remember{mutableStateOf("")}
  var jarvisPendingProductName by remember{mutableStateOf("")}
  var jarvisPendingProductField by remember{mutableStateOf("")}
@@ -747,6 +753,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val complaintActionStatus=when{listOf("resolve","resolved","solved","niptara","hal").any{q.contains(it)}->"resolved";listOf("reject","rejected","decline","asvikar").any{q.contains(it)}->"rejected";listOf("under review","reviewing"," जांच","jaanch"," जांच mein").any{q.contains(it)}->"under_review";else->""}
   val complaintActionNumber=Regex("(?:complaint|shikayat)\\s*(?:number|no|#)?\\s*(\\d{1,12})").find(q)?.groupValues?.get(1)
   val complaintActionIntent=complaintIntent&&complaintActionStatus.isNotBlank()
+  val reviewActionStatus=when{listOf("approve","approved","manzoor","publish").any{q.contains(it)}->"approved";listOf("reject","rejected","decline","asvikar").any{q.contains(it)}->"rejected";else->""}
+  val reviewActionIntent=reviewIntent&&reviewActionStatus.isNotBlank()
+  val feedbackActionStatus=when{q.contains("resolve")||q.contains("resolved")||q.contains("hal")||q.contains("niptara")->"resolved";q.contains("reviewed")||q.contains("mark reviewed")||q.contains("seen")||q.contains("dekh liya")->"reviewed";else->""}
+  val feedbackActionIntent=q.contains("feedback")&&feedbackActionStatus.isNotBlank()
   val offerIntent=q.contains("offer")||q.contains("discount")||q.contains("chhoot")
   val categoryIntent=q.contains("category")||q.contains("categories")||q.contains("subcategory")||q.contains("sub category")
   val shopStatusIntent=(q.contains("shop")||q.contains("dukan")||q.contains("dukaan"))&&(q.contains("open")||q.contains("khuli")||q.contains("band")||q.contains("close"))
@@ -938,6 +948,40 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     }
     else->{val o=orderMatches.first();"SHAHRUKH BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
    }
+  }else if(reviewActionIntent){
+   val actionTerms=terms.filterNot{it in setOf("approve","approved","manzoor","publish","reject","rejected","decline","asvikar","review","reviews","rating","ratings","product","please","kar","karo","do","kardo","ko","ka","ki","ke","the","for","is","this")}
+   val scored=reviews.mapNotNull{row->
+    val product=products.firstOrNull{it.optString("id")==row.optString("product_id")}
+    val searchable=(row.optString("customer_name")+" "+row.optString("customer_mobile")+" "+product?.optString("name_en").orEmpty()+" "+product?.optString("name_hi").orEmpty()).lowercase(Locale.ROOT)
+    val score=actionTerms.count{searchable.contains(it)}
+    if(score>0)row to score else null
+   }.sortedByDescending{it.second}
+   val best=scored.firstOrNull()?.second?:0
+   val matches=scored.filter{it.second==best}
+   if(actionTerms.isEmpty()||matches.size!=1)reply=if(matches.isEmpty())"Bhai, review ko identify karne ke liye customer ya product ka exact naam boliye. Koi change nahi hua." else "Bhai, multiple reviews match hue. Customer ya product ka aur exact naam boliye. Koi change nahi hua."
+   else{
+    val target=matches.single().first
+    val current=target.optString("status").lowercase(Locale.ROOT)
+    if(current==reviewActionStatus)reply="Review pehle se "+reviewActionStatus+" hai. Koi duplicate update nahi kiya."
+    else{jarvisPendingActionType="review_status";jarvisPendingReviewId=target.optString("id");jarvisPendingReviewCustomer=target.optString("customer_name").ifBlank{"Customer"};jarvisPendingReviewStatus=reviewActionStatus;jarvisAwaitingConfirmation=true;reply="Bhai, "+jarvisPendingReviewCustomer+" ka "+target.optInt("rating")+" star review '"+target.optString("review_text").take(100)+"' ko "+reviewActionStatus.uppercase(Locale.ROOT)+" karna hai? Ek baar haan confirm boliye."}
+   }
+  }else if(feedbackActionIntent){
+   val actionTerms=terms.filterNot{it in setOf("feedback","resolve","resolved","reviewed","mark","seen","dekh","liya","hal","niptara","please","kar","karo","do","kardo","ko","ka","ki","ke","the","for","is","this")}
+   val scored=customerFeedback.mapNotNull{row->
+    val searchable=(row.optString("customer_name")+" "+row.optString("customer_mobile")).lowercase(Locale.ROOT)
+    val score=actionTerms.count{searchable.contains(it)}
+    if(score>0)row to score else null
+   }.sortedByDescending{it.second}
+   val best=scored.firstOrNull()?.second?:0
+   val matches=scored.filter{it.second==best}
+   if(actionTerms.isEmpty()||matches.size!=1)reply=if(matches.isEmpty())"Bhai, feedback ko identify karne ke liye customer ka exact naam ya mobile digits boliye. Koi change nahi hua." else "Bhai, multiple feedback match hue. Customer ka naam ya mobile aur clear boliye. Koi change nahi hua."
+   else{
+    val target=matches.single().first
+    val current=target.optString("status").lowercase(Locale.ROOT)
+    if(current==feedbackActionStatus)reply="Customer feedback pehle se "+feedbackActionStatus+" hai. Koi duplicate update nahi kiya."
+    else if(current=="resolved")reply="Ye feedback pehle hi resolved hai. Voice se dobara status change nahi kiya."
+    else{jarvisPendingActionType="feedback_status";jarvisPendingFeedbackStatusId=target.optString("id");jarvisPendingFeedbackStatusCustomer=target.optString("customer_name").ifBlank{"Customer"};jarvisPendingFeedbackStatus=feedbackActionStatus;jarvisAwaitingConfirmation=true;reply="Bhai, "+jarvisPendingFeedbackStatusCustomer+" ka feedback '"+target.optString("message").take(100)+"' ko "+feedbackActionStatus.uppercase(Locale.ROOT)+" mark karna hai? Ek baar haan confirm boliye."}
+   }
   }else if(reviewIntent){
    val approvedReviews=reviews.count{it.optString("status").equals("approved",true)}
    val rejectedReviews=reviews.count{it.optString("status").equals("rejected",true)}
@@ -1071,15 +1115,24 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""
        jarvisPendingActionType="cashbook";jarvisPendingFeedbackId="";jarvisPendingFeedbackCustomer="";jarvisPendingFeedbackMessage="";jarvisPendingFeedbackReply=""
        jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus=""
-       jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus=""
+       jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus=""
        jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
       }
       confirmIntent->{
-       if(jarvisPendingActionType=="feedback_reply"){
-       if(jarvisPendingActionType=="complaint_status"){
+       if(jarvisPendingActionType=="review_status"||jarvisPendingActionType=="feedback_status"){
+        val isReview=jarvisPendingActionType=="review_status"
+        val id=if(isReview)jarvisPendingReviewId else jarvisPendingFeedbackStatusId
+        val desired=if(isReview)jarvisPendingReviewStatus else jarvisPendingFeedbackStatus
+        val customer=if(isReview)jarvisPendingReviewCustomer else jarvisPendingFeedbackStatusCustomer
+        val table=if(isReview)"store_product_reviews" else "store_customer_feedback"
+        val allowed=if(isReview)setOf("approved","rejected") else setOf("reviewed","resolved")
+        val exists=if(isReview)reviews.any{it.optString("id")==id} else customerFeedback.any{it.optString("id")==id}
+        if(!exists||desired !in allowed){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Bhai, target ya status ab valid nahi hai. Koi update nahi hua; section refresh karke dobara boliye.";jarvisStatus="Review/feedback target invalid • no action"}
+        else{jarvisCashbookSaving=true;jarvisReply=customer+" ka status save aur verify kar raha hoon.";jarvisStatus="Review/feedback update saving…";scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch(table,id,JSONObject().put("status",desired).put("updated_at",java.time.Instant.now().toString()),ss);val verify=api.adminTable(table,"id,status",ss,"&id=eq.$id&limit=1");val row=verify.optJSONObject(0)?:throw IOException("Exact record read-back missing.");if(row.optString("status")!=desired)throw IOException("Saved status did not match requested status.")};if(isReview)reviews=reviews.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it}else customerFeedback=customerFeedback.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it};tab=if(isReview)"Reviews" else "Feedback";jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus="";jarvisReply="Ji, "+customer+" ka status "+desired+" save aur verify ho gaya.";jarvisStatus="Review/feedback update verified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_review_feedback_saved")}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, update verify nahi hua: "+(e.message?:"error")+". Section check karein; success confirm nahi kar raha.";jarvisStatus="Review/feedback update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+       }else if(jarvisPendingActionType=="complaint_status"){
         val id=jarvisPendingComplaintId;val number=jarvisPendingComplaintNumber;val desired=jarvisPendingComplaintStatus;val target=complaints.firstOrNull{it.optString("id")==id}
         if(target==null||target.optString("status").lowercase(Locale.ROOT) in setOf("resolved","rejected")){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisReply="Bhai, complaint target missing ya already closed hai. Koi update nahi kiya; Complaints refresh karein.";jarvisStatus="Complaint target changed • no action"}
         else{jarvisCashbookSaving=true;jarvisReply="Complaint #"+number+" update karke database se verify kar raha hoon.";jarvisStatus="Complaint status saving…";scope.launch{try{val active=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminUpdateComplaint(id,desired,target.optString("admin_note"),active)};val refreshed=withContext(Dispatchers.IO){api.adminComplaints(active)};val saved=(0 until refreshed.length()).mapNotNull{refreshed.optJSONObject(it)}.firstOrNull{it.optString("id")==id};if(saved==null||saved.optString("status")!=desired)throw IOException("Complaint status exact read-back se verify nahi hua.");complaints=(0 until refreshed.length()).mapNotNull{refreshed.optJSONObject(it)};tab="Complaints";jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisReply="Ji, complaint #"+number+" ka status "+desired.replace("_"," ")+" save aur verify ho gaya.";jarvisStatus="Complaint update verified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_complaint_saved")}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, complaint #"+number+" ka update verify nahi hua: "+(e.message?:"error")+". Complaints section check karein; abhi success confirm nahi kar raha.";jarvisStatus="Complaint update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
