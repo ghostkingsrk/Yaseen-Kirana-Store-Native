@@ -1165,7 +1165,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
 
             5 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!initialNotificationTitle.isNullOrBlank() && !initialNotificationBody.isNullOrBlank()) item {
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(initialNotificationTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(initialNotificationBody, style = MaterialTheme.typography.bodyMedium)
@@ -1499,9 +1499,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 }
                                 if (complaintHistory.isEmpty() && !complaintHistoryLoading && !complaintHistoryError) Text("Is order par abhi complaint nahi hai.", style = MaterialTheme.typography.bodySmall)
                                 complaintHistory.forEach { complaint ->
-                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+                                    StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("Complaint #" + complaint.optString("complaint_number") + " • " + complaint.optString("item_name"), fontWeight = FontWeight.Bold)
+                                            Text("Complaint # + complaint.optString("complaint_number") + " • " + complaint.optString("item_name"), fontWeight = FontWeight.Bold)
                                             Text("Status: " + complaint.optString("status").replace("_", " "))
                                             Text(complaint.optString("description"))
                                             if (complaint.optString("admin_note").isNotBlank()) Text("Admin reply: " + complaint.optString("admin_note"))
@@ -1784,7 +1784,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (offers.isNotEmpty()) item {
                     Text("Active Offer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     offers.take(1).forEach { offer ->
-                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) { Column(Modifier.padding(14.dp)) {
+                        StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) { Column(Modifier.padding(14.dp)) {
                             Text(offer.title, fontWeight = FontWeight.Bold)
                             offer.description?.let { Text(it) }
                             Text("Minimum cart: ${money.format(offer.minimumOrder)} • Reward: ${money.format(offer.rewardPrice)}")
@@ -2105,10 +2105,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (!loading && filtered.isEmpty()) item { Text("Koi product nahi mila. Search badal kar dekhein.") }
                 item {
                     if (siteTheme.optBoolean("homeIntroEnabled", true)) {
-                        ElevatedCard(
+                        StorePremiumSurface(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                            shape = RoundedCornerShape(22.dp)
                         ) {
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text(
@@ -2190,10 +2189,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text("CURRENT PRICE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer); Text(money.format(effectivePrice(detail)) + " / " + effectiveLabel(detail), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) } }
                     if (detailOptions.isNotEmpty() || productPricing[detail.id]?.customWeightEnabled == true) {
-                        Card(
+                        StorePremiumSurface(
                             Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            shape = RoundedCornerShape(20.dp)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -2256,10 +2254,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         val validRatings = detailReviews.mapNotNull { review ->
                             review.optInt("rating", 0).takeIf { it in 1..5 }
                         }
-                        Card(
+                        StoreGlassSurface(
                             Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            shape = RoundedCornerShape(20.dp)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Customer reviews", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
