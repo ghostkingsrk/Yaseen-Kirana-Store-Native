@@ -873,6 +873,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     (number!=null&&orderNo.contains(number))||(number==null&&terms.any{it.length>2&&customer.contains(it)})
    }
    val requestedOrderStatus=when{
+    listOf("out for delivery","dispatch","deliver bhejo","delivery ke liye bhejo","ravaana").any{q.contains(it)}->"out_for_delivery"
+    listOf("processing","prepare","prepared","packing start","taiyar karo","taiyar kar do").any{q.contains(it)}->"processing"
     listOf("accept","accepted","approve","manzoor","स्वीकार","मंजूर").any{q.contains(it)}->"accepted"
     listOf("cancel","cancelled","canceled","radd","रद्द").any{q.contains(it)}->"cancelled"
     else->""
@@ -889,15 +891,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      val current=o.optString("order_status").lowercase(Locale.ROOT)
      val canAccept=current in setOf("pending","received","placed","new")
      val canCancel=current !in setOf("completed","cancelled","canceled","rejected")
-     if((requestedOrderStatus=="accepted"&&!canAccept)||(requestedOrderStatus=="cancelled"&&!canCancel)){
-      "Bhai, order #"+o.optString("order_number")+" ka current status "+current+" hai. Is status se "+requestedOrderStatus+" karna allowed nahi; koi change nahi hua."
+     val canProcess=current in setOf("accepted","processing")
+     val canDispatch=current=="processing"&&o.optString("order_type")=="home_delivery"&&!o.isNull("packing_verified_at")
+     val allowed=when(requestedOrderStatus){"accepted"->canAccept;"cancelled"->canCancel;"processing"->canProcess;"out_for_delivery"->canDispatch;else->false}
+     if(!allowed){
+      "Bhai, order #"+o.optString("order_number")+" ka current status "+current+" hai. "+(if(requestedOrderStatus=="out_for_delivery")"Home delivery ko dispatch karne se pehle complete packing verification zaroori hai." else "Is status se "+requestedOrderStatus.replace("_"," ")+" karna allowed nahi.")+" Koi change nahi hua."
      }else{
       jarvisPendingActionType="order_status"
       jarvisPendingOrderId=o.optString("id")
       jarvisPendingOrderNumber=o.optString("order_number")
       jarvisPendingOrderStatus=requestedOrderStatus
       jarvisAwaitingConfirmation=true
-      "Bhai, order #"+o.optString("order_number")+" • "+o.optString("customer_name").ifBlank{"customer"}+" • ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Is order ko "+(if(requestedOrderStatus=="accepted")"ACCEPT" else "CANCEL")+" karna hai? Ek baar 'haan confirm' boliye. Cancel bolenge to kuch change nahi hoga."
+      "Bhai, order #"+o.optString("order_number")+" • "+o.optString("customer_name").ifBlank{"customer"}+" • ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Is order ko "+requestedOrderStatus.replace("_"," ").uppercase(Locale.ROOT)+" karna hai? Ek baar 'haan confirm' boliye. Cancel bolenge to kuch change nahi hoga."
      }
     }
     else->{val o=orderMatches.first();"SHAHRUKH BHAI, order #"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ka status "+o.optString("order_status").ifBlank{"unknown"}+" hai. Total ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+". Order type: "+o.optString("order_type").ifBlank{"not specified"}+"."}
