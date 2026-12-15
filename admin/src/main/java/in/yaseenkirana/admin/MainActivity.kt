@@ -1090,7 +1090,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         listOf(p.optString("name_en"), p.optString("name_hi"), p.optString("sku"), p.optString("search_keywords")).any { field -> field.contains(term, true) }
        }
       }) { p ->
-       ElevatedCard(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
+       ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
          Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(12.dp), verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
           if (p.optString("image_url").isNotBlank() && p.optString("image_url") != "null") {
@@ -1126,7 +1126,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      "Categories"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
       item{Button(onClick={newCategoryEn="";newCategoryHi="";newCategorySlug="";newCategoryParentId="";newCategoryDescriptionHi="";newCategoryDescriptionEn="";showAddCategory=true},modifier=Modifier.fillMaxWidth()){Text("＋ Add Category / Subcategory")};Text("Main category aur uske neeche subcategory banayein. Change storefront order with arrows.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       items(categories.sortedBy { it.optInt("sort_order") }) { row ->
-       ElevatedCard(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
+       ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.elevatedCardElevation(defaultElevation=2.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
          Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
