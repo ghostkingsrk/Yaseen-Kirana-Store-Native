@@ -1782,7 +1782,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   OutlinedTextField(packingBagCount,{packingBagCount=it.filter(Char::isDigit).take(4)},modifier=Modifier.fillMaxWidth(),label={Text("Theli / katte ki ginti")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
   OutlinedTextField(packingNote,{packingNote=it.take(300)},modifier=Modifier.fillMaxWidth(),label={Text("Packing note (optional)")},singleLine=false,minLines=2)
   val packedCount=packLines.let{arr->(0 until arr.length()).count{idx->val line=arr.optJSONObject(idx)?:JSONObject();packingDraft[line.optString("id")]==true}}
-  Text("Packing progress: $packedCount / ${packLines.length()} items",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold)
+  Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){Text("Packing progress:",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold);AnimatedContent(targetState=packedCount,label="order-packing-progress-count"){count->Text("$count / ${packLines.length()} items",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}
   Button(enabled=!busy&&packLines.length()>0,onClick={
    val bags=packingBagCount.toIntOrNull()?:0
    if(bags !in 0..1000){message="Theli/katte ki ginti 0 se 1000 ke beech dalein."}else{
