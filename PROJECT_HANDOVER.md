@@ -455,3 +455,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Keep JARVIS paused while animation work is the active priority.
 - Keep product upload workflow unchanged: ordinary image selection and the existing Save action; no required 3D asset upload.
 - Continue visible but lightweight animation polish across Customer Website, Customer APK, and Admin APK. Preserve reduced-motion support and all business logic. Verify each source change with its relevant CI workflow before release claims.
+
+
+## 2026-12-15 professional polishing phase
+- Polishing is organized into 5 implementation/verification steps: (1) Customer APK visual polish, (2) Admin APK visual polish, (3) Customer/Admin website consistency and responsive polish, (4) performance/accessibility/reduced-motion review, and (5) regression checks plus final signed release builds.
+- Step 1 started on native `main`: commit `2fcce4fcdfaaf7ef0abadb1b3819fe07c1d9502b` increases Customer APK category-card and product-card visual depth through restrained rounded corners and elevated-card shadows. No product, stock, cart, pricing, checkout or navigation logic changed.
+- Native Build run `49459265150` was triggered for this commit and must pass all release/signature/package/Firebase/artifact checks before the change is called build-verified.
+- Website card-depth polish commit `67c5ab01a3e9dee2c1e7cc40a3c0bf12a57a8e52` passed Website CI run `49458548356`.
+- Physical-device UI testing and live website visual QA remain pending; do not claim them based on CI.
