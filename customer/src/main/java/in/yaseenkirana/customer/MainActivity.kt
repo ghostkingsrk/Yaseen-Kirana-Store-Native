@@ -2034,11 +2034,19 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 }, modifier = Modifier.fillMaxWidth()) { Text(if (stockAlertBusyProductId == p.id) "Saving request…" else "Notify me when back in stock") }
                                 stockAlertMessages[p.id]?.let { Text(it, color = if (it.startsWith("✓")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                OutlinedButton(onClick = { selectedProductDetail = p }, modifier = Modifier.weight(1f)) { Text("View details") }
-                                OutlinedButton(onClick = {
-                                    wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
-                                }, modifier = Modifier.weight(1f)) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                OutlinedButton(
+                                    onClick = { selectedProductDetail = p },
+                                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) { Text("View details", maxLines = 1) }
+                                OutlinedButton(
+                                    onClick = {
+                                        wishlistIds = if (p.id in wishlistIds) wishlistIds - p.id else wishlistIds + p.id
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save", maxLines = 1) }
                             }
                             val cardCartKey = cartKey(p.id)
                             val cardCartQty = cart[cardCartKey] ?: 0
@@ -2056,7 +2064,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                             if (cardCartQty <= 1) cart.remove(cardCartKey)
                                             else cart[cardCartKey] = cardCartQty - 1
                                         },
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                        shape = RoundedCornerShape(14.dp)
                                     ) { Text("−", style = MaterialTheme.typography.titleLarge) }
                                     AnimatedContent(targetState = cardCartQty, label = "product-card-quantity") { quantity ->
                                         Text(
@@ -2070,15 +2079,18 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     Button(
                                         onClick = { addProductToCart(p.id, cardCartKey, 1) },
                                         enabled = cardCanAdd,
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("+") }
+                                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) { Text("+", style = MaterialTheme.typography.titleLarge) }
                                 }
                             } else {
                                 Button(
                                     onClick = { addProductToCart(p.id, cardCartKey, 1) },
                                     enabled = cardCanAdd,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Add to cart") }
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 5.dp)
+                                ) { Text("Add to cart", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                             }
                             }
                         }
