@@ -2128,7 +2128,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             title = { Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn) },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!detail.imageUrl.isNullOrBlank()) AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    if (!detail.imageUrl.isNullOrBlank()) AnimatedVisibility(visible = true, enter = fadeIn(animationSpec = tween(280)) + slideInVertically(initialOffsetY = { it / 8 }, animationSpec = tween(280))) { AsyncImage(model = detail.imageUrl, contentDescription = detail.nameHi, modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("View Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
