@@ -290,6 +290,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=null){
  val context=LocalContext.current;
+ val storeMotion=LocalStoreMotion.current
  val jarvisPrefs=remember(context){context.getSharedPreferences("jarvis_settings",android.content.Context.MODE_PRIVATE)}
  var jarvisEnabled by remember(jarvisPrefs){mutableStateOf(jarvisPrefs.getBoolean("enabled_v1",false))}
  var jarvisTranscript by remember{mutableStateOf("")}
@@ -982,7 +983,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      if(activeDataFailures.isNotEmpty()||loadFailed)TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Retry $tab")}
     }
     Box(Modifier.weight(1f).fillMaxWidth()){
-    AnimatedContent(targetState = tab, transitionSpec = { (slideInHorizontally(initialOffsetX = { it / 7 }, animationSpec = tween(260)) + fadeIn(animationSpec = tween(220))) togetherWith (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween(180)) + fadeOut(animationSpec = tween(160))) }, label = "admin-main-screen-transition") { currentTab ->
+    AnimatedContent(targetState = tab, transitionSpec = { if (storeMotion.reducedMotion) fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0)) else (slideInHorizontally(initialOffsetX = { it / 7 }, animationSpec = tween(storeMotion.entranceDurationMs)) + fadeIn(animationSpec = tween(storeMotion.entranceDurationMs))) togetherWith (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1))) + fadeOut(animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1)))) }, label = "admin-main-screen-transition") { currentTab ->
      when(currentTab){
      "Dashboard"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
       item{StoreGlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("YASEEN KIRANA STORE",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Store overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Live snapshot from the latest loaded store data.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onPrimaryContainer)}}}

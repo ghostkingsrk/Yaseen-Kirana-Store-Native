@@ -280,6 +280,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: String? = null, initialProductId: String? = null, initialNotificationTitle: String? = null, initialNotificationBody: String? = null) {
     val context = LocalContext.current
+    val storeMotion = LocalStoreMotion.current
     val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
@@ -1160,7 +1161,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
         }
     ) { padding ->
-        AnimatedContent(targetState = activeTab, transitionSpec = { (slideInHorizontally(initialOffsetX = { it / 7 }, animationSpec = tween(260)) + fadeIn(animationSpec = tween(220))) togetherWith (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween(180)) + fadeOut(animationSpec = tween(160))) }, label = "customer-main-screen-transition") { screen ->
+        AnimatedContent(targetState = activeTab, transitionSpec = { if (storeMotion.reducedMotion) fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0)) else (slideInHorizontally(initialOffsetX = { it / 7 }, animationSpec = tween(storeMotion.entranceDurationMs)) + fadeIn(animationSpec = tween(storeMotion.entranceDurationMs))) togetherWith (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1))) + fadeOut(animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1)))) }, label = "customer-main-screen-transition") { screen ->
         when (screen) {
 
             5 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
