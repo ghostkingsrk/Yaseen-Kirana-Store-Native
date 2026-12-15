@@ -882,9 +882,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
    jarvisLastHandled=jarvisTranscript
    if(jarvisEnabled){
-    val spoken=jarvisTranscript.lowercase(Locale.ROOT)
-    val confirmIntent=listOf("haan","ha","हाँ","हां","yes","confirm","पुष्टि","sahi hai","सही है","bilkul","बिल्कुल","ठीक है","kar do","कर दो","entry kar do","save kar do").any{spoken.contains(it)}
-    val cancelIntent=listOf("nahi","नहीं","नही","cancel","रद्द","mat karo","मत करो","rehne do","रहने दो","galat hai","गलत है").any{spoken.contains(it)}
+    val spoken=jarvisTranscript.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}\\s]")," ").trim()
+    val spokenTokens=spoken.split(Regex("\\s+")).filter{it.isNotBlank()}.toSet()
+    val confirmIntent=spokenTokens.any{it in setOf("haan","ha","हाँ","हां","yes","confirm","पुष्टि","bilkul","बिल्कुल")}||listOf("sahi hai","सही है","ठीक है","kar do","कर दो","entry kar do","save kar do").any{spoken.contains(it)}
+    val cancelIntent=spokenTokens.any{it in setOf("nahi","नहीं","नही","cancel","रद्द")}||listOf("mat karo","मत करो","rehne do","रहने दो","galat hai","गलत है").any{spoken.contains(it)}
     val spokenAmount=Regex("([0-9]+(?:[.,][0-9]+)?)").find(spoken)?.groupValues?.get(1)?.replace(",",".")?.toDoubleOrNull()
     if(jarvisAwaitingConfirmation){
      when{
