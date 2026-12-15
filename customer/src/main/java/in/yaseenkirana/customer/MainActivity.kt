@@ -925,7 +925,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                     Text("Payment: " + bill.optString("payment_method").replace("_", " ").uppercase(Locale.ROOT) + " • " + bill.optString("payment_status", "pending").replace("_", " ").uppercase(Locale.ROOT))
                     if (billUpiQr != null) {
-                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("Scan & Pay via UPI", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Image(bitmap = billUpiQr.asImageBitmap(), contentDescription = "Dynamic UPI QR for exact order bill amount", modifier = Modifier.size(190.dp))
