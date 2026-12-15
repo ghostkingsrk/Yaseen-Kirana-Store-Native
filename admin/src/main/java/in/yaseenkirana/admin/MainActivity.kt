@@ -936,8 +936,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisCashbookPendingAmount=jarvisCashbookAmount
          jarvisCashbookPendingDescription=description
          jarvisAwaitingConfirmation=true
-         showJarvisCashbookConfirm=true
+         showJarvisCashbookConfirm=false
          jarvisReply="Bhai, ₹"+jarvisCashbookAmount+" "+(if(entryType=="income")"income" else "expense")+" • "+description+". Kya ye sahi hai? Sirf ek baar 'haan confirm' boliye."
+         message=jarvisReply
          jarvisStatus="One final voice confirmation required"
         }
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
