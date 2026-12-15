@@ -1204,7 +1204,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (customerNotifications.isEmpty() && customerMobile.length >= 10) item { Text("Naye order updates aur store notifications yahan dikhenge.") }
                 items(customerNotifications, key = { it.optString("id") }) { notification ->
                     val isRead = notification.optBoolean("is_read")
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(notification.optString("title", "Yaseen Kirana Store"), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
@@ -1581,7 +1581,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     val product = products.firstOrNull { it.id == row.productId }
                     val option = priceOptions[row.productId].orEmpty().firstOrNull { it.id == row.optionId }
                     val unitPrice = option?.price ?: product?.price ?: 0.0
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+                    ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(product?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Unavailable product", fontWeight = FontWeight.SemiBold)
@@ -1714,7 +1714,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Text("Offers & Highlights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(banners, key = { it.id }) { b ->
-                            ElevatedCard(Modifier.width(270.dp), shape = RoundedCornerShape(16.dp)) {
+                            ElevatedCard(Modifier.width(270.dp).animateContentSize(), shape = RoundedCornerShape(16.dp)) {
                                 Column {
                                     if (b.mobileImageUrl?.isNotBlank() == true || b.imageUrl.isNotBlank()) AsyncImage(model = b.mobileImageUrl ?: b.imageUrl, contentDescription = b.title, modifier = Modifier.fillMaxWidth().height(120.dp))
                                     Column(Modifier.padding(14.dp)) {
@@ -1753,7 +1753,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         if (campaignProducts.isNotEmpty()) {
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                                                 items(campaignProducts, key = { it.id }) { product ->
-                                                    ElevatedCard(Modifier.width(164.dp).clickable { selectedProductDetail = product }, shape = RoundedCornerShape(16.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)) {
+                                                    ElevatedCard(Modifier.width(164.dp).animateContentSize().clickable { selectedProductDetail = product }, shape = RoundedCornerShape(16.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)) {
                                                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                             if (!product.imageUrl.isNullOrBlank()) {
                                                                 AsyncImage(model = product.imageUrl, contentDescription = product.nameHi.ifBlank { product.nameEn }, modifier = Modifier.fillMaxWidth().height(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
