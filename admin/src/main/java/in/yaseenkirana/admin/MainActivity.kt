@@ -501,6 +501,63 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
  }
 
+ fun saveJarvisCashbookEntry(amount:String,description:String,entryType:String){
+  val value=amount.replace(",","").toDoubleOrNull()
+  if(value==null||!value.isFinite()||value<=0.0){
+   jarvisReply="SHAHRUKH BHAI, amount valid nahi hai. Entry save nahi hui."
+   jarvisStatus="Cashbook amount invalid"
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid")
+   return
+  }
+  val ss=session
+  if(ss==null){
+   jarvisReply="SHAHRUKH BHAI, Admin login session nahi mila. Cashbook entry save nahi hui."
+   jarvisStatus="Cashbook login required"
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_login")
+   return
+  }
+  if(jarvisCashbookSaving)return
+  val cleanDescription=description.trim().ifBlank{if(entryType=="income")"Cash received" else "General expense"}
+  val amountText=String.format(Locale.US,"%.2f",value)
+  jarvisCashbookSaving=true
+  jarvisReply="SHAHRUKH BHAI, ₹$amountText ki $cleanDescription entry Cashbook mein save kar raha hoon."
+  jarvisStatus="Cashbook entry saving…"
+  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saving")
+  scope.launch{
+   try{
+    val date=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
+    withContext(Dispatchers.IO){
+     val dayRows=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
+     if(dayRows.length()==0){
+      val previous=api.adminTable("store_cashbook_days","closing_cash",ss,"&business_date=lt.$date&closing_cash=not.is.null&order=business_date.desc&limit=1")
+      val carriedOpening=previous.optJSONObject(0)?.optDouble("closing_cash",0.0)?:0.0
+      api.adminInsert("store_cashbook_days",JSONObject().put("business_date",date).put("opening_cash",carriedOpening),ss)
+      val verifyDay=api.adminTable("store_cashbook_days","id",ss,"&business_date=eq.$date&limit=1")
+      if(verifyDay.length()==0)throw IOException("Aaj ka Cashbook day create verify nahi hua.")
+     }
+     val payload=JSONObject().put("business_date",date).put("entry_type",entryType).put("category",cleanDescription).put("description",cleanDescription).put("amount",value)
+     api.adminInsert("store_cashbook_entries",payload,ss)
+     val verifyRows=api.adminTable("store_cashbook_entries","id,business_date,entry_type,category,description,amount,created_at,is_voided",ss,"&business_date=eq.$date&entry_type=eq.$entryType&amount=eq.$amountText&is_voided=eq.false&order=created_at.desc&limit=30")
+     val verified=(0 until verifyRows.length()).mapNotNull{verifyRows.optJSONObject(it)}.firstOrNull{it.optString("description")==cleanDescription&&kotlin.math.abs(it.optDouble("amount",-1.0)-value)<0.005}
+     if(verified==null)throw IOException("Database mein entry insert hone ke baad verify nahi hui. Cashbook refresh karke check karein.")
+    }
+    showJarvisCashbookConfirm=false
+    jarvisCashbookPendingAmount=""
+    jarvisCashbookPendingDescription=""
+    jarvisReply="Ji SHAHRUKH BHAI, ₹$amountText ki $cleanDescription "+(if(entryType=="income")"income" else "expense")+" entry aaj ke Cashbook mein save aur verify ho gayi."
+    jarvisStatus="Cashbook entry saved and verified"
+    message=jarvisReply
+    tab="Cashbook"
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saved")
+   }catch(e:Exception){
+    jarvisReply="SHAHRUKH BHAI, Cashbook entry save confirm nahi hui: "+(e.message?:"error")+". Dobara bolne se pehle Cashbook check kar lein."
+    jarvisStatus="Cashbook save failed • verify manually"
+    message=jarvisReply
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")
+   }finally{jarvisCashbookSaving=false}
+  }
+ }
+
  fun openJarvisProductPriceEditor(p:JSONObject,newPrice:String){
   selectedProductImageUri=null
   editProduct=p
@@ -825,7 +882,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     when{
      jarvisCashbookPendingAmount.isNotBlank()&&expenseIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription,"expense");jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
      jarvisCashbookPendingAmount.isNotBlank()&&incomeIntent->{prepareJarvisCashbookExpense(jarvisCashbookPendingAmount,jarvisCashbookPendingDescription,"income");jarvisCashbookPendingAmount="";jarvisCashbookPendingDescription=""}
-     cashbookIntent&&amountMatch!=null&&(expenseIntent||listOf("entry karo","entry kar do","entry karna","likh do","likh dena","darj karo","record karo").any{spoken.contains(it)})->{val desc=spoken.substring(amountMatch.range.last+1).replace(Regex("\\b(rupees?|rupaye|rs|cashbook|cash book|hisab|kitab|mein|me|entry|karo|kar|karna|karni|kar do|kar dena|hai|ka|ki|kharcha|kharch|expense|purchase|kharida|diya|paid|bill|aaya)\\b")," ").trim();prepareJarvisCashbookExpense(amountMatch.value,desc,"expense")}
+     cashbookIntent&&amountMatch!=null&&(expenseIntent||incomeIntent||listOf("entry karo","entry kar do","entry karna","entry kar dena","likh do","likh dena","darj karo","record karo","add karo","jod do").any{spoken.contains(it)})->{val desc=spoken.substring(amountMatch.range.last+1).replace(Regex("\\b(rupees?|rupaye|rs|cashbook|cash book|khata|hisab|hisaab|kitab|mein|me|entry|karo|kar|karna|karni|kar do|kar dena|hai|ka|ki|kharcha|kharch|expense|purchase|kharida|diya|paid|bill|aaya|jama|income|add|jod)\\b")," ").trim();saveJarvisCashbookEntry(amountMatch.value,desc,if(incomeIntent)"income" else "expense")}
      cashbookIntent&&amountMatch!=null->{jarvisCashbookPendingAmount=amountMatch.value;jarvisCashbookPendingDescription=spoken.substring(amountMatch.range.last+1).trim();jarvisReply="SHAHRUKH BHAI, ₹${amountMatch.value} ki entry kis type ki hai—kharcha ya income? Mic dabakar bataiye.";jarvisStatus="Cashbook entry type clarification required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_type")}
      cashbookIntent->{jarvisReply="SHAHRUKH BHAI, amount aur entry type boliye. Jaise: cashbook mein 1500 rupaye shakkar ka kharcha.";jarvisStatus="Cashbook details required";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_ask_amount")}
      else->{val billIntent=listOf("bill bana","bill banao","counter bill","billing karo","jod do","add to bill").any{jarvisTranscript.contains(it,true)}||Regex("[0-9]+(?:[.,][0-9]+)?\\s*(?:kg|kilo|gram|g|piece|pcs|packet)?\\s+").containsMatchIn(spoken);if(billIntent)prepareJarvisCounterBill(jarvisTranscript) else answerJarvis(jarvisTranscript)}
