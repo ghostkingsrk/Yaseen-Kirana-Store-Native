@@ -313,6 +313,9 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingOrderId by remember{mutableStateOf("")}
  var jarvisPendingOrderNumber by remember{mutableStateOf("")}
  var jarvisPendingOrderStatus by remember{mutableStateOf("")}
+ var jarvisPendingPaymentOrderId by remember{mutableStateOf("")}
+ var jarvisPendingPaymentOrderNumber by remember{mutableStateOf("")}
+ var jarvisPendingPaymentAmount by remember{mutableStateOf("")}
  var jarvisPendingProductId by remember{mutableStateOf("")}
  var jarvisPendingProductName by remember{mutableStateOf("")}
  var jarvisPendingProductField by remember{mutableStateOf("")}
@@ -587,6 +590,23 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }
  }
 
+ fun saveJarvisPaymentReceived(orderId:String,orderNumber:String,amount:String){
+  val ss=session
+  if(ss==null||orderId.isBlank()){jarvisReply="Bhai, Admin session ya exact order missing hai. Payment status change nahi hua.";jarvisStatus="Payment update validation failed";return}
+  if(jarvisCashbookSaving)return
+  jarvisCashbookSaving=true;jarvisReply="Order #"+orderNumber+" ka payment received status save aur verify kar raha hoon.";jarvisStatus="Payment status saving…"
+  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_saving")
+  scope.launch{try{
+   val saved=withContext(Dispatchers.IO){api.adminUpdatePaymentStatus(orderId,"paid",ss)}
+   val row=saved.optJSONObject("order")?:throw IOException("Payment update response mein order missing hai.")
+   if(row.optString("id")!=orderId||row.optString("payment_status")!="paid")throw IOException("Payment status exact order read-back se verify nahi hua.")
+   jarvisPendingPaymentOrderId="";jarvisPendingPaymentOrderNumber="";jarvisPendingPaymentAmount="";jarvisPendingActionType="cashbook";jarvisAwaitingConfirmation=false
+   tab="Orders";jarvisReply="Ji, order #"+orderNumber+" (₹"+amount+") ka payment status PAID save aur verify ho gaya.";jarvisStatus="Payment received • database verified";message=jarvisReply
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_saved")
+   loadAll(ss)
+  }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, order #"+orderNumber+" ka payment received status verify nahi hua: "+(e.message?:"error")+". Orders mein payment status check karein.";jarvisStatus="Payment update failed • verify manually";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_failed")}finally{jarvisCashbookSaving=false}}
+ }
+
  fun saveJarvisFeedbackReply(feedbackId:String,replyText:String,customerName:String){
   val ss=session
   if(ss==null||feedbackId.isBlank()||replyText.isBlank()){
@@ -716,7 +736,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val dailyBriefingIntent=listOf("daily briefing","morning briefing","subah ka summary","aaj ka summary","daily summary","store summary","dukan ka haal","dukaan ka haal","business summary").any{q.contains(it)}
   val stockSuggestionIntent=listOf("stock suggestion","reorder","restock","refill","purchase list","stock planning","kya mangwana","kya mangwau","maal mangwana","maal mangwa").any{q.contains(it)}
   val storeReminderIntent=listOf("reminder","reminders","yaad dilao","yaad dila do","pending kaam","kya karna hai","next task","next action","store tasks","dukan ke kaam","dukaan ke kaam").any{q.contains(it)}
-  val orderIntent=listOf("order","orders","booking","pending order","order status").any{q.contains(it)}
+  val paymentMarkIntent=(q.contains("payment")||q.contains("paid")||q.contains("paise")||q.contains("paisa"))&&listOf("received","receive","mil gaya","mil gaye","jama","paid","mark","payment ho gaya","payment aa gaya","payment status paid").any{q.contains(it)}
+ val orderIntent=listOf("order","orders","booking","pending order","order status","payment","paid").any{q.contains(it)}
   val reviewIntent=listOf("review","reviews","rating","ratings","feedback","sujhav","raay").any{q.contains(it)}
   val customerIntent=listOf("customer","customers","grahak","grahakon").any{q.contains(it)}
   val complaintIntent=q.contains("complaint")||q.contains("shikayat")||q.contains("shikayatein")
@@ -880,6 +901,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     else->""
    }
    reply=when{
+    paymentMarkIntent&&number==null&&terms.isEmpty()->"Bhai, payment mark karne ke liye exact order number boliye. Abhi koi payment status change nahi hua."
+    paymentMarkIntent&&orderMatches.isEmpty()->"Bhai, is order number ya customer se order nahi mila. Payment status change nahi hua."
+    paymentMarkIntent&&orderMatches.size>1->"Bhai, multiple orders match hue: "+orderMatches.take(4).joinToString(", "){ "#"+it.optString("order_number")+" ("+it.optString("customer_name")+")"}+". Exact order number boliye; payment change nahi hua."
+    paymentMarkIntent->{val o=orderMatches.single();val current=o.optString("payment_status").lowercase(Locale.ROOT);if(current=="paid")"Order #"+o.optString("order_number")+" ka payment pehle se PAID hai. Koi change nahi kiya." else if(current!="pending")"Order #"+o.optString("order_number")+" ka payment status "+current+" hai. Isko voice se paid mark karna allowed nahi; koi change nahi hua." else{jarvisPendingActionType="payment_received";jarvisPendingPaymentOrderId=o.optString("id");jarvisPendingPaymentOrderNumber=o.optString("order_number");jarvisPendingPaymentAmount=String.format(Locale.US,"%.2f",o.optDouble("total_amount",o.optDouble("total",0.0)));jarvisAwaitingConfirmation=true;"Bhai, order #"+jarvisPendingPaymentOrderNumber+" • "+o.optString("customer_name").ifBlank{"customer"}+" • ₹"+jarvisPendingPaymentAmount+". Kya payment sach mein receive ho gaya hai aur PAID mark kar doon? Sirf ek baar 'haan confirm' boliye."}}
     todayIntent&&pendingIntent->if(todayPending.isEmpty())"SHAHRUKH BHAI, aaj ke loaded records mein koi pending order nahi mila. Aaj ke total "+todayOrders.size+" orders hain." else "SHAHRUKH BHAI, aaj ke "+todayPending.size+" pending orders hain: "+todayPending.take(5).joinToString("; "){o->"#"+o.optString("order_number")+" "+o.optString("customer_name").ifBlank{"customer"}+" ₹"+o.optDouble("total_amount",o.optDouble("total",0.0))+" ("+o.optString("order_status")+")"}+(if(todayPending.size>5)"; aur "+(todayPending.size-5)+" bhi hain." else ".")
     todayIntent->"SHAHRUKH BHAI, aaj ke loaded records mein "+todayOrders.size+" orders hain, "+todayPending.size+" pending hain."
     number==null&&terms.isEmpty()->"SHAHRUKH BHAI, abhi "+orders.size+" orders loaded hain, jinmein "+pending.size+" pending aur "+cancelled.size+" cancelled/rejected hain. Kisi order ka number boliye, uska status bata deta hoon."
@@ -1052,6 +1077,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisPendingActionType="cashbook";jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
          saveJarvisProductChange(target,field,value,name)
         }
+       }else if(jarvisPendingActionType=="payment_received"){
+        val target=orders.firstOrNull{it.optString("id")==jarvisPendingPaymentOrderId}
+        if(target==null||target.optString("payment_status").equals("paid",true)){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingPaymentOrderId="";jarvisPendingPaymentOrderNumber="";jarvisPendingPaymentAmount="";jarvisReply="Bhai, order missing hai ya payment pehle se paid hai. Koi duplicate update nahi kiya; Orders refresh karein.";jarvisStatus="Payment target changed • no action performed"}
+        else{val id=jarvisPendingPaymentOrderId;val no=jarvisPendingPaymentOrderNumber;val amount=jarvisPendingPaymentAmount;saveJarvisPaymentReceived(id,no,amount)}
        }else if(jarvisPendingActionType=="order_status"){
         val targetOrder=orders.firstOrNull{it.optString("id")==jarvisPendingOrderId}
         if(targetOrder==null){
@@ -1076,7 +1105,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }
       }
       else->{
-       jarvisReply=when(jarvisPendingActionType){"feedback_reply"->"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"product_update"->"Bhai, "+jarvisPendingProductName+" ka "+(if(jarvisPendingProductField=="price")"rate" else "stock")+" update pending hai. Sirf 'haan confirm' ya 'cancel' boliye."; "order_status"->"Bhai, order #"+jarvisPendingOrderNumber+" ka status update pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";else->"Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."}
+       jarvisReply=when(jarvisPendingActionType){"feedback_reply"->"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"product_update"->"Bhai, "+jarvisPendingProductName+" ka "+(if(jarvisPendingProductField=="price")"rate" else "stock")+" update pending hai. Sirf 'haan confirm' ya 'cancel' boliye."; "order_status"->"Bhai, order #"+jarvisPendingOrderNumber+" ka status update pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"payment_received"->"Bhai, order #"+jarvisPendingPaymentOrderNumber+" (₹"+jarvisPendingPaymentAmount+") ka payment PAID mark karna pending hai. Confirm tabhi karein jab paise sach mein receive hue hon.";else->"Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."}
        jarvisStatus="Waiting for one final confirmation"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_wait_confirm")
       }
