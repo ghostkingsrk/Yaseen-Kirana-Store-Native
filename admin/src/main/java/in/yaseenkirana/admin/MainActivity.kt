@@ -329,6 +329,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingProductName by remember{mutableStateOf("")}
  var jarvisPendingProductField by remember{mutableStateOf("")}
  var jarvisPendingProductValue by remember{mutableStateOf("")}
+ var jarvisPendingShopOpen by remember{mutableStateOf<Boolean?>(null)}
  var jarvisRunOrderAction by remember{mutableStateOf<((JSONObject,String)->Unit)?>(null)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
@@ -758,6 +759,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val feedbackActionStatus=when{q.contains("resolve")||q.contains("resolved")||q.contains("hal")||q.contains("niptara")->"resolved";q.contains("reviewed")||q.contains("mark reviewed")||q.contains("seen")||q.contains("dekh liya")->"reviewed";else->""}
   val feedbackActionIntent=q.contains("feedback")&&feedbackActionStatus.isNotBlank()
   val offerIntent=q.contains("offer")||q.contains("discount")||q.contains("chhoot")
+  val shopToggleDesired=when{listOf("open shop","shop open","dukan kholo","dukaan kholo","dukan khol","dukaan khol").any{q.contains(it)}->true;listOf("close shop","shop close","dukan band","dukaan band","dukan bandh","dukaan bandh").any{q.contains(it)}->false;else->null}
   val categoryIntent=q.contains("category")||q.contains("categories")||q.contains("subcategory")||q.contains("sub category")
   val shopStatusIntent=(q.contains("shop")||q.contains("dukan")||q.contains("dukaan"))&&(q.contains("open")||q.contains("khuli")||q.contains("band")||q.contains("close"))
   val salesIntent=listOf("sale","sales","report","business","bikri","aaj ka hisab","aaj ki sale").any{q.contains(it)}
@@ -1011,6 +1013,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     }
     "SHAHRUKH BHAI, customer match mila: "+summaries.joinToString("; ")+(if(customerRows.size>3)"; aur "+(customerRows.size-3)+" records bhi hain." else ".")
    }
+  }else if(shopStatusIntent&&shopToggleDesired!=null){
+   if(shopOpen==shopToggleDesired)reply="Bhai, shop pehle se "+(if(shopOpen)"OPEN" else "CLOSED")+" hai. Koi change nahi kiya."
+   else{jarvisPendingActionType="shop_toggle";jarvisPendingShopOpen=shopToggleDesired;jarvisAwaitingConfirmation=true;reply="Bhai, shop ko "+(if(shopToggleDesired)"OPEN" else "CLOSED")+" karna hai? Isse customer ke naye orders par asar padega. Ek baar haan confirm boliye; cancel par kuch nahi badlega."}
   }else if(shopStatusIntent){
    reply="SHAHRUKH BHAI, shop abhi "+(if(shopOpen)"OPEN hai" else "CLOSED hai")+". Home delivery "+(if(deliveryOrdersEnabled)"ON" else "OFF")+" aur pickup "+(if(pickupOrdersEnabled)"ON" else "OFF")+" hai."
   }else if(topProductsIntent){
@@ -1122,7 +1127,11 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
       }
       confirmIntent->{
-       if(jarvisPendingActionType=="review_status"||jarvisPendingActionType=="feedback_status"){
+       if(jarvisPendingActionType=="shop_toggle"){
+        val desired=jarvisPendingShopOpen
+        if(desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Shop action invalid hai; kuch save nahi hua."}
+        else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put("shop_open",desired).put("updated_at",java.time.Instant.now().toString()),ss);val rows=api.adminTable("store_shop_control","id,shop_open",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Shop setting read-back missing.");if(saved.optBoolean("shop_open")!=desired)throw IOException("Shop open/close value mismatch.")};shopOpen=desired;shopControl=JSONObject(shopControl.toString()).put("shop_open",desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingShopOpen=null;jarvisReply="Ji, shop "+(if(desired)"OPEN" else "CLOSED")+" save aur verify ho gayi.";jarvisStatus="Shop control verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, shop status verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Shop control failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+       }else if(jarvisPendingActionType=="review_status"||jarvisPendingActionType=="feedback_status"){
         val isReview=jarvisPendingActionType=="review_status"
         val id=if(isReview)jarvisPendingReviewId else jarvisPendingFeedbackStatusId
         val desired=if(isReview)jarvisPendingReviewStatus else jarvisPendingFeedbackStatus
@@ -1182,7 +1191,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }
       }
       else->{
-       jarvisReply=when(jarvisPendingActionType){"feedback_reply"->"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"product_update"->"Bhai, "+jarvisPendingProductName+" ka "+(if(jarvisPendingProductField=="price")"rate" else "stock")+" update pending hai. Sirf 'haan confirm' ya 'cancel' boliye."; "order_status"->"Bhai, order #"+jarvisPendingOrderNumber+" ka status update pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"payment_received"->"Bhai, order #"+jarvisPendingPaymentOrderNumber+" (₹"+jarvisPendingPaymentAmount+") ka payment PAID mark karna pending hai. Confirm tabhi karein jab paise sach mein receive hue hon.";else->"Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."}
+       jarvisReply=when(jarvisPendingActionType){"feedback_reply"->"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"product_update"->"Bhai, "+jarvisPendingProductName+" ka "+(if(jarvisPendingProductField=="price")"rate" else "stock")+" update pending hai. Sirf 'haan confirm' ya 'cancel' boliye."; "order_status"->"Bhai, order #"+jarvisPendingOrderNumber+" ka status update pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"payment_received"->"Bhai, order #"+jarvisPendingPaymentOrderNumber+" (₹"+jarvisPendingPaymentAmount+") ka payment PAID mark karna pending hai. Confirm tabhi karein jab paise sach mein receive hue hon.";"shop_toggle"->"Bhai, shop "+(if(jarvisPendingShopOpen==true)"OPEN" else "CLOSED")+" karna pending hai. Ek baar haan confirm ya cancel boliye.";else->"Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."}
        jarvisStatus="Waiting for one final confirmation"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_wait_confirm")
       }
