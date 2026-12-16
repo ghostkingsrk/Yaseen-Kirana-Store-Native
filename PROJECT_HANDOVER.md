@@ -517,3 +517,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 ## 2026-12-16 — JARVIS pending confirmation clarity
 - Native Build 1013 run 49752880159 passed for commit 236de25305109cba317fd31fc5604d4c4ad96796. Secure debtor-balance lookup now uses the admin-only RPC, avoiding capped REST pagination.
 - Native JARVIS now identifies pending Counter Bill and Supplier Payment confirmations correctly if the user asks a follow-up before confirming. This is a UI/voice clarity fix; no database behavior changed.
+
+
+## 2026-12-16 — Debtor collection Cashbook integration
+- Added migration `20261216100000_jarvis_debtor_cashbook_link.sql` and applied its SQL to Supabase.
+- A new debtor payment now writes a linked `Debtor collection` income row in `store_cashbook_entries` atomically with the ledger payment; an overpayment is rejected and a retry returns the same ledger/cashbook linkage.
+- Native Admin and Website JARVIS verify the linked Cashbook row's ID, income type, category, non-voided state, and exact amount before reporting success.
+- Historical ledger rows were not backfilled, so no historical cashbook income was fabricated.
+- Native Admin build and Website checks are pending for this code update; physical device and live test-entry verification remain outstanding.
