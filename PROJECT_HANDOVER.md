@@ -548,3 +548,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Admin JARVIS now supports the same banner actions. Archive is a soft hide only; no permanent delete. Image upload still uses the existing Banner screen because voice cannot attach a local gallery file.
 - Native Build 1019 run 49756038345 passed with the previous cashbook-summary feature. The next build includes native banner actions.
 - Database debtor/supplier payment functions now use the India-local business date for linked Cashbook entries; supplier settlement also serializes same-request retries with an advisory lock.
+
+
+## 2026-12-16 — Native banner action compile correction
+- Build 1020 exposed a misplaced banner preview branch inside the save dispatcher. That build failed at Kotlin compile and no APK was published.
+- Moved banner_create/update/archive preview validation into the catalog intent parser; the save dispatcher retains only database write/read-back branches.
+- Rebuilding before any APK is shared.

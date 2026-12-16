@@ -1341,31 +1341,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           "product_create","category_create"->{api.adminInsert(table,body,ss);val field=plan.optString("lookup_field");val value=plan.optString("lookup_value");val rows=api.adminTable(table,"*",ss,"&"+field+"=eq."+java.net.URLEncoder.encode(value,"UTF-8")+"&limit=1");val row=rows.optJSONObject(0)?:throw IOException("Inserted row read-back missing.");if(row.optString(field)!=value)throw IOException("Inserted row verification mismatch.");row.optString("name_en").ifBlank{row.optString("name_hi")}}
           "banner_create"->{api.adminInsert(table,body,ss);val rows=api.adminTable("store_banners","*",ss,"&title=eq."+java.net.URLEncoder.encode(plan.optString("lookup_value"),"UTF-8")+"&limit=1");val row=rows.optJSONObject(0)?:throw IOException("Inserted banner read-back missing.");if(row.optString("title")!=plan.optString("lookup_value")||row.optString("image_url")!=body.optString("image_url")||row.optString("placement")!=body.optString("placement"))throw IOException("Banner create exact read-back mismatch.");row.optString("title")}
           "product_update","product_archive","category_update","category_archive","banner_update","banner_archive"->{if(id.isBlank()||table !in setOf("store_products","store_categories","store_banners"))throw IOException("Exact target missing.");api.adminPatch(table,id,body,ss);val rows=api.adminTable(table,"*",ss,"&id=eq."+id+"&limit=1");val row=rows.optJSONObject(0)?:throw IOException("Updated row read-back missing.");val keys=body.keys();while(keys.hasNext()){val key=keys.next();val expected=body.opt(key);if(expected is Number&&kotlin.math.abs(row.optDouble(key,Double.NaN)-expected.toDouble())>0.0001)throw IOException("Saved "+key+" mismatch.");if(expected is Boolean&&row.optBoolean(key)!=expected)throw IOException("Saved "+key+" mismatch.");if(expected is String&&row.optString(key)!=expected)throw IOException("Saved "+key+" mismatch.")};if(table=="store_banners")row.optString("title") else row.optString("name_en").ifBlank{row.optString("name_hi")}}
-          "banner_create"->{
-           val title=txt("title");val image=txt("image_url");val placement=txt("placement").ifBlank{"home_hero"};val sort=num("sort_order")?:0.0
-           if(title.length<2||!image.startsWith("https://")||placement !in setOf("home_hero","home_middle","category")||sort%1.0!=0.0)problem="Banner ke liye title, existing HTTPS image URL, valid placement aur whole-number sort order chahiye."
-           else if(banners.any{it.optString("title").trim().equals(title,true)})problem="Same title ka banner pehle se hai; exact existing banner update karein."
-           else{
-            val body=JSONObject().put("title",title).put("subtitle",txt("subtitle")).put("image_url",image).put("mobile_image_url",txt("mobile_image_url").ifBlank{JSONObject.NULL}).put("link_url",txt("link_url").ifBlank{JSONObject.NULL}).put("placement",placement).put("sort_order",sort.toInt()).put("is_active",if(fields.has("is_active"))fields.optBoolean("is_active") else true)
-            plan.put("table","store_banners").put("body",body).put("lookup_field","title").put("lookup_value",title)
-            preview="Naya banner '"+title+"' ko "+placement+" placement par add karna hai."
-           }
-          }
-          "banner_update","banner_archive"->{
-           val matches=if(target.isBlank())emptyList() else bannerMatches(target)
-           if(matches.size!=1)problem=if(matches.isEmpty())"Exact banner title nahi mila." else "Multiple banners match hue; exact title batayein."
-           else{
-            val row=matches.single();val body=JSONObject()
-            if(kind=="banner_archive")body.put("is_active",false) else{
-             for(k in listOf("title","subtitle","image_url","mobile_image_url","link_url","placement","sort_order","is_active"))if(fields.has(k))body.put(k,fields.opt(k))
-             if(body.has("image_url")&&!body.optString("image_url").startsWith("https://"))problem="Banner image URL HTTPS hona chahiye."
-             if(body.has("placement")&&body.optString("placement") !in setOf("home_hero","home_middle","category"))problem="Placement home_hero, home_middle ya category hona chahiye."
-             if(body.has("sort_order")&&body.optDouble("sort_order",Double.NaN)%1.0!=0.0)problem="Banner sort order whole number hona chahiye."
-             if(body.length()==0&&problem.isBlank())problem="Banner ki kaunsi detail badalni hai, clear nahi hua."
-            }
-            if(problem.isBlank()){plan.put("table","store_banners").put("target_id",row.optString("id")).put("body",body);preview=if(kind=="banner_archive")"Banner '"+row.optString("title")+"' ko website se hide karna hai; delete nahi hoga." else "Banner '"+row.optString("title")+"' update karna hai."}
-           }
-          }
+
           "festival_save"->{val cid=plan.optString("campaign_id").takeUnless{it=="null"}.orEmpty();val a=plan.optJSONArray("product_ids")?:JSONArray();val ids=(0 until a.length()).map{a.optString(it)};val result=api.saveFestivalCampaign(ss,cid,plan.optString("title"),plan.optString("subtitle"),plan.optString("image_url"),plan.optString("start_date"),plan.optString("end_date"),plan.optBoolean("is_active",true),plan.optInt("sort_order"),ids);val savedId=result.optString("campaign_id").takeUnless{it=="null"}.orEmpty().ifBlank{cid};if(savedId.isBlank()&&!result.optBoolean("ok"))throw IOException("Festival RPC save not confirmed.");val rows=api.adminFestivalCampaigns(ss);val row=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}.firstOrNull{(savedId.isNotBlank()&&it.optString("id")==savedId)||it.optString("title")==plan.optString("title")}?:throw IOException("Festival read-back missing.");if(row.optString("title")!=plan.optString("title"))throw IOException("Festival title mismatch.");row.optString("title")}
           else->throw IOException("Unsupported catalog action.")
          }}
@@ -1778,6 +1754,31 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
            if(problem.isBlank()){plan.put("table","store_categories").put("target_id",c.optString("id")).put("body",body);preview=if(kind=="category_archive")"Category '"+c.optString("name_en")+"' hide karni hai; record delete nahi hoga." else "Category '"+c.optString("name_en")+"' update karni hai: "+body.toString()}
           }
          }
+          "banner_create"->{
+           val title=txt("title");val image=txt("image_url");val placement=txt("placement").ifBlank{"home_hero"};val sort=num("sort_order")?:0.0
+           if(title.length<2||!image.startsWith("https://")||placement !in setOf("home_hero","home_middle","category")||sort%1.0!=0.0)problem="Banner ke liye title, existing HTTPS image URL, valid placement aur whole-number sort order chahiye."
+           else if(banners.any{it.optString("title").trim().equals(title,true)})problem="Same title ka banner pehle se hai; exact existing banner update karein."
+           else{
+            val body=JSONObject().put("title",title).put("subtitle",txt("subtitle")).put("image_url",image).put("mobile_image_url",txt("mobile_image_url").ifBlank{JSONObject.NULL}).put("link_url",txt("link_url").ifBlank{JSONObject.NULL}).put("placement",placement).put("sort_order",sort.toInt()).put("is_active",if(fields.has("is_active"))fields.optBoolean("is_active") else true)
+            plan.put("table","store_banners").put("body",body).put("lookup_field","title").put("lookup_value",title)
+            preview="Naya banner '"+title+"' ko "+placement+" placement par add karna hai."
+           }
+          }
+          "banner_update","banner_archive"->{
+           val matches=if(target.isBlank())emptyList() else bannerMatches(target)
+           if(matches.size!=1)problem=if(matches.isEmpty())"Exact banner title nahi mila." else "Multiple banners match hue; exact title batayein."
+           else{
+            val row=matches.single();val body=JSONObject()
+            if(kind=="banner_archive")body.put("is_active",false) else{
+             for(k in listOf("title","subtitle","image_url","mobile_image_url","link_url","placement","sort_order","is_active"))if(fields.has(k))body.put(k,fields.opt(k))
+             if(body.has("image_url")&&!body.optString("image_url").startsWith("https://"))problem="Banner image URL HTTPS hona chahiye."
+             if(body.has("placement")&&body.optString("placement") !in setOf("home_hero","home_middle","category"))problem="Placement home_hero, home_middle ya category hona chahiye."
+             if(body.has("sort_order")&&body.optDouble("sort_order",Double.NaN)%1.0!=0.0)problem="Banner sort order whole number hona chahiye."
+             if(body.length()==0&&problem.isBlank())problem="Banner ki kaunsi detail badalni hai, clear nahi hua."
+            }
+            if(problem.isBlank()){plan.put("table","store_banners").put("target_id",row.optString("id")).put("body",body);preview=if(kind=="banner_archive")"Banner '"+row.optString("title")+"' ko website se hide karna hai; delete nahi hoga." else "Banner '"+row.optString("title")+"' update karna hai."}
+           }
+          }
          "festival_save"->{
           val title=txt("title");val startDate=action?.optString("start_date").orEmpty();val endDate=action?.optString("end_date").orEmpty();val names=action?.optJSONArray("product_names")?:JSONArray();val ids=mutableListOf<String>();val missing=mutableListOf<String>()
           for(i in 0 until names.length()){val n=names.optString(i);val matches=productMatches(n);if(matches.size==1)ids.add(matches.single().optString("id"))else missing.add(n)}
