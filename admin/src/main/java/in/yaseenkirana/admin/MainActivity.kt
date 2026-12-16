@@ -333,6 +333,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingServiceField by remember{mutableStateOf("")}
  var jarvisPendingServiceEnabled by remember{mutableStateOf<Boolean?>(null)}
  var jarvisPendingPrepMinutes by remember{mutableStateOf<Int?>(null)}
+ var jarvisPendingCustomerNotice by remember{mutableStateOf<String?>(null)}
  var jarvisPendingOfferId by remember{mutableStateOf("")}
  var jarvisPendingOfferTitle by remember{mutableStateOf("")}
  var jarvisPendingOfferActive by remember{mutableStateOf(false)}
@@ -1142,7 +1143,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus=""
        jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus=""
        jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
-       jarvisPendingServiceField="";jarvisPendingServiceEnabled=null;jarvisPendingPrepMinutes=null
+       jarvisPendingServiceField="";jarvisPendingServiceEnabled=null;jarvisPendingPrepMinutes=null;jarvisPendingCustomerNotice=null
        jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
@@ -1161,6 +1162,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val desired=jarvisPendingPrepMinutes
         if(desired==null||desired !in 0..120){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingPrepMinutes=null;jarvisReply="Preparation time invalid hai; koi setting save nahi hui."}
         else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put("extra_prep_minutes",desired).put("updated_at",java.time.Instant.now().toString()),ss);val rows=api.adminTable("store_shop_control","id,extra_prep_minutes",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Preparation setting read-back missing.");if(saved.optInt("extra_prep_minutes",-1)!=desired)throw IOException("Preparation minutes exact read-back mismatch.")};extraPrep=desired.toString();shopControl=JSONObject(shopControl.toString()).put("extra_prep_minutes",desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingPrepMinutes=null;jarvisReply="Ji, extra preparation time "+desired+" minute save aur verify ho gaya.";jarvisStatus="Preparation time verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, preparation time verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Preparation time update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+       }else if(jarvisPendingActionType=="customer_notice"){
+        val desired=jarvisPendingCustomerNotice
+        if(desired==null||desired.length>300){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingCustomerNotice=null;jarvisReply="Customer notice invalid hai; kuch save nahi hua."}
+        else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put("customer_notice",desired).put("updated_at",java.time.Instant.now().toString()),ss);val rows=api.adminTable("store_shop_control","id,customer_notice",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Customer notice read-back missing.");if(saved.optString("customer_notice")!=desired)throw IOException("Customer notice exact read-back mismatch.")};customerNotice=desired;shopControl=JSONObject(shopControl.toString()).put("customer_notice",desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingCustomerNotice=null;jarvisReply=if(desired.isBlank())"Ji, customer notice clear kar diya aur database se verify ho gaya." else "Ji, customer notice save aur verify ho gaya: "+desired;jarvisStatus="Customer notice verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, customer notice save verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha; Settings mein check karein.";jarvisStatus="Customer notice update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
        }else if(jarvisPendingActionType=="offer_toggle"){
         val id=jarvisPendingOfferId;val desired=jarvisPendingOfferActive;val title=jarvisPendingOfferTitle
         if(id.isBlank()){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Offer target missing hai; kuch save nahi hua."}
@@ -1242,7 +1247,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        val intent=interpreted.optString("intent")
        val prepCommand=spoken.contains("prep")||spoken.contains("preparation")||spoken.contains("taiyari")||spoken.contains("तैयारी")||spoken.contains("extra time")||spoken.contains("order preparation")
        val prepAmount=Regex("([0-9]{1,3})\\s*(?:minute|minutes|min|मिनट)").find(spoken)?.groupValues?.get(1)?.toIntOrNull()
-       if(prepCommand&&prepAmount!=null){
+       val noticeCommand=spoken.contains("customer notice")||spoken.contains("notice set")||spoken.contains("notice update")||spoken.contains("notice change")||spoken.contains("notice laga")||spoken.contains("notice hata")||spoken.contains("notice clear")||spoken.contains("notice remove")
+       if(noticeCommand){
+        val clearNotice=listOf("notice hata","notice clear","notice remove","notice band","notice delete").any{spoken.contains(it)}
+        val noticeMarker=if(spoken.contains("customer notice"))Regex("(?i)customer\\s+notice").find(jarvisTranscript)?.value?:"customer notice" else Regex("(?i)notice").find(jarvisTranscript)?.value?:"notice"
+        var noticeText=jarvisTranscript.substringAfter(noticeMarker,"").trim().trimStart(':','-',' ')
+        noticeText=noticeText.replace(Regex("(?i)^(?:set|update|change|laga|lagao|laga\\s+do|set\\s+karo|update\\s+karo|kar\\s+do)\\b\\s*"),"").trim().trim('"','“','”')
+        if(clearNotice)noticeText=""
+        if(!clearNotice&&noticeText.length<3){jarvisReply="Bhai, customer notice ka poora exact message boliye. Example: customer notice set karo, aaj dukaan 5 baje band hogi.";message=jarvisReply;jarvisStatus="Customer notice text required • no change"}
+        else if(noticeText.length>300){jarvisReply="Bhai, customer notice 300 characters se chhota rakhein. Abhi "+noticeText.length+" characters hain; kuch save nahi hua.";message=jarvisReply;jarvisStatus="Customer notice too long • no change"}
+        else{jarvisPendingActionType="customer_notice";jarvisPendingCustomerNotice=noticeText;jarvisAwaitingConfirmation=true;showJarvisCashbookConfirm=false;jarvisReply=if(noticeText.isBlank())"Bhai, customer notice clear karna hai? Customer ko current notice nahi dikhega. Ek baar haan confirm boliye." else "Bhai, customer notice ye set karna hai: "+noticeText+". Customer website par ye message dikhega. Ek baar haan confirm boliye; cancel par kuch save nahi hoga.";message=jarvisReply;jarvisStatus="Customer notice preview • one final confirmation required"}
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_notice_preview")
+       }else if(prepCommand&&prepAmount!=null){
         val current=extraPrep.toIntOrNull()?:0
         val desired=when{listOf("badha","badhā","increase","add","zyada","ज्यादा","बढ़ा").any{spoken.contains(it)}->current+prepAmount;listOf("ghata","kam","decrease","reduce","कम","घटा").any{spoken.contains(it)}->current-prepAmount;else->prepAmount}
         if(desired !in 0..120){jarvisReply="Bhai, extra preparation time 0 se 120 minute ke beech hona chahiye. Current value "+current+" minute hai; koi change nahi hua.";message=jarvisReply;jarvisStatus="Preparation time out of range • no change"}
