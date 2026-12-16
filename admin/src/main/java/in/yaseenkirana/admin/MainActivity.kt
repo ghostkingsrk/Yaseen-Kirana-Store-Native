@@ -1191,7 +1191,21 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
       }
       confirmIntent->{
-       if(jarvisPendingActionType=="shop_toggle"){
+       val expectedConfirmAmounts=when{
+        jarvisPendingDebtorEntry!=null->listOf(jarvisPendingDebtorEntry!!.optDouble("amount",Double.NaN))
+        jarvisPendingInventoryPurchase!=null->listOf(jarvisPendingInventoryPurchase!!.optDouble("total_amount",Double.NaN),jarvisPendingInventoryPurchase!!.optDouble("paid_amount",Double.NaN))
+        jarvisPendingSupplierPayment!=null->listOf(jarvisPendingSupplierPayment!!.optDouble("amount",Double.NaN))
+        jarvisPendingCounterSale!=null->listOf(jarvisPendingCounterSale!!.optDouble("total",Double.NaN))
+        jarvisPendingActionType=="payment_received"->listOf(jarvisPendingPaymentAmount.toDoubleOrNull()?:Double.NaN)
+        jarvisPendingActionType=="cashbook"->listOf(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:Double.NaN)
+        else->emptyList()
+       }.filter{it.isFinite()&&it>0}
+       if(spokenAmount!=null&&expectedConfirmAmounts.isNotEmpty()&&expectedConfirmAmounts.none{kotlin.math.abs(spokenAmount-k)<=0.009}){
+        jarvisReply="Bhai, confirmation mein amount preview se match nahi hua. Preview ₹"+expectedConfirmAmounts.joinToString(" / "){String.format(Locale.US,"%.2f",it)}+" hai. Sahi amount ke saath dobara confirm karein; abhi koi entry save nahi hui."
+        jarvisStatus="Confirmation amount mismatch • no write"
+        message=jarvisReply
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_confirmation_amount_mismatch")
+       }else if(jarvisPendingActionType=="shop_toggle"){
         val desired=jarvisPendingShopOpen
         if(desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Shop action invalid hai; kuch save nahi hua."}
         else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch("store_shop_control","1",JSONObject().put("shop_open",desired).put("updated_at",java.time.Instant.now().toString()),ss);val rows=api.adminTable("store_shop_control","id,shop_open",ss,"&id=eq.1&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Shop setting read-back missing.");if(saved.optBoolean("shop_open")!=desired)throw IOException("Shop open/close value mismatch.")};shopOpen=desired;shopControl=JSONObject(shopControl.toString()).put("shop_open",desired);jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingShopOpen=null;jarvisReply="Ji, shop "+(if(desired)"OPEN" else "CLOSED")+" save aur verify ho gayi.";jarvisStatus="Shop control verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, shop status verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Shop control failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
