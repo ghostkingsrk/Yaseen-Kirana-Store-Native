@@ -540,3 +540,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Build 1018 run 49755390108 passed: both release variants compiled, signed, package IDs/Firebase messaging checks passed, artifacts uploaded and public APKs published.
 - Native JARVIS now handles cashbook_summary directly and reads today's non-voided cashbook entries to report income, expense, net and count.
 - Remaining validation is physical Admin APK testing and safe end-to-end verification using explicitly authorized test entries; no fake ledger/purchase data was inserted.
+
+
+## 2026-12-16 — JARVIS banner catalog actions
+- Edge Function v22 adds banner_create, banner_update and banner_archive with an allowlisted field set and exact target validation.
+- Website check #208 passed for banner create/update/archive with HTTPS image URL, supported placement validation and exact database read-back.
+- Native Admin JARVIS now supports the same banner actions. Archive is a soft hide only; no permanent delete. Image upload still uses the existing Banner screen because voice cannot attach a local gallery file.
+- Native Build 1019 run 49756038345 passed with the previous cashbook-summary feature. The next build includes native banner actions.
+- Database debtor/supplier payment functions now use the India-local business date for linked Cashbook entries; supplier settlement also serializes same-request retries with an advisory lock.
