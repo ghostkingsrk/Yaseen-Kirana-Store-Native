@@ -1525,11 +1525,16 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         if(interpreted.optBoolean("needs_clarification")||target.isBlank()){jarvisReply=interpreted.optString("clarification").ifBlank{"Customer ka exact naam ya mobile number batayein."};jarvisStatus="Debtor lookup details required"}
         else try{
          val digits=target.filter(Char::isDigit)
-         val rows=withContext(Dispatchers.IO){api.adminTable("store_debtor_ledger","customer_name,customer_mobile,entry_type,amount,balance_after,created_at",session!!,if(digits.length in 10..15)"&customer_mobile=eq."+digits+"&order=created_at.desc&limit=100" else "&order=created_at.desc&limit=1000")}
-         val matches=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}.filter{row->if(digits.length in 10..15)row.optString("customer_mobile")==digits else row.optString("customer_name").trim().equals(target,true)}
+         val byMobile=digits.length in 10..15
+         val rows=withContext(Dispatchers.IO){api.adminDebtorBalances(session!!,if(byMobile)digits else null)}
+         val matches=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}.filter{row->if(byMobile)row.optString("customer_mobile")==digits else row.optString("customer_name").trim().equals(target,true)}
          val groups=matches.groupBy{it.optString("customer_mobile")}
-         if(groups.size!=1)jarvisReply=if(groups.isEmpty())"Bhai, "+target+" ka debtor ledger record nahi mila." else "Bhai, "+target+" naam se multiple customers mile. Exact mobile number boliye."
-         else{val latest=matches.maxByOrNull{it.optString("created_at")}!!;jarvisReply=latest.optString("customer_name")+" ka current bakaya ₹"+String.format(Locale.US,"%.2f",latest.optDouble("balance_after",0.0))+" hai."}
+         if(groups.size!=1)jarvisReply=if(groups.isEmpty())"Bhai, "+target+" ka outstanding debtor ledger record nahi mila." else "Bhai, "+target+" naam se multiple customers mile. Exact mobile number boliye."
+         else{
+          val latest=matches.maxByOrNull{it.optString("created_at")}!!
+          val currentBalance=if(latest.has("balance"))latest.optDouble("balance",0.0) else latest.optDouble("balance_after",0.0)
+          jarvisReply=latest.optString("customer_name")+" ka current bakaya ₹"+String.format(Locale.US,"%.2f",currentBalance)+" hai."
+         }
          jarvisStatus="Debtor balance lookup complete"
         }catch(e:Exception){jarvisReply="Debtor balance load nahi hua: "+(e.message?:"error");jarvisStatus="Debtor lookup failed"}
         message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_balance")

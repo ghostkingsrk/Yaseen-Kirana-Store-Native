@@ -164,6 +164,8 @@ class StoreApi {
 
  fun adminRpc(name:String,session:StoreSession,args:JSONObject=JSONObject()):JSONObject =
   JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
+ fun adminDebtorBalances(session:StoreSession,mobile:String?=null):JSONArray =
+  JSONArray(call("rest/v1/rpc/admin_get_debtor_balances",session.accessToken,"POST",JSONObject().put("p_customer_mobile",mobile?.takeIf{it.isNotBlank()}?:JSONObject.NULL).toString()))
  fun adminUpdatePaymentStatus(id:String,status:String,session:StoreSession):JSONObject {
   require(id.isNotBlank()) { "Order ID missing hai. Payment status update nahi ho sakta." }
   require(status in setOf("paid","pending")) { "Invalid payment status." }

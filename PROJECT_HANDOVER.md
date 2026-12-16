@@ -505,3 +505,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Supabase jarvis-assistant Edge Function version 15 is ACTIVE with JWT verification enabled. It supports supplier_payment intent and requires customer mobile for pending counter credit.
 - Website JARVIS adds supplier payment preview/one-confirmation/DB read-back, counter-credit ledger read-back, and live read-only Orders, Products, Inventory, Reports and Complaints queries. Website checks: run 199 (49751973192) success; run 198 (49751841002) success; run 196 (49751567692) success; run 195 (49751444869) success.
 - No debtor, counter-sale, supplier-purchase or supplier-payment records existed in the live database at verification time, so these workflows have not yet been exercised against a real business record. CI verifies compilation and configured release pipeline; it does not verify actual mobile voice recognition, TTS, Supabase row writes, or UI on the physical phone. Install the newest Admin APK and test a low-risk debtor entry, a pending counter bill with mobile, an inventory purchase, a supplier settlement, and read-only lookups before claiming the full experience is field-verified.
+
+
+## 2026-12-16 — JARVIS financial lookup hardening
+- Native Build 1012 run 49752264084 passed on commit 0c250048cd7cacb83ab14f89dd5e28c169d434b6. Customer/Admin release compile, signing, package/Firebase/signature verification, artifact upload and public APK publishing all passed.
+- Supabase JARVIS Edge Function version 16 is ACTIVE with JWT verification enabled. The structured response schema explicitly includes supplier_payment so the AI can return the object consumed by both Admin clients.
+- Native debtor-balance lookup now uses the admin-only aggregate/history RPC instead of loading a capped 1,000-row ledger page. This avoids stale or incomplete balances as the ledger grows.
+- Remaining field validation is still required on the physical Admin APK; no live customer/supplier test entries were created during implementation.
