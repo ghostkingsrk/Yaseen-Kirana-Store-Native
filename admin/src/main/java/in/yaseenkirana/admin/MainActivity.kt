@@ -1349,7 +1349,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         message=jarvisReply
         jarvisStatus="JARVIS AI unavailable • no action performed"
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_ai_unavailable")
-       }else answerJarvis(jarvisTranscript)
+       }else answerJarvis(jarvisTranscript,textCommandAllowed)
       }
      }
     }
