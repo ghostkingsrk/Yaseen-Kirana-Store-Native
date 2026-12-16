@@ -317,7 +317,9 @@ private fun buildHindiProductDescription(name:String,unit:String,keywords:String
 private data class WhatsAppImportLine(val rawName:String,val productId:String,val quantity:String,val optionId:String="",val grams:String="")
 private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Categories","Banners","Offers","Festivals","WhatsApp Import","Delivery","Counter","Inventory","Reports","Cashbook","Complaints","Reviews","Feedback","Notifications","Settings")
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=null){
+@Composable
+@NonRestartableComposable
+private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=null){
  val context=LocalContext.current;
  val storeMotion=LocalStoreMotion.current
  val jarvisPrefs=remember(context){context.getSharedPreferences("jarvis_settings",android.content.Context.MODE_PRIVATE)}
