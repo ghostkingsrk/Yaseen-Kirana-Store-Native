@@ -347,6 +347,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingVisibilityName by remember{mutableStateOf("")}
  var jarvisPendingVisibilityActive by remember{mutableStateOf<Boolean?>(null)}
  var jarvisPendingCatalogAction by remember{mutableStateOf<JSONObject?>(null)}
+ var jarvisPendingCounterSale by remember{mutableStateOf<JSONObject?>(null)}
  var jarvisRunOrderAction by remember{mutableStateOf<((JSONObject,String)->Unit)?>(null)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
@@ -1181,7 +1182,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus=""
        jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
        jarvisPendingServiceField="";jarvisPendingServiceEnabled=null;jarvisPendingPrepMinutes=null;jarvisPendingCustomerNotice=null
-       jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false;jarvisPendingCategoryId="";jarvisPendingCategoryName="";jarvisPendingCategoryActive=null;jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null
+       jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false;jarvisPendingCategoryId="";jarvisPendingCategoryName="";jarvisPendingCategoryActive=null;jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
@@ -1217,6 +1218,37 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val exists=if(isReview)reviews.any{it.optString("id")==id} else customerFeedback.any{it.optString("id")==id}
         if(!exists||desired !in allowed){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Bhai, target ya status ab valid nahi hai. Koi update nahi hua; section refresh karke dobara boliye.";jarvisStatus="Review/feedback target invalid • no action"}
         else{jarvisCashbookSaving=true;jarvisReply=customer+" ka status save aur verify kar raha hoon.";jarvisStatus="Review/feedback update saving…";scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){val updateBody=JSONObject().put("status",desired);if(!isReview)updateBody.put("updated_at",java.time.Instant.now().toString());api.adminPatch(table,id,updateBody,ss);val verify=api.adminTable(table,"id,status",ss,"&id=eq.$id&limit=1");val row=verify.optJSONObject(0)?:throw IOException("Exact record read-back missing.");if(row.optString("status")!=desired)throw IOException("Saved status did not match requested status.")};if(isReview)reviews=reviews.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it}else customerFeedback=customerFeedback.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it};tab=if(isReview)"Reviews" else "Feedback";jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus="";jarvisReply="Ji, "+customer+" ka status "+desired+" save aur verify ho gaya.";jarvisStatus="Review/feedback update verified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_review_feedback_saved")}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, update verify nahi hua: "+(e.message?:"error")+". Section check karein; success confirm nahi kar raha.";jarvisStatus="Review/feedback update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+       }else if(jarvisPendingCounterSale!=null){
+        val plan=jarvisPendingCounterSale!!
+        jarvisCashbookSaving=true
+        jarvisStatus="Counter bill saving…"
+        scope.launch{try{
+         val ss=session?:throw IOException("Admin session missing.")
+         val result=withContext(Dispatchers.IO){
+          api.createCounterSale(plan.optString("client_bill_id"),plan.optString("customer_name"),plan.optString("customer_mobile"),plan.optString("payment_method"),plan.optString("payment_status"),plan.optString("notes"),plan.optJSONArray("items")?:JSONArray(),0.0,ss)
+         }
+         val saleId=result.optString("id")
+         if(saleId.isBlank())throw IOException("Counter RPC ne exact sale ID return nahi ki.")
+         val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sales","id,counter_number,total,payment_status,payment_method,customer_name",ss,"&id=eq."+saleId+"&limit=1")}
+         val saved=rows.optJSONObject(0)?:throw IOException("Counter bill exact read-back missing.")
+         val expected=plan.optDouble("total")
+         if(saved.optString("id")!=saleId||kotlin.math.abs(saved.optDouble("total",Double.NaN)-expected)>0.02||saved.optString("payment_status")!=plan.optString("payment_status")||saved.optString("payment_method")!=plan.optString("payment_method"))throw IOException("Counter bill total/payment read-back mismatch.")
+         jarvisPendingCounterSale=null
+         jarvisAwaitingConfirmation=false
+         jarvisPendingActionType="cashbook"
+         tab="Counter"
+         jarvisReply="Ho gaya bhai. Counter bill #"+saved.optString("counter_number")+" ₹"+String.format(Locale.US,"%.2f",saved.optDouble("total"))+" save aur verify ho gaya. Stock bhi database RPC se update hua."
+         jarvisStatus="Counter bill saved • database verified"
+         message=jarvisReply
+         loadAll(ss)
+         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_saved")
+        }catch(e:Exception){
+         jarvisAwaitingConfirmation=true
+         jarvisReply="Bhai, counter bill ka result verify nahi hua: "+(e.message?:"unknown error")+". Same bill ID ke saath confirm dobara kar sakte hain; duplicate sale nahi banegi."
+         jarvisStatus="Counter bill unverified • retry safely"
+         message=jarvisReply
+         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_failed")
+        }finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingCatalogAction!=null){
         val plan=jarvisPendingCatalogAction!!
         val kind=plan.optString("kind");val table=plan.optString("table");val id=plan.optString("target_id");val body=plan.optJSONObject("body")?:JSONObject()
@@ -1229,13 +1261,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           "festival_save"->{val cid=plan.optString("campaign_id").takeUnless{it=="null"}.orEmpty();val a=plan.optJSONArray("product_ids")?:JSONArray();val ids=(0 until a.length()).map{a.optString(it)};val result=api.saveFestivalCampaign(ss,cid,plan.optString("title"),plan.optString("subtitle"),plan.optString("image_url"),plan.optString("start_date"),plan.optString("end_date"),plan.optBoolean("is_active",true),plan.optInt("sort_order"),ids);val savedId=result.optString("campaign_id").takeUnless{it=="null"}.orEmpty().ifBlank{cid};if(savedId.isBlank()&&!result.optBoolean("ok"))throw IOException("Festival RPC save not confirmed.");val rows=api.adminFestivalCampaigns(ss);val row=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}.firstOrNull{(savedId.isNotBlank()&&it.optString("id")==savedId)||it.optString("title")==plan.optString("title")}?:throw IOException("Festival read-back missing.");if(row.optString("title")!=plan.optString("title"))throw IOException("Festival title mismatch.");row.optString("title")}
           else->throw IOException("Unsupported catalog action.")
          }}
-         jarvisPendingCatalogAction=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab=when(table){"store_products"->"Products";"store_categories"->"Categories";else->"Festivals"};jarvisReply="Ho gaya bhai. "+savedName+" ka action save aur database read-back se verify ho gaya.";jarvisStatus="Catalog action verified";message=jarvisReply;loadAll(ss);if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_saved")
-        }catch(e:Exception){jarvisPendingCatalogAction=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Bhai, catalog action verify nahi hua: "+(e.message?:"unknown error")+". Main ise successful nahi bata raha; section refresh karke check karein.";jarvisStatus="Catalog action failed or unverified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_failed")}finally{jarvisCashbookSaving=false}}
+         jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab=when(table){"store_products"->"Products";"store_categories"->"Categories";else->"Festivals"};jarvisReply="Ho gaya bhai. "+savedName+" ka action save aur database read-back se verify ho gaya.";jarvisStatus="Catalog action verified";message=jarvisReply;loadAll(ss);if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_saved")
+        }catch(e:Exception){jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Bhai, catalog action verify nahi hua: "+(e.message?:"unknown error")+". Main ise successful nahi bata raha; section refresh karke check karein.";jarvisStatus="Catalog action failed or unverified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_failed")}finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingActionType=="catalog_visibility"){
         val table=jarvisPendingVisibilityTable;val id=jarvisPendingVisibilityId;val name=jarvisPendingVisibilityName;val desired=jarvisPendingVisibilityActive
         val source=when(table){"store_products"->products;"store_banners"->banners;"store_festival_campaigns"->festivalRows;else->emptyList()};val target=source.firstOrNull{it.optString("id")==id};val field=if(table=="store_products")"is_available" else "is_active"
-        if(target==null||id.isBlank()||desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;jarvisReply="Bhai, product/banner target ab available nahi hai. Koi update nahi hua; section refresh karein.";jarvisStatus="Visibility target missing • no action"}
-        else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch(table,id,JSONObject().put(field,desired),ss);val rows=api.adminTable(table,"id,$field",ss,"&id=eq.$id&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Exact visibility read-back missing.");if(saved.optString("id")!=id||saved.optBoolean(field,!desired)!=desired)throw IOException("Visibility flag exact read-back mismatch.")};when(table){"store_products"->products=products.map{if(it.optString("id")==id)JSONObject(it.toString()).put("is_available",desired)else it};"store_banners"->banners=banners.map{if(it.optString("id")==id)JSONObject(it.toString()).put("is_active",desired)else it};"store_festival_campaigns"->festivalRows=festivalRows.map{if(it.optString("id")==id)JSONObject(it.toString()).put("is_active",desired)else it}};jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;tab=when(table){"store_products"->"Products";"store_banners"->"Banners";else->"Festivals"};jarvisReply="Ji, "+(if(table=="store_products")"product " else "banner ")+name+" "+(if(desired)"SHOW" else "HIDE")+" ho gaya. Database read-back verify ho gaya.";jarvisStatus="Catalog visibility verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, "+name+" ka visibility update verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Catalog visibility failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+        if(target==null||id.isBlank()||desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisReply="Bhai, product/banner target ab available nahi hai. Koi update nahi hua; section refresh karein.";jarvisStatus="Visibility target missing • no action"}
+        else{jarvisCashbookSaving=true;scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminPatch(table,id,JSONObject().put(field,desired),ss);val rows=api.adminTable(table,"id,$field",ss,"&id=eq.$id&limit=1");val saved=rows.optJSONObject(0)?:throw IOException("Exact visibility read-back missing.");if(saved.optString("id")!=id||saved.optBoolean(field,!desired)!=desired)throw IOException("Visibility flag exact read-back mismatch.")};when(table){"store_products"->products=products.map{if(it.optString("id")==id)JSONObject(it.toString()).put("is_available",desired)else it};"store_banners"->banners=banners.map{if(it.optString("id")==id)JSONObject(it.toString()).put("is_active",desired)else it};"store_festival_campaigns"->festivalRows=festivalRows.map{if(it.optString("id")==id)JSONObject(it.toString()).put("is_active",desired)else it}};jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;tab=when(table){"store_products"->"Products";"store_banners"->"Banners";else->"Festivals"};jarvisReply="Ji, "+(if(table=="store_products")"product " else "banner ")+name+" "+(if(desired)"SHOW" else "HIDE")+" ho gaya. Database read-back verify ho gaya.";jarvisStatus="Catalog visibility verified";message=jarvisReply;loadAll(ss)}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, "+name+" ka visibility update verify nahi hua: "+(e.message?:"error")+". Success confirm nahi kar raha.";jarvisStatus="Catalog visibility failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
        }else if(jarvisPendingActionType=="category_visibility"){
         val id=jarvisPendingCategoryId;val name=jarvisPendingCategoryName;val desired=jarvisPendingCategoryActive
         val target=categories.firstOrNull{it.optString("id")==id}
@@ -1388,6 +1420,50 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          }
         }
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_preview")
+       }else if(intent=="counter_sale"){
+        val sale=interpreted.optJSONObject("counter_sale")
+        val rawItems=sale?.optJSONArray("items")?:JSONArray()
+        val method=sale?.optString("payment_method").orEmpty()
+        val status=sale?.optString("payment_status").orEmpty()
+        val customer=sale?.optString("customer_name").orEmpty().trim()
+        val mobile=sale?.optString("customer_mobile").orEmpty().trim()
+        var problem=""
+        val lines=JSONArray()
+        var total=0.0
+        if(interpreted.optBoolean("needs_clarification")||sale==null||rawItems.length()==0||method !in setOf("cash","upi","card","credit")||status !in setOf("paid","pending"))problem=interpreted.optString("clarification").ifBlank{"Bhai, bill ke items, quantity aur payment method/status clear kar dein."}
+        else if(status=="pending"&&customer.isBlank())problem="Udhaar/pending bill ke liye customer ka naam zaroori hai."
+        else if(method=="credit"&&status!="pending")problem="Credit bill ka payment status pending hona chahiye."
+        else{
+         for(i in 0 until rawItems.length()){
+          val item=rawItems.optJSONObject(i)?:continue
+          val name=item.optString("product_name").trim()
+          val qty=item.optDouble("quantity",Double.NaN)
+          val matches=products.filter{p->listOf(p.optString("name_en"),p.optString("name_hi"),p.optString("sku")).any{it.isNotBlank()&&it.trim().equals(name,true)}}
+          if(name.isBlank()||!qty.isFinite()||qty<=0){problem="Har item ka exact product naam aur positive quantity chahiye.";break}
+          if(matches.size!=1){problem=if(matches.isEmpty())"Product '"+name+"' exact match nahi hua. Product ka poora naam boliye." else "Product '"+name+"' ke multiple matches hain. Exact SKU/naam batayein.";break}
+          val p=matches.single()
+          val unit=p.optString("unit").ifBlank{"piece"}
+          val stock=p.optDouble("stock_qty",0.0)
+          val price=p.optDouble("price",Double.NaN)
+          if(!p.optBoolean("is_available",true)){problem="Product '"+name+"' abhi customer store mein available nahi hai.";break}
+          if(!price.isFinite()||price<0){problem="Product '"+name+"' ka current selling price valid nahi hai.";break}
+          if(qty>stock+0.0001){problem="Product '"+name+"' ka stock "+stock+" "+unit+" hai, requested quantity "+qty+" hai.";break}
+          lines.put(JSONObject().put("product_id",p.optString("id")).put("product_name",p.optString("name_en").ifBlank{p.optString("name_hi")}).put("unit",unit).put("quantity",qty).put("unit_price",price).put("is_custom",false))
+          total+=qty*price
+         }
+        }
+        if(problem.isNotBlank()){jarvisReply="Bhai, "+problem+" Koi bill save nahi hua.";jarvisStatus="Counter bill details required • no sale"}
+        else{
+         val plan=JSONObject().put("client_bill_id",java.util.UUID.randomUUID().toString()).put("customer_name",customer).put("customer_mobile",mobile).put("payment_method",method).put("payment_status",status).put("notes",sale?.optString("notes").orEmpty().ifBlank{"JARVIS counter bill"}).put("items",lines).put("total",total)
+         jarvisPendingCounterSale=plan
+         jarvisAwaitingConfirmation=true
+         showJarvisCashbookConfirm=false
+         val summary=(0 until lines.length()).joinToString(", "){idx->val row=lines.getJSONObject(idx);row.optString("product_name")+" × "+row.optDouble("quantity")+" "+row.optString("unit")}
+         jarvisReply="Counter bill preview: "+summary+". Total ₹"+String.format(Locale.US,"%.2f",total)+". Customer "+customer.ifBlank{"Walk-in"}+". Payment "+method.uppercase(Locale.US)+" / "+status+". Ek baar 'haan confirm' boliye; stock tabhi deduct hoga."
+         jarvisStatus="Counter bill preview • one final confirmation required"
+        }
+        message=jarvisReply
+        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_preview")
        }else if(intent=="catalog_action"){
         val action=interpreted.optJSONObject("catalog_action")
         val kind=action?.optString("kind").orEmpty()
