@@ -512,3 +512,8 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Supabase JARVIS Edge Function version 16 is ACTIVE with JWT verification enabled. The structured response schema explicitly includes supplier_payment so the AI can return the object consumed by both Admin clients.
 - Native debtor-balance lookup now uses the admin-only aggregate/history RPC instead of loading a capped 1,000-row ledger page. This avoids stale or incomplete balances as the ledger grows.
 - Remaining field validation is still required on the physical Admin APK; no live customer/supplier test entries were created during implementation.
+
+
+## 2026-12-16 — JARVIS pending confirmation clarity
+- Native Build 1013 run 49752880159 passed for commit 236de25305109cba317fd31fc5604d4c4ad96796. Secure debtor-balance lookup now uses the admin-only RPC, avoiding capped REST pagination.
+- Native JARVIS now identifies pending Counter Bill and Supplier Payment confirmations correctly if the user asks a follow-up before confirming. This is a UI/voice clarity fix; no database behavior changed.
