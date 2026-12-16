@@ -1224,7 +1224,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus="";jarvisPendingActionType="cashbook"
          jarvisRunOrderAction?.invoke(targetOrder,targetStatus)
         }
-       }else if(spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
+       }else if(jarvisPendingActionType=="cashbook"&&spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
         jarvisReply="Bhai, confirmation mein amount alag sunai diya. Preview ₹"+jarvisCashbookAmount+" hai. Sahi amount bolkar confirm karein."
         jarvisStatus="Confirmation amount mismatch"
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_amount_mismatch")
