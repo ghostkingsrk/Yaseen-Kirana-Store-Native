@@ -350,6 +350,7 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisPendingCounterSale by remember{mutableStateOf<JSONObject?>(null)}
  var jarvisPendingDebtorEntry by remember{mutableStateOf<JSONObject?>(null)}
  var jarvisPendingInventoryPurchase by remember{mutableStateOf<JSONObject?>(null)}
+ var jarvisPendingSupplierPayment by remember{mutableStateOf<JSONObject?>(null)}
  var jarvisRunOrderAction by remember{mutableStateOf<((JSONObject,String)->Unit)?>(null)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
@@ -1184,7 +1185,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus=""
        jarvisPendingProductId="";jarvisPendingProductName="";jarvisPendingProductField="";jarvisPendingProductValue=""
        jarvisPendingServiceField="";jarvisPendingServiceEnabled=null;jarvisPendingPrepMinutes=null;jarvisPendingCustomerNotice=null
-       jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false;jarvisPendingCategoryId="";jarvisPendingCategoryName="";jarvisPendingCategoryActive=null;jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisPendingDebtorEntry=null;jarvisPendingInventoryPurchase=null
+       jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false;jarvisPendingCategoryId="";jarvisPendingCategoryName="";jarvisPendingCategoryActive=null;jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisPendingDebtorEntry=null;jarvisPendingInventoryPurchase=null;jarvisPendingSupplierPayment=null
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
@@ -1262,6 +1263,31 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="Inventory purchase saved • stock verified";message=jarvisReply;loadAll(ss)
          if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_purchase_saved")
         }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, inventory purchase verify nahi hua: "+(e.message?:"error")+". Same request ID se retry safe hai; pehle Inventory aur Cashbook check karein.";jarvisStatus="Purchase unverified • safe retry";message=jarvisReply}
+        finally{jarvisCashbookSaving=false}}
+       }else if(jarvisPendingSupplierPayment!=null){
+        val plan=jarvisPendingSupplierPayment!!
+        jarvisCashbookSaving=true;jarvisStatus="Supplier payment settling…"
+        scope.launch{try{
+         val ss=session?:throw IOException("Admin session missing.")
+         val result=withContext(Dispatchers.IO){api.adminRpc("admin_settle_supplier_purchase",ss,JSONObject().put("p_client_request_id",plan.optString("client_request_id")).put("p_purchase_id",plan.optString("purchase_id")).put("p_amount",plan.optDouble("amount")).put("p_payment_method",plan.optString("payment_method")).put("p_notes",plan.optString("notes").ifBlank{JSONObject.NULL}))}
+         val purchaseId=result.optString("purchase_id");val paymentId=result.optString("payment_id")
+         if(purchaseId!=plan.optString("purchase_id")||paymentId.isBlank())throw IOException("Supplier payment RPC returned invalid IDs.")
+         val rows=withContext(Dispatchers.IO){api.adminTable("store_inventory_purchases","id,supplier_name,invoice_number,total_amount,paid_amount,pending_amount",ss,"&id=eq."+purchaseId+"&limit=1")}
+         val saved=rows.optJSONObject(0)?:throw IOException("Supplier purchase read-back missing.")
+         if(kotlin.math.abs(saved.optDouble("paid_amount",Double.NaN)-result.optDouble("paid_amount",Double.NaN))>0.009||kotlin.math.abs(saved.optDouble("pending_amount",Double.NaN)-result.optDouble("pending_amount",Double.NaN))>0.009||kotlin.math.abs(saved.optDouble("paid_amount")-plan.optDouble("paid_before")-plan.optDouble("amount"))>0.009)throw IOException("Supplier outstanding balance mismatch.")
+         val paymentRows=withContext(Dispatchers.IO){api.adminTable("store_supplier_payment_transactions","id,purchase_id,amount,payment_method,cashbook_entry_id",ss,"&id=eq."+paymentId+"&limit=1")}
+         val payment=paymentRows.optJSONObject(0)?:throw IOException("Supplier payment transaction read-back missing.")
+         if(payment.optString("purchase_id")!=purchaseId||kotlin.math.abs(payment.optDouble("amount",Double.NaN)-plan.optDouble("amount"))>0.009||payment.optString("payment_method")!=plan.optString("payment_method"))throw IOException("Supplier payment transaction mismatch.")
+         val cashId=payment.optString("cashbook_entry_id")
+         if(cashId.isBlank())throw IOException("Supplier payment Cashbook link missing.")
+         val cashRows=withContext(Dispatchers.IO){api.adminTable("store_cashbook_entries","id,entry_type,category,amount","&id=eq."+cashId+"&limit=1".let{api.adminTable("store_cashbook_entries","id,entry_type,category,amount",ss,it)})}
+         val cash=cashRows.optJSONObject(0)?:throw IOException("Supplier payment Cashbook read-back missing.")
+         if(cash.optString("entry_type")!="expense"||cash.optString("category")!="Supplier payment"||kotlin.math.abs(cash.optDouble("amount",Double.NaN)-plan.optDouble("amount"))>0.009)throw IOException("Supplier payment Cashbook entry mismatch.")
+         jarvisPendingSupplierPayment=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab="Inventory"
+         jarvisReply="Ji, "+saved.optString("supplier_name")+" ko ₹"+String.format(Locale.US,"%.2f",plan.optDouble("amount"))+" payment save aur verify ho gayi. Ab supplier ka pending ₹"+String.format(Locale.US,"%.2f",saved.optDouble("pending_amount"))+" hai. Cashbook bhi verify ho gaya."
+         jarvisStatus="Supplier payment settled • database verified";message=jarvisReply;loadAll(ss)
+         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_payment_saved")
+        }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, supplier payment verify nahi hui: "+(e.message?:"error")+". Same request ID se retry safe hai; pehle Inventory/Cashbook check karein.";jarvisStatus="Supplier payment unverified • safe retry";message=jarvisReply}
         finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingCounterSale!=null){
         val plan=jarvisPendingCounterSale!!
@@ -1536,6 +1562,33 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="Inventory purchase preview • one final confirmation required"
         }
         message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_purchase_preview")
+       }else if(intent=="supplier_payment"){
+        val payment=interpreted.optJSONObject("supplier_payment")
+        val supplier=payment?.optString("supplier_name").orEmpty().trim()
+        val invoice=payment?.optString("invoice_number").orEmpty().trim()
+        val amount=payment?.optDouble("amount",Double.NaN)?:Double.NaN
+        val method=payment?.optString("payment_method").orEmpty()
+        val notes=payment?.optString("notes").orEmpty()
+        var problem=if(interpreted.optBoolean("needs_clarification"))interpreted.optString("clarification").ifBlank{"Supplier, payment amount aur cash/UPI/bank method clear karein."}else ""
+        if(problem.isBlank()&&(supplier.length<2||!amount.isFinite()||amount<=0||method !in setOf("cash","upi","bank")))problem="Supplier ka exact naam, positive payment amount aur cash/UPI/bank method batayein."
+        if(problem.isBlank()){
+         val purchases=withContext(Dispatchers.IO){api.adminTable("store_inventory_purchases","id,supplier_name,invoice_number,total_amount,paid_amount,pending_amount,purchase_date",session!!,"&pending_amount=gt.0&order=purchase_date.desc&limit=1000")}
+         val open=(0 until purchases.length()).mapNotNull{purchases.optJSONObject(it)}.filter{row->row.optString("supplier_name").trim().equals(supplier,true)&&(invoice.isBlank()||row.optString("invoice_number").trim().equals(invoice,true))}
+         if(open.isEmpty())problem="Is supplier/invoice ka koi outstanding purchase nahi mila."
+         else if(open.size!=1)problem="Is supplier ke "+open.size+" outstanding purchases mile. Exact invoice number batayein."
+         else{
+          val purchase=open.single();val pending=purchase.optDouble("pending_amount",0.0);val paidBefore=purchase.optDouble("paid_amount",0.0)
+          if(amount>pending+0.009)problem="Supplier ka pending ₹"+String.format(Locale.US,"%.2f",pending)+" hai; payment isse zyada nahi ho sakti."
+          else{
+           val plan=JSONObject().put("client_request_id",UUID.randomUUID().toString()).put("purchase_id",purchase.optString("id")).put("supplier_name",supplier).put("invoice_number",purchase.optString("invoice_number")).put("amount",amount).put("payment_method",method).put("notes",notes).put("paid_before",paidBefore).put("pending_before",pending)
+           jarvisPendingSupplierPayment=plan;jarvisPendingActionType="supplier_payment";jarvisAwaitingConfirmation=true;showJarvisCashbookConfirm=false
+           jarvisReply="Supplier payment preview: "+purchase.optString("supplier_name")+" • Invoice "+purchase.optString("invoice_number").ifBlank{"not set"}+" • Payment ₹"+String.format(Locale.US,"%.2f",amount)+" • "+method.uppercase(Locale.US)+" • Naya pending ₹"+String.format(Locale.US,"%.2f",pending-amount)+". Cashbook expense bhi banega. Ek baar haan confirm boliye."
+           jarvisStatus="Supplier payment preview • one final confirmation required"
+          }
+         }
+        }
+        if(problem.isNotBlank()){jarvisReply="Bhai, "+problem+" Koi supplier payment save nahi hui.";jarvisStatus="Supplier payment details required • no write"}
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_payment_preview")
        }else if(intent=="counter_sale"){
         val sale=interpreted.optJSONObject("counter_sale")
         val rawItems=sale?.optJSONArray("items")?:JSONArray()
