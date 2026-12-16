@@ -810,7 +810,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","sale_id,product_name,quantity",activeSession,"&limit=1000")}
      answerJarvis(question,allowWhenVoiceDisabled,rows)
     }catch(e:Exception){
-     jarvisReply="SHAHRUKH BHAI, counter sale items load nahi ho paaye: ${e.message?:\"network ya permission error\"}. Isliye main incomplete top-selling report nahi dikha raha. Admin data refresh karke dobara poochhiye."
+     jarvisReply="SHAHRUKH BHAI, counter sale items load nahi ho paaye: ${e.message?:"network ya permission error"}. Isliye main incomplete top-selling report nahi dikha raha. Admin data refresh karke dobara poochhiye."
      jarvisStatus="Top-selling report failed • counter items unavailable"
      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_failed")
     }
