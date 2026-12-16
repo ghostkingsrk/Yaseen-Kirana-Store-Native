@@ -248,7 +248,7 @@ fun StoreScreenEntrance(content: @Composable () -> Unit) {
 @Composable
 fun StoreTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val motion = remember(context) { detectStoreMotion(context) }
+    val motion = remember(context) { runCatching { detectStoreMotion(context) }.getOrDefault(StoreMotionSpec(StoreMotionTier.LIGHT, 0, true)) }
     CompositionLocalProvider(LocalStoreMotion provides motion) {
         MaterialTheme(
             colorScheme = StoreColors,
