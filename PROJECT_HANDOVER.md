@@ -525,3 +525,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Admin and Website JARVIS verify the linked Cashbook row's ID, income type, category, non-voided state, and exact amount before reporting success.
 - Historical ledger rows were not backfilled, so no historical cashbook income was fabricated.
 - Native Admin build and Website checks are pending for this code update; physical device and live test-entry verification remain outstanding.
+
+
+## 2026-12-16 — JARVIS counter pricing and supplier balance
+- Edge Function v18 adds the read-only `supplier_balance` intent; Website check #205 passed with supplier outstanding aggregation by exact supplier name.
+- JARVIS counter billing now reads configured `store_product_pricing` and applies quantity bundle pricing (bundle price plus remaining single-unit rates), matching the Admin Counter screen.
+- If a product has custom-weight or selectable weight pack options, JARVIS refuses to guess and directs the operator to select the exact option in Counter.
+- Native changes are included in the next release build; device-level verification is still required.

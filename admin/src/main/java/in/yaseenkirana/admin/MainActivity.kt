@@ -1544,6 +1544,21 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="Debtor balance lookup complete"
         }catch(e:Exception){jarvisReply="Debtor balance load nahi hua: "+(e.message?:"error");jarvisStatus="Debtor lookup failed"}
         message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_balance")
+       }else if(intent=="supplier_balance"){
+        val target=interpreted.optJSONObject("supplier_balance")?.optString("target").orEmpty().trim()
+        if(interpreted.optBoolean("needs_clarification")||target.length<2){jarvisReply=interpreted.optString("clarification").ifBlank{"Supplier ka exact naam batayein."};jarvisStatus="Supplier balance lookup details required"}
+        else try{
+         val rows=withContext(Dispatchers.IO){api.adminTable("store_inventory_purchases","supplier_name,invoice_number,total_amount,paid_amount,pending_amount,purchase_date",session!!,"&pending_amount=gt.0&order=purchase_date.desc&limit=1000")}
+         val matches=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}.filter{it.optString("supplier_name").trim().equals(target,true)}
+         if(matches.isEmpty())jarvisReply=target+" ka koi outstanding supplier balance nahi mila."
+         else{
+          val outstanding=matches.sumOf{it.optDouble("pending_amount",0.0)}
+          val detail=matches.take(5).joinToString("; "){it.optString("invoice_number").ifBlank{"Invoice not set"}+" ₹"+String.format(Locale.US,"%.2f",it.optDouble("pending_amount"))}
+          jarvisReply=target+" ka total supplier outstanding ₹"+String.format(Locale.US,"%.2f",outstanding)+" hai. Open invoices: "+matches.size+". "+detail
+         }
+         jarvisStatus="Supplier outstanding lookup complete"
+        }catch(e:Exception){jarvisReply="Supplier balance load nahi hua: "+(e.message?:"error");jarvisStatus="Supplier balance lookup failed"}
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_balance")
        }else if(intent=="inventory_purchase"){
         val purchase=interpreted.optJSONObject("inventory_purchase");val rawItems=purchase?.optJSONArray("items")?:JSONArray()
         val supplier=purchase?.optString("supplier_name").orEmpty().trim();val method=purchase?.optString("payment_method").orEmpty()
@@ -1633,8 +1648,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           if(!p.optBoolean("is_available",true)){problem="Product '"+name+"' abhi customer store mein available nahi hai.";break}
           if(!price.isFinite()||price<0){problem="Product '"+name+"' ka current selling price valid nahi hai.";break}
           if(qty>stock+0.0001){problem="Product '"+name+"' ka stock "+stock+" "+unit+" hai, requested quantity "+qty+" hai.";break}
-          lines.put(JSONObject().put("product_id",p.optString("id")).put("product_name",p.optString("name_en").ifBlank{p.optString("name_hi")}).put("unit",unit).put("quantity",qty).put("unit_price",price).put("is_custom",false))
-          total+=qty*price
+          val pricing=withContext(Dispatchers.IO){Pair(api.adminTable("store_product_pricing","pricing_mode,single_unit_price,bundle_quantity,bundle_price,custom_weight_enabled",session!!,"&product_id=eq."+p.optString("id")+"&limit=1"),api.adminTable("store_product_price_options","id,option_kind,label,price,is_active",session!!,"&product_id=eq."+p.optString("id")+"&is_active=eq.true&order=sort_order.asc"))}
+          val pr=pricing.first.optJSONObject(0)
+          val weightOptions=(0 until pricing.second.length()).mapNotNull{pricing.second.optJSONObject(it)}.filter{it.optString("option_kind")=="weight"}
+          if(pr?.optBoolean("custom_weight_enabled")==true||weightOptions.isNotEmpty()){problem="Product '"+name+"' ke pack/weight options configured hain. Exact pack/weight select karne ke liye Counter screen use karein; guessed rate se bill nahi banaya.";break}
+          val single=if(pr?.optString("pricing_mode")=="quantity")pr.optDouble("single_unit_price",price) else price
+          val bundleQty=if(pr?.optString("pricing_mode")=="quantity")pr.optInt("bundle_quantity") else 0
+          val bundlePrice=pr?.optDouble("bundle_price")?:0.0
+          val wholeQty=qty.toInt()
+          val lineTotal=if(pr?.optString("pricing_mode")=="quantity"&&qty==wholeQty.toDouble()&&bundleQty>1&&bundlePrice>=0) (wholeQty/bundleQty)*bundlePrice+(wholeQty%bundleQty)*single else qty*single
+          val effectivePrice=lineTotal/qty
+          lines.put(JSONObject().put("product_id",p.optString("id")).put("product_name",p.optString("name_en").ifBlank{p.optString("name_hi")}).put("unit",unit).put("quantity",qty).put("unit_price",effectivePrice).put("is_custom",false))
+          total+=lineTotal
          }
         }
         if(problem.isNotBlank()){jarvisReply="Bhai, "+problem+" Koi bill save nahi hua.";jarvisStatus="Counter bill details required • no sale"}
