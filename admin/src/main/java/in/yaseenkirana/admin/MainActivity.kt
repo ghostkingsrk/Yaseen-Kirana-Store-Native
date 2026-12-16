@@ -746,8 +746,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  }
  // Voice command router: read-only store insights and refill suggestions use only currently loaded Supabase data.
  // Any consequential stock/price/billing change still opens a preview and requires the admin's manual confirmation.
- fun answerJarvis(question:String){
-  if(!jarvisEnabled)return
+ fun answerJarvis(question:String,allowWhenVoiceDisabled:Boolean=false){
+  if(!jarvisEnabled&&!allowWhenVoiceDisabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
   val stockChangeIntent=listOf("stock badlo","stock change","stock update","stock ko","quantity badlo","quantity change","quantity update","kar do","kardo","badal do").any{q.contains(it)} && (q.contains("stock")||q.contains("quantity"))
   val priceChangeIntent=listOf("price badlo","rate badlo","badal do","badalna","change price","change rate","update price","update rate","set price","set rate","kar do","kardo").any{q.contains(it)} && listOf("price","rate","bhav","daam").any{q.contains(it)}
@@ -810,7 +810,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_empty")
      }else{
       jarvisStatus="Product data refreshed • ${products.size} products"
-      answerJarvis(question)
+      answerJarvis(question,allowWhenVoiceDisabled)
      }
     }catch(e:Exception){
      failedAdminSections=failedAdminSections+"Products"
@@ -1338,7 +1338,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }else{
         val destination=interpreted.optString("navigation")
         if(destination in adminTabs)tab=destination
-        answerJarvis(jarvisTranscript)
+        answerJarvis(jarvisTranscript,textCommandAllowed)
         message=jarvisReply
        }
       }catch(e:Exception){
