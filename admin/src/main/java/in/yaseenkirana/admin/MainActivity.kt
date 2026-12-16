@@ -396,10 +396,12 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};var selectedFestivalImageUri by remember{mutableStateOf<Uri?>(null)};val festivalImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedFestivalImageUri=uri};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ }
  val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
  val secureSessionPrefs=remember(context){
-  val masterKey=MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-  EncryptedSharedPreferences.create(context,"admin_secure_session",masterKey,
-   EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-   EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+  runCatching{
+   val masterKey=MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+   EncryptedSharedPreferences.create(context,"admin_secure_session",masterKey,
+    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+  }.getOrNull()
  }
  var sessionRestoring by remember{mutableStateOf(true)};var sessionRestoreAttempt by remember{mutableStateOf(0)};var canRetrySessionRestore by remember{mutableStateOf(false)}
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var passwordVisible by remember{mutableStateOf(false)};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
@@ -2025,13 +2027,20 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   lifecycleOwner.lifecycle.addObserver(observer)
   onDispose{lifecycleOwner.lifecycle.removeObserver(observer)}
  }
- LaunchedEffect(sessionRestoreAttempt){
-  val savedRefreshToken=secureSessionPrefs.getString("refresh_token",null)
+ LaunchedEffect(sessionRestoreAttempt,secureSessionPrefs){
+  val securePrefs=secureSessionPrefs
+  if(securePrefs==null){
+   message="Secure login storage phone par open nahi ho paayi. App restart karke dobara try karein; store data safe hai."
+   canRetrySessionRestore=false
+   sessionRestoring=false
+   return@LaunchedEffect
+  }
+  val savedRefreshToken=runCatching{securePrefs.getString("refresh_token",null)}.getOrNull()
   try{
    if(!savedRefreshToken.isNullOrBlank()){
     canRetrySessionRestore=true
     val restored=withContext(Dispatchers.IO){api.refreshSession(savedRefreshToken)}
-    secureSessionPrefs.edit().putString("refresh_token",restored.refreshToken).apply()
+    securePrefs.edit().putString("refresh_token",restored.refreshToken).apply()
     session=restored
     FirebaseMessaging.getInstance().token.addOnSuccessListener{token->
      scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(token,role="admin",session=restored)}}}
@@ -2041,8 +2050,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }catch(e:Exception){
    val failure=e.message.orEmpty()
    val refreshRejected=Regex("Store API (400|401|403):").containsMatchIn(failure)||failure.contains("invalid_grant",ignoreCase=true)||failure.contains("refresh token",ignoreCase=true)
-   if(refreshRejected){secureSessionPrefs.edit().clear().apply();canRetrySessionRestore=false;message="Saved admin session expired. Please login again."}
-   else{canRetrySessionRestore=!secureSessionPrefs.getString("refresh_token",null).isNullOrBlank();message="Internet/server connection se session restore nahi hua. Internet check karke Retry karein; saved login safe hai."}
+   if(refreshRejected){securePrefs.edit().clear().apply();canRetrySessionRestore=false;message="Saved admin session expired. Please login again."}
+   else{canRetrySessionRestore=!securePrefs.getString("refresh_token",null).isNullOrBlank();message="Internet/server connection se session restore nahi hua. Internet check karke Retry karein; saved login safe hai."}
   }finally{sessionRestoring=false}
  }
  if(sessionRestoring){
@@ -2061,14 +2070,14 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      Spacer(Modifier.height(12.dp));Text("Secure Admin Login",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
      OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Admin email")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
      OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),visualTransformation=if(passwordVisible)androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),trailingIcon={TextButton(onClick={passwordVisible=!passwordVisible}){Text(if(passwordVisible)"Hide" else "Show")}})
-     Button(enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};secureSessionPrefs.edit().putString("refresh_token",s.refreshToken).apply();session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth().padding(top=8.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
+     Button(enabled=secureSessionPrefs!=null&&!busy&&email.isNotBlank()&&password.isNotBlank(),onClick={busy=true;scope.launch{try{val s=withContext(Dispatchers.IO){api.signIn(email.trim(),password)};secureSessionPrefs?.edit()?.putString("refresh_token",s.refreshToken)?.apply();session=s;FirebaseMessaging.getInstance().token.addOnSuccessListener{t->scope.launch{runCatching{withContext(Dispatchers.IO){api.registerFcmToken(t,role="admin",session=s)}}}};loadAll(s)}catch(e:Exception){message=e.message?: "Login failed"}finally{busy=false}}},modifier=Modifier.fillMaxWidth().padding(top=8.dp)){Text(if(busy)"Please wait..." else "Secure Login")}
      Text(message,Modifier.padding(top=4.dp),color=if(message=="Authorized admin account se login karein.")MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
      if(canRetrySessionRestore)TextButton(onClick={sessionRestoring=true;sessionRestoreAttempt++},enabled=!busy){Text("Retry saved admin login")}
     }
    }
   }
  }else{
-  Scaffold(modifier=Modifier.fillMaxSize(),topBar={TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),titleContentColor=MaterialTheme.colorScheme.onSurface,actionIconContentColor=MaterialTheme.colorScheme.primary),title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Refresh")};TextButton(onClick={secureSessionPrefs.edit().clear().apply();session=null;password="";passwordVisible=false}){Text("Logout")}})},bottomBar={NavigationBar(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),tonalElevation=8.dp){adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t;if(t=="Products")session?.let{refreshAdminProducts(it)}},icon={Text(when(t){"Dashboard"->"⌂";"Orders"->"▣";"Products"->"▤";"Categories"->"▦";else->"★"})},label={Text(t)})}}}){pad->
+  Scaffold(modifier=Modifier.fillMaxSize(),topBar={TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),titleContentColor=MaterialTheme.colorScheme.onSurface,actionIconContentColor=MaterialTheme.colorScheme.primary),title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Refresh")};TextButton(onClick={secureSessionPrefs?.edit()?.clear()?.apply();session=null;password="";passwordVisible=false}){Text("Logout")}})},bottomBar={NavigationBar(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),tonalElevation=8.dp){adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t;if(t=="Products")session?.let{refreshAdminProducts(it)}},icon={Text(when(t){"Dashboard"->"⌂";"Orders"->"▣";"Products"->"▤";"Categories"->"▦";else->"★"})},label={Text(t)})}}}){pad->
    Column(Modifier.fillMaxSize().padding(pad)){
     if(adminDataLoading)LinearProgressIndicator(Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=2.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
