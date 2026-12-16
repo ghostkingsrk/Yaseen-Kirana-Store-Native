@@ -1280,7 +1280,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          if(payment.optString("purchase_id")!=purchaseId||kotlin.math.abs(payment.optDouble("amount",Double.NaN)-plan.optDouble("amount"))>0.009||payment.optString("payment_method")!=plan.optString("payment_method"))throw IOException("Supplier payment transaction mismatch.")
          val cashId=payment.optString("cashbook_entry_id")
          if(cashId.isBlank())throw IOException("Supplier payment Cashbook link missing.")
-         val cashRows=withContext(Dispatchers.IO){api.adminTable("store_cashbook_entries","id,entry_type,category,amount","&id=eq."+cashId+"&limit=1".let{api.adminTable("store_cashbook_entries","id,entry_type,category,amount",ss,it)})}
+         val cashRows=withContext(Dispatchers.IO){api.adminTable("store_cashbook_entries","id,entry_type,category,amount",ss,"&id=eq."+cashId+"&limit=1")}
          val cash=cashRows.optJSONObject(0)?:throw IOException("Supplier payment Cashbook read-back missing.")
          if(cash.optString("entry_type")!="expense"||cash.optString("category")!="Supplier payment"||kotlin.math.abs(cash.optDouble("amount",Double.NaN)-plan.optDouble("amount"))>0.009)throw IOException("Supplier payment Cashbook entry mismatch.")
          jarvisPendingSupplierPayment=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab="Inventory"
