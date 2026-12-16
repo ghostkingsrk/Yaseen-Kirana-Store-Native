@@ -354,23 +354,23 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  var jarvisRunOrderAction by remember{mutableStateOf<((JSONObject,String)->Unit)?>(null)}
  var jarvisStatus by remember{mutableStateOf("JARVIS OFF • Microphone inactive")}
  var jarvisTtsReady by remember{mutableStateOf(false)}
- val jarvisTts=remember(context){TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}
+ val jarvisTts=remember(context){runCatching{TextToSpeech(context){status->jarvisTtsReady=status==TextToSpeech.SUCCESS}}.getOrNull()}
  LaunchedEffect(jarvisTtsReady){if(jarvisTtsReady)runCatching{
-   val hindiVoices=jarvisTts.voices.orEmpty().filter{it.locale.language=="hi"}
+   val hindiVoices=jarvisTts?.voices.orEmpty().filter{it.locale.language=="hi"}
    val maleHindiVoice=hindiVoices
     .filter{it.name.contains("male",true)||it.name.contains("masculine",true)}
     .sortedBy{it.isNetworkConnectionRequired}
     .firstOrNull()
    val hindiFallback=hindiVoices.sortedBy{it.isNetworkConnectionRequired}.firstOrNull()
-   jarvisTts.language=Locale("hi","IN")
-   (maleHindiVoice?:hindiFallback)?.let{jarvisTts.voice=it}
-   jarvisTts.setPitch(0.96f)
-   jarvisTts.setSpeechRate(1.0f)
+   jarvisTts?.language=Locale("hi","IN")
+   (maleHindiVoice?:hindiFallback)?.let{jarvisTts?.voice=it}
+   jarvisTts?.setPitch(0.96f)
+   jarvisTts?.setSpeechRate(1.0f)
    jarvisStatus=if(maleHindiVoice!=null) "Calm Hindi voice active • Normal speed" else "Hindi voice active • Calm tone • Normal speed (voice type depends on phone TTS)"
   }}
- DisposableEffect(jarvisTts){onDispose{runCatching{jarvisTts.stop();jarvisTts.shutdown()}}}
+ DisposableEffect(jarvisTts){onDispose{runCatching{jarvisTts?.stop();jarvisTts?.shutdown()}}}
  val jarvisAudioPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-  if(granted){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
+  if(granted){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts?.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
   else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="Microphone permission nahi mili. JARVIS OFF hai."}
  }
  val jarvisSpeechLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
@@ -528,27 +528,27 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      jarvisCounterStatus="Preview ready • "+prepared.size+" items • ₹"+amount+". Counter screen par rate/quantity check karke Save Counter Bill dabayein."
      jarvisReply="Ji SHAHRUKH BHAI. "+prepared.size+" items counter bill ke preview mein add kar diye hain. Total ₹"+amount+". Aap check karke Save Counter Bill dabaiye."
      jarvisStatus="Counter bill preview ready • save aapki confirmation ke baad"
-     if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_preview")
+     if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_preview")
     }
    }catch(e:Exception){
     jarvisCounterStatus=e.message?: "Voice bill prepare nahi hua."
     jarvisReply=jarvisCounterStatus
     jarvisStatus="Bill preview nahi bana"
-    if(jarvisTtsReady)jarvisTts.speak(jarvisCounterStatus,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_error")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisCounterStatus,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_error")
    }
   }
  }
 
  fun prepareJarvisCashbookExpense(amount:String,description:String,entryType:String="expense"){
   val value=amount.replace(",","").toDoubleOrNull()
-  if(value==null||!value.isFinite()||value<=0){jarvisReply="SHAHRUKH BHAI, amount sahi se boliye. Jaise cashbook mein 1500 rupaye kharcha.";if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid");return}
+  if(value==null||!value.isFinite()||value<=0){jarvisReply="SHAHRUKH BHAI, amount sahi se boliye. Jaise cashbook mein 1500 rupaye kharcha.";if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid");return}
   jarvisCashbookAmount=String.format(Locale.US,"%.2f",value)
   jarvisCashbookDescription=description.trim().ifBlank{if(entryType=="income")"Cash received" else "General expense"}
   jarvisCashbookEntryType=entryType
   showJarvisCashbookConfirm=true
   jarvisReply="SHAHRUKH BHAI, ₹$jarvisCashbookAmount ki "+(if(entryType=="income")"income / jama" else "expense / kharcha")+" entry ka preview bana diya hai. Save karne se pehle details check kar lijiye."
   jarvisStatus="Cashbook "+entryType+" preview • confirmation required"
-  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
+  if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
  }
 
  fun saveJarvisCashbookEntry(amount:String,description:String,entryType:String){
@@ -556,20 +556,20 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(value==null||!value.isFinite()||value<=0.0){
    jarvisReply="SHAHRUKH BHAI, amount valid nahi hai. Entry save nahi hui."
    jarvisStatus="Cashbook amount invalid"
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_invalid")
    return
   }
   if(entryType !in setOf("income","expense")){
    jarvisReply="SHAHRUKH BHAI, entry type valid nahi hai. Koi entry save nahi hui."
    jarvisStatus="Cashbook entry type invalid"
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_type_invalid")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_type_invalid")
    return
   }
   val ss=session
   if(ss==null){
    jarvisReply="SHAHRUKH BHAI, Admin login session nahi mila. Cashbook entry save nahi hui."
    jarvisStatus="Cashbook login required"
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_login")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_login")
    return
   }
   if(jarvisCashbookSaving)return
@@ -578,7 +578,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   jarvisCashbookSaving=true
   jarvisReply="SHAHRUKH BHAI, ₹$amountText ki $cleanDescription entry Cashbook mein save kar raha hoon."
   jarvisStatus="Cashbook entry saving…"
-  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saving")
+  if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saving")
   scope.launch{
    try{
     val date=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
@@ -613,12 +613,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     jarvisStatus="Cashbook entry saved and verified"
     message=jarvisReply
     tab="Cashbook"
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saved")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_saved")
    }catch(e:Exception){
     jarvisReply="SHAHRUKH BHAI, Cashbook entry save confirm nahi hui: "+(e.message?:"error")+". Dobara bolne se pehle Cashbook check kar lein."
     jarvisStatus="Cashbook save failed • verify manually"
     message=jarvisReply
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_failed")
    }finally{jarvisCashbookSaving=false}
   }
  }
@@ -628,16 +628,16 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(ss==null||orderId.isBlank()){jarvisReply="Bhai, Admin session ya exact order missing hai. Payment status change nahi hua.";jarvisStatus="Payment update validation failed";return}
   if(jarvisCashbookSaving)return
   jarvisCashbookSaving=true;jarvisReply="Order #"+orderNumber+" ka payment received status save aur verify kar raha hoon.";jarvisStatus="Payment status saving…"
-  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_saving")
+  if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_saving")
   scope.launch{try{
    val saved=withContext(Dispatchers.IO){api.adminUpdatePaymentStatus(orderId,"paid",ss)}
    val row=saved.optJSONObject("order")?:throw IOException("Payment update response mein order missing hai.")
    if(row.optString("id")!=orderId||row.optString("payment_status")!="paid")throw IOException("Payment status exact order read-back se verify nahi hua.")
    jarvisPendingPaymentOrderId="";jarvisPendingPaymentOrderNumber="";jarvisPendingPaymentAmount="";jarvisPendingActionType="cashbook";jarvisAwaitingConfirmation=false
    tab="Orders";jarvisReply="Ji, order #"+orderNumber+" (₹"+amount+") ka payment status PAID save aur verify ho gaya.";jarvisStatus="Payment received • database verified";message=jarvisReply
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_saved")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_saved")
    loadAll(ss)
-  }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, order #"+orderNumber+" ka payment received status verify nahi hua: "+(e.message?:"error")+". Orders mein payment status check karein.";jarvisStatus="Payment update failed • verify manually";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_failed")}finally{jarvisCashbookSaving=false}}
+  }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, order #"+orderNumber+" ka payment received status verify nahi hua: "+(e.message?:"error")+". Orders mein payment status check karein.";jarvisStatus="Payment update failed • verify manually";message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_payment_failed")}finally{jarvisCashbookSaving=false}}
  }
 
  fun saveJarvisFeedbackReply(feedbackId:String,replyText:String,customerName:String){
@@ -645,14 +645,14 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(ss==null||feedbackId.isBlank()||replyText.isBlank()){
    jarvisReply="SHAHRUKH BHAI, feedback reply ke liye valid Admin session ya details nahi mili. Kuch save nahi hua."
    jarvisStatus="Feedback reply validation failed"
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_invalid")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_invalid")
    return
   }
   if(jarvisCashbookSaving)return
   jarvisCashbookSaving=true
   jarvisReply=customerName+" ke feedback ka reply save aur verify kar raha hoon."
   jarvisStatus="Feedback reply saving…"
-  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_saving")
+  if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_saving")
   scope.launch{
    try{
     withContext(Dispatchers.IO){
@@ -672,14 +672,14 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     jarvisReply="Ji, "+customerName+" ke feedback ka reply '"+replyText+"' database mein save aur verify ho gaya."+pushText
     jarvisStatus="Feedback reply saved and verified"
     message=jarvisReply
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_saved")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_saved")
     loadAll(ss)
    }catch(e:Exception){
     jarvisAwaitingConfirmation=true
     jarvisReply="SHAHRUKH BHAI, feedback reply save verify nahi hua: "+(e.message?:"error")+". Wahi preview pending rakha hai; dobara confirm karne se pehle Feedback section check karein."
     jarvisStatus="Feedback reply failed • verify manually"
     message=jarvisReply
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_failed")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_failed")
    }finally{jarvisCashbookSaving=false}
   }
  }
@@ -702,7 +702,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   tab="Products"
   jarvisReply="SHAHRUKH BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka naya rate ₹"+newPrice+" set karne ke liye Quick Edit khol diya hai. Details check karke Save Changes dabaiye. Maine abhi kuch save nahi kiya."
   jarvisStatus="Product price edit preview • manual save required"
-  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_price_edit_preview")
+  if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_price_edit_preview")
  }
 
  fun openJarvisProductStockEditor(p:JSONObject,newStock:String){
@@ -723,7 +723,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   tab="Products"
   jarvisReply="SHAHRUKH BHAI, "+p.optString("name_en").ifBlank{p.optString("name_hi")}+" ka stock "+newStock+" "+p.optString("unit","unit")+" set karne ke liye Quick Edit khol diya hai. Check karke Save Changes dabaiye. Abhi save nahi hua."
   jarvisStatus="Product stock edit preview • manual save required"
-  if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_stock_edit_preview")
+  if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_stock_edit_preview")
  }
 
  fun saveJarvisProductChange(product:JSONObject,field:String,valueText:String,name:String){
@@ -732,7 +732,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   if(ss==null||field !in setOf("price","stock_qty")||value==null||!value.isFinite()||value<0.0){
    jarvisReply="Bhai, product update ke liye valid Admin session ya value nahi mili. Koi change save nahi hua."
    jarvisStatus="Product update validation failed"
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_invalid")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_invalid")
    return
   }
   scope.launch{
@@ -749,12 +749,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     tab="Products"
     jarvisReply="Ho gaya bhai. "+name+" ka "+(if(field=="price")"rate ₹"+String.format(Locale.US,"%.2f",value) else "stock "+value)+" database mein save aur verify ho gaya."
     jarvisStatus="Product update saved • database verified"
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_saved")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_saved")
     loadAll(ss)
    }catch(e:Exception){
     jarvisReply="Bhai, "+name+" ka update verify nahi hua: "+(e.message?:"unknown error")+". Main ise successful nahi bataunga."
     jarvisStatus="Product update failed or unverified"
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_failed")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_product_failed")
    }
   }
  }
@@ -801,12 +801,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    if(activeSession==null){
     jarvisReply="SHAHRUKH BHAI, Admin session nahi mila. Pehle login karke dobara top-selling report poochhiye."
     jarvisStatus="Top-selling report unavailable • no admin session"
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_session")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_session")
     return
    }
    jarvisReply="SHAHRUKH BHAI, online aur counter sales items mila kar top-selling report nikal raha hoon."
    jarvisStatus="Loading online + counter sales items"
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_loading")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_loading")
    scope.launch{
     try{
      val combinedItems=withContext(Dispatchers.IO){
@@ -849,7 +849,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     }catch(e:Exception){
      jarvisReply="SHAHRUKH BHAI, pichhle 7 din ki online/counter item history load nahi ho paayi: ${e.message?:"network ya permission error"}. Isliye incomplete top-selling report nahi dikha raha."
      jarvisStatus="Top-selling report failed • sales history unavailable"
-     if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_failed")
+     if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_failed")
     }
    }
    return
@@ -864,18 +864,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    if(adminDataLoading){
     jarvisReply="SHAHRUKH BHAI, product data abhi load ho raha hai. Refresh complete hote hi dobara poochhiye."
     jarvisStatus="Product data loading"
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_loading")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_loading")
     return
    }
    if(activeSession==null){
     jarvisReply="SHAHRUKH BHAI, Admin session nahi mila. Pehle login karke data refresh karein."
     jarvisStatus="Admin session unavailable"
-    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_session")
+    if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_session")
     return
    }
    jarvisReply="SHAHRUKH BHAI, product list abhi loaded nahi hai. Main server se refresh kar raha hoon."
    jarvisStatus="JARVIS product data auto-refresh"
-   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_refresh")
+   if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_refresh")
    scope.launch{
     try{
      val rows=withContext(Dispatchers.IO){api.adminTable("store_products","id,name_en,name_hi,description_hi,description_en,price,mrp,unit,stock_qty,is_available,category_id,image_url,expires_on,sku,purchase_cost,search_keywords",activeSession)}
@@ -884,7 +884,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      if(products.isEmpty()){
       jarvisReply="SHAHRUKH BHAI, server se refresh hua lekin store product list khaali mili. Admin Products section check karna hoga."
       jarvisStatus="Product list is empty"
-      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_empty")
+      if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_empty")
      }else{
       jarvisStatus="Product data refreshed • ${products.size} products"
       answerJarvis(question,allowWhenVoiceDisabled)
@@ -893,7 +893,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      failedAdminSections=failedAdminSections+"Products"
      jarvisReply="SHAHRUKH BHAI, product data refresh nahi ho paya: ${e.message?: "network ya permission error"}. Admin data refresh karke dobara poochhiye."
      jarvisStatus="Product data refresh failed"
-     if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_refresh_failed")
+     if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_products_refresh_failed")
     }
    }
    return
@@ -1175,7 +1175,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }else if(festivalVisibilityDesired!=null){
    val activeSession=session
    if(activeSession==null)reply="Bhai, festival status badalne ke liye pehle Admin login karein. Koi change nahi hua."
-   else{val desired=festivalVisibilityDesired;val actionTerms=setOf("festival","festivals","show","hide","activate","deactivate","enable","disable","active","inactive","dikhao","chhupao","please","the","ko","ka","ki","ke");val festivalTerms=terms.filterNot{it in actionTerms};jarvisReply="Bhai, saved festival campaign list check kar raha hoon.";jarvisStatus="Festival target lookup";scope.launch{try{val rows=withContext(Dispatchers.IO){api.adminFestivalCampaigns(activeSession)};val loaded=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)};festivalRows=loaded;val matches=loaded.filter{row->festivalTerms.isNotEmpty()&&festivalTerms.any{term->row.optString("title").contains(term,true)}};when{matches.isEmpty()->jarvisReply="Bhai, exact festival campaign nahi mila. Festivals section mein title check karein; koi change nahi hua.";matches.size>1->jarvisReply="Multiple festival campaigns match hui: "+matches.take(5).joinToString(", "){it.optString("title")}+". Exact title boliye; koi change nahi hua.";else->{val row=matches.single();val current=row.optBoolean("is_active");val name=row.optString("title");if(current==desired)jarvisReply="Festival "+name+" pehle se requested status mein hai." else{jarvisPendingActionType="catalog_visibility";jarvisPendingVisibilityTable="store_festival_campaigns";jarvisPendingVisibilityId=row.optString("id");jarvisPendingVisibilityName=name;jarvisPendingVisibilityActive=desired;jarvisAwaitingConfirmation=true;jarvisReply="Bhai, festival campaign "+name+" ko customer home par "+(if(desired)"SHOW" else "HIDE")+" karna hai? Ek baar haan confirm boliye."}}};message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_festival_preview")}catch(e:Exception){jarvisReply="Festival list load nahi hui: "+(e.message?:"error")+". Koi change nahi hua.";jarvisStatus="Festival lookup failed";message=jarvisReply}};return}
+   else{val desired=festivalVisibilityDesired;val actionTerms=setOf("festival","festivals","show","hide","activate","deactivate","enable","disable","active","inactive","dikhao","chhupao","please","the","ko","ka","ki","ke");val festivalTerms=terms.filterNot{it in actionTerms};jarvisReply="Bhai, saved festival campaign list check kar raha hoon.";jarvisStatus="Festival target lookup";scope.launch{try{val rows=withContext(Dispatchers.IO){api.adminFestivalCampaigns(activeSession)};val loaded=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)};festivalRows=loaded;val matches=loaded.filter{row->festivalTerms.isNotEmpty()&&festivalTerms.any{term->row.optString("title").contains(term,true)}};when{matches.isEmpty()->jarvisReply="Bhai, exact festival campaign nahi mila. Festivals section mein title check karein; koi change nahi hua.";matches.size>1->jarvisReply="Multiple festival campaigns match hui: "+matches.take(5).joinToString(", "){it.optString("title")}+". Exact title boliye; koi change nahi hua.";else->{val row=matches.single();val current=row.optBoolean("is_active");val name=row.optString("title");if(current==desired)jarvisReply="Festival "+name+" pehle se requested status mein hai." else{jarvisPendingActionType="catalog_visibility";jarvisPendingVisibilityTable="store_festival_campaigns";jarvisPendingVisibilityId=row.optString("id");jarvisPendingVisibilityName=name;jarvisPendingVisibilityActive=desired;jarvisAwaitingConfirmation=true;jarvisReply="Bhai, festival campaign "+name+" ko customer home par "+(if(desired)"SHOW" else "HIDE")+" karna hai? Ek baar haan confirm boliye."}}};message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_festival_preview")}catch(e:Exception){jarvisReply="Festival list load nahi hui: "+(e.message?:"error")+". Koi change nahi hua.";jarvisStatus="Festival lookup failed";message=jarvisReply}};return}
   }else if(categoryIntent&&categoryVisibilityDesired!=null){
    val actionWords=setOf("category","categories","subcategory","sub","show","hide","activate","deactivate","enable","disable","active","inactive","visible","dikhao","dikhाओ","chalu","band","on","off","chhupao","chhupa","do","karo","kar","please","the","ko","ka","ki","ke")
    val categoryTerms=terms.filterNot{it in actionWords}
@@ -1220,7 +1220,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }
   jarvisReply=reply
   jarvisStatus="Store data se jawab diya gaya"
-  if(jarvisTtsReady)jarvisTts.speak(reply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_answer")
+  if(jarvisTtsReady)jarvisTts?.speak(reply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_answer")
  }
  LaunchedEffect(jarvisTranscript,jarvisEnabled,jarvisTextCommandPending,products,lowStockThreshold,jarvisAwaitingConfirmation,jarvisCashbookAmount,jarvisCashbookEntryType,jarvisPendingActionType,jarvisPendingFeedbackId,jarvisPendingFeedbackReply){
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
@@ -1246,7 +1246,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        jarvisPendingShopOpen=null;jarvisPendingOfferId="";jarvisPendingOfferTitle="";jarvisPendingOfferActive=false;jarvisPendingCategoryId="";jarvisPendingCategoryName="";jarvisPendingCategoryActive=null;jarvisPendingVisibilityTable="";jarvisPendingVisibilityId="";jarvisPendingVisibilityName="";jarvisPendingVisibilityActive=null;jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisPendingDebtorEntry=null;jarvisPendingInventoryPurchase=null;jarvisPendingSupplierPayment=null
        jarvisReply="Theek hai bhai, action cancel kar diya. Kuch save nahi hua."
        jarvisStatus="JARVIS action cancelled"
-       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
+       if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_action_cancelled")
       }
       confirmIntent->{
        val expectedConfirmAmounts=when{
@@ -1262,7 +1262,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         jarvisReply="Bhai, confirmation mein amount preview se match nahi hua. Preview ₹"+expectedConfirmAmounts.joinToString(" / "){String.format(Locale.US,"%.2f",it)}+" hai. Sahi amount ke saath dobara confirm karein; abhi koi entry save nahi hui."
         jarvisStatus="Confirmation amount mismatch • no write"
         message=jarvisReply
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_confirmation_amount_mismatch")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_confirmation_amount_mismatch")
        }else if(jarvisPendingActionType=="shop_toggle"){
         val desired=jarvisPendingShopOpen
         if(desired==null){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Shop action invalid hai; kuch save nahi hua."}
@@ -1292,7 +1292,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val allowed=if(isReview)setOf("approved","rejected") else setOf("reviewed","resolved")
         val exists=if(isReview)reviews.any{it.optString("id")==id} else customerFeedback.any{it.optString("id")==id}
         if(!exists||desired !in allowed){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Bhai, target ya status ab valid nahi hai. Koi update nahi hua; section refresh karke dobara boliye.";jarvisStatus="Review/feedback target invalid • no action"}
-        else{jarvisCashbookSaving=true;jarvisReply=customer+" ka status save aur verify kar raha hoon.";jarvisStatus="Review/feedback update saving…";scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){val updateBody=JSONObject().put("status",desired);if(!isReview)updateBody.put("updated_at",java.time.Instant.now().toString());api.adminPatch(table,id,updateBody,ss);val verify=api.adminTable(table,"id,status",ss,"&id=eq.$id&limit=1");val row=verify.optJSONObject(0)?:throw IOException("Exact record read-back missing.");if(row.optString("status")!=desired)throw IOException("Saved status did not match requested status.")};if(isReview)reviews=reviews.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it}else customerFeedback=customerFeedback.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it};tab=if(isReview)"Reviews" else "Feedback";jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus="";jarvisReply="Ji, "+customer+" ka status "+desired+" save aur verify ho gaya.";jarvisStatus="Review/feedback update verified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_review_feedback_saved")}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, update verify nahi hua: "+(e.message?:"error")+". Section check karein; success confirm nahi kar raha.";jarvisStatus="Review/feedback update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+        else{jarvisCashbookSaving=true;jarvisReply=customer+" ka status save aur verify kar raha hoon.";jarvisStatus="Review/feedback update saving…";scope.launch{try{val ss=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){val updateBody=JSONObject().put("status",desired);if(!isReview)updateBody.put("updated_at",java.time.Instant.now().toString());api.adminPatch(table,id,updateBody,ss);val verify=api.adminTable(table,"id,status",ss,"&id=eq.$id&limit=1");val row=verify.optJSONObject(0)?:throw IOException("Exact record read-back missing.");if(row.optString("status")!=desired)throw IOException("Saved status did not match requested status.")};if(isReview)reviews=reviews.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it}else customerFeedback=customerFeedback.map{if(it.optString("id")==id)JSONObject(it.toString()).put("status",desired)else it};tab=if(isReview)"Reviews" else "Feedback";jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingReviewId="";jarvisPendingReviewCustomer="";jarvisPendingReviewStatus="";jarvisPendingFeedbackStatusId="";jarvisPendingFeedbackStatusCustomer="";jarvisPendingFeedbackStatus="";jarvisReply="Ji, "+customer+" ka status "+desired+" save aur verify ho gaya.";jarvisStatus="Review/feedback update verified";message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_review_feedback_saved")}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, update verify nahi hua: "+(e.message?:"error")+". Section check karein; success confirm nahi kar raha.";jarvisStatus="Review/feedback update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
        }else if(jarvisPendingDebtorEntry!=null){
         val plan=jarvisPendingDebtorEntry!!
         jarvisCashbookSaving=true;jarvisStatus="Debtor ledger saving…"
@@ -1312,7 +1312,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisPendingDebtorEntry=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook"
          jarvisReply="Ji, "+saved.optString("customer_name")+" ki "+(if(saved.optString("entry_type")=="debit")"udhaar" else "payment")+" ₹"+String.format(Locale.US,"%.2f",saved.optDouble("amount"))+" save aur verify ho gayi. Ab total bakaya ₹"+String.format(Locale.US,"%.2f",saved.optDouble("balance_after"))+" hai."
          jarvisStatus="Debtor ledger saved • database verified";message=jarvisReply
-         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_saved")
+         if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_saved")
         }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, debtor entry verify nahi hui: "+(e.message?:"error")+". Same request ID se retry safe hai; pehle ledger check kar sakte hain.";jarvisStatus="Debtor entry unverified • safe retry";message=jarvisReply}
         finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingInventoryPurchase!=null){
@@ -1339,7 +1339,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisPendingInventoryPurchase=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab="Inventory"
          jarvisReply="Ji, supplier "+saved.optString("supplier_name")+" ka purchase ₹"+String.format(Locale.US,"%.2f",saved.optDouble("total_amount"))+" save ho gaya. Paid ₹"+String.format(Locale.US,"%.2f",saved.optDouble("paid_amount"))+", pending ₹"+String.format(Locale.US,"%.2f",saved.optDouble("pending_amount"))+". Stock aur cashbook bhi verify ho gaye."
          jarvisStatus="Inventory purchase saved • stock verified";message=jarvisReply;loadAll(ss)
-         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_purchase_saved")
+         if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_purchase_saved")
         }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, inventory purchase verify nahi hua: "+(e.message?:"error")+". Same request ID se retry safe hai; pehle Inventory aur Cashbook check karein.";jarvisStatus="Purchase unverified • safe retry";message=jarvisReply}
         finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingSupplierPayment!=null){
@@ -1364,7 +1364,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisPendingSupplierPayment=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab="Inventory"
          jarvisReply="Ji, "+saved.optString("supplier_name")+" ko ₹"+String.format(Locale.US,"%.2f",plan.optDouble("amount"))+" payment save aur verify ho gayi. Ab supplier ka pending ₹"+String.format(Locale.US,"%.2f",saved.optDouble("pending_amount"))+" hai. Cashbook bhi verify ho gaya."
          jarvisStatus="Supplier payment settled • database verified";message=jarvisReply;loadAll(ss)
-         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_payment_saved")
+         if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_payment_saved")
         }catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, supplier payment verify nahi hui: "+(e.message?:"error")+". Same request ID se retry safe hai; pehle Inventory/Cashbook check karein.";jarvisStatus="Supplier payment unverified • safe retry";message=jarvisReply}
         finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingCounterSale!=null){
@@ -1395,13 +1395,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="Counter bill saved • database verified"
          message=jarvisReply
          loadAll(ss)
-         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_saved")
+         if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_saved")
         }catch(e:Exception){
          jarvisAwaitingConfirmation=true
          jarvisReply="Bhai, counter bill ka result verify nahi hua: "+(e.message?:"unknown error")+". Same bill ID ke saath confirm dobara kar sakte hain; duplicate sale nahi banegi."
          jarvisStatus="Counter bill unverified • retry safely"
          message=jarvisReply
-         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_failed")
+         if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_failed")
         }finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingCatalogAction!=null){
         val plan=jarvisPendingCatalogAction!!
@@ -1419,8 +1419,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           "festival_save"->{val cid=plan.optString("campaign_id").takeUnless{it=="null"}.orEmpty();val a=plan.optJSONArray("product_ids")?:JSONArray();val ids=(0 until a.length()).map{a.optString(it)};val result=api.saveFestivalCampaign(ss,cid,plan.optString("title"),plan.optString("subtitle"),plan.optString("image_url"),plan.optString("start_date"),plan.optString("end_date"),plan.optBoolean("is_active",true),plan.optInt("sort_order"),ids);val savedId=result.optString("campaign_id").takeUnless{it=="null"}.orEmpty().ifBlank{cid};if(savedId.isBlank()&&!result.optBoolean("ok"))throw IOException("Festival RPC save not confirmed.");val rows=api.adminFestivalCampaigns(ss);val row=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}.firstOrNull{(savedId.isNotBlank()&&it.optString("id")==savedId)||it.optString("title")==plan.optString("title")}?:throw IOException("Festival read-back missing.");if(row.optString("title")!=plan.optString("title"))throw IOException("Festival title mismatch.");row.optString("title")}
           else->throw IOException("Unsupported catalog action.")
          }}
-         jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab=when(table){"store_products"->"Products";"store_categories"->"Categories";"store_banners"->"Banners";"store_offers"->"Offers";else->"Festivals"};jarvisReply="Ho gaya bhai. "+savedName+" ka action save aur database read-back se verify ho gaya.";jarvisStatus="Catalog action verified";message=jarvisReply;loadAll(ss);if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_saved")
-        }catch(e:Exception){jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Bhai, catalog action verify nahi hua: "+(e.message?:"unknown error")+". Main ise successful nahi bata raha; section refresh karke check karein.";jarvisStatus="Catalog action failed or unverified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_failed")}finally{jarvisCashbookSaving=false}}
+         jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";tab=when(table){"store_products"->"Products";"store_categories"->"Categories";"store_banners"->"Banners";"store_offers"->"Offers";else->"Festivals"};jarvisReply="Ho gaya bhai. "+savedName+" ka action save aur database read-back se verify ho gaya.";jarvisStatus="Catalog action verified";message=jarvisReply;loadAll(ss);if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_saved")
+        }catch(e:Exception){jarvisPendingCatalogAction=null;jarvisPendingCounterSale=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisReply="Bhai, catalog action verify nahi hua: "+(e.message?:"unknown error")+". Main ise successful nahi bata raha; section refresh karke check karein.";jarvisStatus="Catalog action failed or unverified";message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_failed")}finally{jarvisCashbookSaving=false}}
        }else if(jarvisPendingActionType=="catalog_visibility"){
         val table=jarvisPendingVisibilityTable;val id=jarvisPendingVisibilityId;val name=jarvisPendingVisibilityName;val desired=jarvisPendingVisibilityActive
         val source=when(table){"store_products"->products;"store_banners"->banners;"store_festival_campaigns"->festivalRows;else->emptyList()};val target=source.firstOrNull{it.optString("id")==id};val field=if(table=="store_products")"is_available" else "is_active"
@@ -1435,7 +1435,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }else if(jarvisPendingActionType=="complaint_status"){
         val id=jarvisPendingComplaintId;val number=jarvisPendingComplaintNumber;val desired=jarvisPendingComplaintStatus;val target=complaints.firstOrNull{it.optString("id")==id}
         if(target==null||target.optString("status").lowercase(Locale.ROOT) in setOf("resolved","rejected")){jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisReply="Bhai, complaint target missing ya already closed hai. Koi update nahi kiya; Complaints refresh karein.";jarvisStatus="Complaint target changed • no action"}
-        else{jarvisCashbookSaving=true;jarvisReply="Complaint #"+number+" update karke database se verify kar raha hoon.";jarvisStatus="Complaint status saving…";scope.launch{try{val active=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminUpdateComplaint(id,desired,target.optString("admin_note"),active)};val refreshed=withContext(Dispatchers.IO){api.adminComplaints(active)};val saved=(0 until refreshed.length()).mapNotNull{refreshed.optJSONObject(it)}.firstOrNull{it.optString("id")==id};if(saved==null||saved.optString("status")!=desired)throw IOException("Complaint status exact read-back se verify nahi hua.");complaints=(0 until refreshed.length()).mapNotNull{refreshed.optJSONObject(it)};tab="Complaints";jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisReply="Ji, complaint #"+number+" ka status "+desired.replace("_"," ")+" save aur verify ho gaya.";jarvisStatus="Complaint update verified";message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_complaint_saved")}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, complaint #"+number+" ka update verify nahi hua: "+(e.message?:"error")+". Complaints section check karein; abhi success confirm nahi kar raha.";jarvisStatus="Complaint update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
+        else{jarvisCashbookSaving=true;jarvisReply="Complaint #"+number+" update karke database se verify kar raha hoon.";jarvisStatus="Complaint status saving…";scope.launch{try{val active=session?:throw IOException("Admin session missing.");withContext(Dispatchers.IO){api.adminUpdateComplaint(id,desired,target.optString("admin_note"),active)};val refreshed=withContext(Dispatchers.IO){api.adminComplaints(active)};val saved=(0 until refreshed.length()).mapNotNull{refreshed.optJSONObject(it)}.firstOrNull{it.optString("id")==id};if(saved==null||saved.optString("status")!=desired)throw IOException("Complaint status exact read-back se verify nahi hua.");complaints=(0 until refreshed.length()).mapNotNull{refreshed.optJSONObject(it)};tab="Complaints";jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook";jarvisPendingComplaintId="";jarvisPendingComplaintNumber="";jarvisPendingComplaintStatus="";jarvisReply="Ji, complaint #"+number+" ka status "+desired.replace("_"," ")+" save aur verify ho gaya.";jarvisStatus="Complaint update verified";message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_complaint_saved")}catch(e:Exception){jarvisAwaitingConfirmation=true;jarvisReply="Bhai, complaint #"+number+" ka update verify nahi hua: "+(e.message?:"error")+". Complaints section check karein; abhi success confirm nahi kar raha.";jarvisStatus="Complaint update failed • verify manually";message=jarvisReply}finally{jarvisCashbookSaving=false}}}
        }else if(jarvisPendingActionType=="feedback_reply"){
         jarvisAwaitingConfirmation=false
         saveJarvisFeedbackReply(jarvisPendingFeedbackId,jarvisPendingFeedbackReply,jarvisPendingFeedbackCustomer)
@@ -1465,7 +1465,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisPendingOrderId="";jarvisPendingOrderNumber="";jarvisPendingOrderStatus="";jarvisPendingActionType="cashbook"
          jarvisReply="Bhai, order ab loaded list mein nahi mila. Koi status change nahi hua; Orders refresh karke dobara check karein."
          jarvisStatus="Order target missing • no action performed"
-         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_order_missing")
+         if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_order_missing")
         }else{
          jarvisAwaitingConfirmation=false
          val targetStatus=jarvisPendingOrderStatus
@@ -1475,7 +1475,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }else if(jarvisPendingActionType=="cashbook"&&spokenAmount!=null&&kotlin.math.abs(spokenAmount-(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:0.0))>0.005){
         jarvisReply="Bhai, confirmation mein amount alag sunai diya. Preview ₹"+jarvisCashbookAmount+" hai. Sahi amount bolkar confirm karein."
         jarvisStatus="Confirmation amount mismatch"
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_amount_mismatch")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_amount_mismatch")
        }else{
         jarvisAwaitingConfirmation=false
         saveJarvisCashbookEntry(jarvisCashbookAmount,jarvisCashbookDescription,jarvisCashbookEntryType)
@@ -1484,7 +1484,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       else->{
        jarvisReply=when(jarvisPendingActionType){"feedback_reply"->"Bhai, "+jarvisPendingFeedbackCustomer+" ke feedback ka reply pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"product_update"->"Bhai, "+jarvisPendingProductName+" ka "+(if(jarvisPendingProductField=="price")"rate" else "stock")+" update pending hai. Sirf 'haan confirm' ya 'cancel' boliye."; "order_status"->"Bhai, order #"+jarvisPendingOrderNumber+" ka status update pending hai. Sirf 'haan confirm' ya 'cancel' boliye.";"payment_received"->"Bhai, order #"+jarvisPendingPaymentOrderNumber+" (₹"+jarvisPendingPaymentAmount+") ka payment PAID mark karna pending hai. Confirm tabhi karein jab paise sach mein receive hue hon.";"shop_toggle"->"Bhai, shop "+(if(jarvisPendingShopOpen==true)"OPEN" else "CLOSED")+" karna pending hai. Ek baar haan confirm ya cancel boliye.";"prep_minutes"->"Bhai, extra preparation time "+(jarvisPendingPrepMinutes?.toString()?: "invalid")+" minute set karna pending hai. Sirf haan confirm ya cancel boliye.";"offer_toggle"->"Bhai, offer "+jarvisPendingOfferTitle+" ka status update pending hai. Ek baar haan confirm ya cancel boliye.";"category_visibility"->"Bhai, category "+jarvisPendingCategoryName+" ko "+(if(jarvisPendingCategoryActive==true)"SHOW" else "HIDE")+" karna pending hai. Sirf haan confirm ya cancel boliye.";"catalog_visibility"->"Bhai, "+jarvisPendingVisibilityName+" ko "+(if(jarvisPendingVisibilityActive==true)"SHOW" else "HIDE")+" karna pending hai. Sirf haan confirm ya cancel boliye.";"service_toggle"->"Bhai, "+(when(jarvisPendingServiceField){"delivery_orders_enabled"->"Home delivery";"pickup_orders_enabled"->"Pickup";"schedule_enabled"->"Scheduled orders";else->"Busy mode"})+" ko "+(if(jarvisPendingServiceEnabled==true)"ON" else "OFF")+" karna pending hai. Sirf haan confirm ya cancel boliye.";"complaint_status"->"Bhai, complaint #"+jarvisPendingComplaintNumber+" ko "+jarvisPendingComplaintStatus.replace("_"," ")+" karna pending hai. Sirf haan confirm ya cancel boliye.";"review_status"->"Bhai, "+jarvisPendingReviewCustomer+" ka review "+jarvisPendingReviewStatus+" karna pending hai. Sirf haan confirm ya cancel boliye.";"feedback_status"->"Bhai, "+jarvisPendingFeedbackStatusCustomer+" ka feedback "+jarvisPendingFeedbackStatus+" mark karna pending hai. Sirf haan confirm ya cancel boliye.";"customer_notice"->"Bhai, customer notice update pending hai. Sirf haan confirm ya cancel boliye.";"debtor_entry"->"Bhai, "+jarvisPendingDebtorEntry?.optString("customer_name")+" ka debtor ledger entry confirm karna pending hai.";"inventory_purchase"->"Bhai, "+jarvisPendingInventoryPurchase?.optString("supplier_name")+" ka inventory purchase confirm karna pending hai.";"supplier_payment"->"Bhai, "+jarvisPendingSupplierPayment?.optString("supplier_name")+" ko ₹"+jarvisPendingSupplierPayment?.optDouble("amount")+" supplier payment confirm karna pending hai.";"counter_sale"->"Bhai, ₹"+jarvisPendingCounterSale?.optDouble("total")+" ka Counter bill confirm karna pending hai. Confirm ya cancel boliye.";else->"Bhai, ₹"+jarvisCashbookAmount+" "+jarvisCashbookDescription+" ki entry pending hai. Sirf 'haan confirm' ya 'cancel' boliye."}
        jarvisStatus="Waiting for one final confirmation"
-       if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_wait_confirm")
+       if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_wait_confirm")
       }
      }
     }else{
@@ -1492,7 +1492,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      if(activeSession==null){
       jarvisReply="SHAHRUKH BHAI, pehle Admin login karein. Koi action nahi hua."
       jarvisStatus="Admin login required"
-      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_login_required")
+      if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_login_required")
      }else{
       try{
        val interpreted=withContext(Dispatchers.IO){api.jarvisInterpret(jarvisTranscript,activeSession)}
@@ -1509,13 +1509,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         if(!clearNotice&&noticeText.length<3){jarvisReply="Bhai, customer notice ka poora exact message boliye. Example: customer notice set karo, aaj dukaan 5 baje band hogi.";message=jarvisReply;jarvisStatus="Customer notice text required • no change"}
         else if(noticeText.length>300){jarvisReply="Bhai, customer notice 300 characters se chhota rakhein. Abhi "+noticeText.length+" characters hain; kuch save nahi hua.";message=jarvisReply;jarvisStatus="Customer notice too long • no change"}
         else{jarvisPendingActionType="customer_notice";jarvisPendingCustomerNotice=noticeText;jarvisAwaitingConfirmation=true;showJarvisCashbookConfirm=false;jarvisReply=if(noticeText.isBlank())"Bhai, customer notice clear karna hai? Customer ko current notice nahi dikhega. Ek baar haan confirm boliye." else "Bhai, customer notice ye set karna hai: "+noticeText+". Customer website par ye message dikhega. Ek baar haan confirm boliye; cancel par kuch save nahi hoga.";message=jarvisReply;jarvisStatus="Customer notice preview • one final confirmation required"}
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_notice_preview")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_notice_preview")
        }else if(prepCommand&&prepAmount!=null){
         val current=extraPrep.toIntOrNull()?:0
         val desired=when{listOf("badha","badhā","increase","add","zyada","ज्यादा","बढ़ा").any{spoken.contains(it)}->current+prepAmount;listOf("ghata","kam","decrease","reduce","कम","घटा").any{spoken.contains(it)}->current-prepAmount;else->prepAmount}
         if(desired !in 0..120){jarvisReply="Bhai, extra preparation time 0 se 120 minute ke beech hona chahiye. Current value "+current+" minute hai; koi change nahi hua.";message=jarvisReply;jarvisStatus="Preparation time out of range • no change"}
         else{jarvisPendingActionType="prep_minutes";jarvisPendingPrepMinutes=desired;jarvisAwaitingConfirmation=true;showJarvisCashbookConfirm=false;jarvisReply="Bhai, extra preparation time "+current+" se "+desired+" minute karna hai? Ek baar 'haan confirm' boliye. Cancel bolenge to kuch save nahi hoga.";message=jarvisReply;jarvisStatus="Preparation time preview • one final confirmation required"}
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_prep_preview")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_prep_preview")
        }else if(intent=="cashbook_entry"){
         val amount=interpreted.optDouble("amount",0.0)
         val entryType=interpreted.optString("entry_type")
@@ -1538,7 +1538,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          message=jarvisReply
          jarvisStatus="One final voice confirmation required"
         }
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
        }else if(intent=="cashbook_summary"){
         val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
         try{
@@ -1549,7 +1549,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisReply="Aaj ka Cashbook ("+today+"): Income ₹"+String.format(Locale.US,"%.2f",income)+", Expense ₹"+String.format(Locale.US,"%.2f",expense)+", Net ₹"+String.format(Locale.US,"%.2f",income-expense)+". Total "+entries.size+" entries."
          jarvisStatus="Cashbook summary loaded"
         }catch(e:Exception){jarvisReply="Cashbook summary load nahi hua: "+(e.message?:"error");jarvisStatus="Cashbook summary failed"}
-        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_summary")
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_summary")
        }else if(intent=="review_reply"){
         val target=interpreted.optString("target").trim()
         val replyText=interpreted.optString("reply_text").trim()
@@ -1588,7 +1588,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           jarvisStatus="Feedback reply preview • one final confirmation required"
          }
         }
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_preview")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_feedback_preview")
        }else if(intent=="debtor_entry"){
         val entry=interpreted.optJSONObject("debtor_entry")
         val name=entry?.optString("customer_name").orEmpty().trim()
@@ -1612,7 +1612,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisReply="Debtor ledger preview: "+name+" • "+mobile+" • "+(if(type=="debit")"naya udhaar" else "jama payment")+" ₹"+String.format(Locale.US,"%.2f",amount)+" • "+description+". Ek baar haan confirm boliye."
          jarvisStatus="Debtor ledger preview • one final confirmation required"
         }
-        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_preview")
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_preview")
        }else if(intent=="debtor_balance"){
         val balance=interpreted.optJSONObject("debtor_balance");val target=balance?.optString("target").orEmpty().trim()
         if(interpreted.optBoolean("needs_clarification")||target.isBlank()){jarvisReply=interpreted.optString("clarification").ifBlank{"Customer ka exact naam ya mobile number batayein."};jarvisStatus="Debtor lookup details required"}
@@ -1630,7 +1630,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          }
          jarvisStatus="Debtor balance lookup complete"
         }catch(e:Exception){jarvisReply="Debtor balance load nahi hua: "+(e.message?:"error");jarvisStatus="Debtor lookup failed"}
-        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_balance")
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_debtor_balance")
        }else if(intent=="supplier_balance"){
         val target=interpreted.optJSONObject("supplier_balance")?.optString("target").orEmpty().trim()
         if(interpreted.optBoolean("needs_clarification")||target.length<2){jarvisReply=interpreted.optString("clarification").ifBlank{"Supplier ka exact naam batayein."};jarvisStatus="Supplier balance lookup details required"}
@@ -1645,7 +1645,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          }
          jarvisStatus="Supplier outstanding lookup complete"
         }catch(e:Exception){jarvisReply="Supplier balance load nahi hua: "+(e.message?:"error");jarvisStatus="Supplier balance lookup failed"}
-        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_balance")
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_balance")
        }else if(intent=="inventory_purchase"){
         val purchase=interpreted.optJSONObject("inventory_purchase");val rawItems=purchase?.optJSONArray("items")?:JSONArray()
         val supplier=purchase?.optString("supplier_name").orEmpty().trim();val method=purchase?.optString("payment_method").orEmpty()
@@ -1679,7 +1679,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisReply="Purchase preview: "+supplier+" • "+summary+" • Total ₹"+String.format(Locale.US,"%.2f",total)+" • Paid ₹"+String.format(Locale.US,"%.2f",paid)+" • "+method.uppercase(Locale.US)+". Stock badhega aur paid amount Cashbook expense mein jayega. Ek baar haan confirm boliye."
          jarvisStatus="Inventory purchase preview • one final confirmation required"
         }
-        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_purchase_preview")
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_purchase_preview")
        }else if(intent=="supplier_payment"){
         val payment=interpreted.optJSONObject("supplier_payment")
         val supplier=payment?.optString("supplier_name").orEmpty().trim()
@@ -1706,7 +1706,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          }
         }
         if(problem.isNotBlank()){jarvisReply="Bhai, "+problem+" Koi supplier payment save nahi hui.";jarvisStatus="Supplier payment details required • no write"}
-        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_payment_preview")
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_supplier_payment_preview")
        }else if(intent=="counter_sale"){
         val sale=interpreted.optJSONObject("counter_sale")
         val rawItems=sale?.optJSONArray("items")?:JSONArray()
@@ -1761,7 +1761,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="Counter bill preview • one final confirmation required"
         }
         message=jarvisReply
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_preview")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_counter_preview")
        }else if(intent=="catalog_action"){
         val action=interpreted.optJSONObject("catalog_action")
         val kind=action?.optString("kind").orEmpty()
@@ -1888,12 +1888,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         if(problem.isNotBlank()){jarvisReply="Bhai, "+problem+" Koi change save nahi hua.";jarvisStatus="Catalog details required • no change"}
         else{jarvisPendingCatalogAction=plan;jarvisAwaitingConfirmation=true;showJarvisCashbookConfirm=false;jarvisReply="Bhai, "+preview+" Ek baar 'haan confirm' boliye. Cancel par kuch save nahi hoga.";jarvisStatus="Catalog action preview • one final confirmation required"}
         message=jarvisReply
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_preview")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_catalog_preview")
        }else if(intent=="clarify"){
         jarvisReply=interpreted.optString("clarification").ifBlank{"Bhai, command thoda clear boliye. Main galat action nahi karunga."}
         message=jarvisReply
         jarvisStatus="JARVIS needs clarification"
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_clarification")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_clarification")
        }else{
         val destination=interpreted.optString("navigation")
         if(destination in adminTabs)tab=destination
@@ -1907,7 +1907,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         jarvisReply="Bhai, JARVIS AI se connection nahi ho paya. Koi entry save nahi hui. Network check karke dobara boliye."
         message=jarvisReply
         jarvisStatus="JARVIS AI unavailable • no action performed"
-        if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_ai_unavailable")
+        if(jarvisTtsReady)jarvisTts?.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_ai_unavailable")
        }else answerJarvis(jarvisTranscript,textCommandAllowed)
       }
      }
@@ -2095,7 +2095,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      when(currentTab){
      "Dashboard"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
       item{StoreGlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("YASEEN KIRANA STORE",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Store overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Live snapshot from the latest loaded store data.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onPrimaryContainer)}}}
-      item{StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Aapka voice store assistant",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(if(jarvisEnabled)"SHAHRUKH BHAI, JARVIS ready hai." else "JARVIS abhi band hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Switch(checked=jarvisEnabled,onCheckedChange={enabled->if(enabled){if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)}else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts.stop()}}})};Text(if(jarvisEnabled)"Voice ON • Mic sirf button dabane par chalega. Background listening band hai." else "Voice OFF • Mic aur JARVIS voice replies inactive hain.",style=MaterialTheme.typography.bodySmall);Button(onClick={startJarvisListening()},enabled=jarvisEnabled,modifier=Modifier.fillMaxWidth()){Text("🎙  SHAHRUKH BHAI • JARVIS SE BAAT KAREIN")};Text("Quick voice commands",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Low stock" to "low stock","Pending orders" to "pending orders").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Aaj ki sales" to "aaj ki sales report","Reviews" to "reviews ka summary").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Text(jarvisStatus,style=MaterialTheme.typography.labelMedium,color=if(jarvisEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary);if(jarvisTranscript.isNotBlank()){Text("Aapne kaha: $jarvisTranscript",style=MaterialTheme.typography.bodyMedium);if(jarvisReply.isNotBlank()){Text("JARVIS: $jarvisReply",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={tab="Settings"},modifier=Modifier.weight(1f)){Text("Voice settings")};OutlinedButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""},enabled=jarvisTranscript.isNotBlank()||jarvisReply.isNotBlank(),modifier=Modifier.weight(1f)){Text("Clear chat")}}}}}
+      item{StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Aapka voice store assistant",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(if(jarvisEnabled)"SHAHRUKH BHAI, JARVIS ready hai." else "JARVIS abhi band hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Switch(checked=jarvisEnabled,onCheckedChange={enabled->if(enabled){if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts?.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)}else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts?.stop()}}})};Text(if(jarvisEnabled)"Voice ON • Mic sirf button dabane par chalega. Background listening band hai." else "Voice OFF • Mic aur JARVIS voice replies inactive hain.",style=MaterialTheme.typography.bodySmall);Button(onClick={startJarvisListening()},enabled=jarvisEnabled,modifier=Modifier.fillMaxWidth()){Text("🎙  SHAHRUKH BHAI • JARVIS SE BAAT KAREIN")};Text("Quick voice commands",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Low stock" to "low stock","Pending orders" to "pending orders").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Aaj ki sales" to "aaj ki sales report","Reviews" to "reviews ka summary").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Text(jarvisStatus,style=MaterialTheme.typography.labelMedium,color=if(jarvisEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary);if(jarvisTranscript.isNotBlank()){Text("Aapne kaha: $jarvisTranscript",style=MaterialTheme.typography.bodyMedium);if(jarvisReply.isNotBlank()){Text("JARVIS: $jarvisReply",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={tab="Settings"},modifier=Modifier.weight(1f)){Text("Voice settings")};OutlinedButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""},enabled=jarvisTranscript.isNotBlank()||jarvisReply.isNotBlank(),modifier=Modifier.weight(1f)){Text("Clear chat")}}}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){StorePremiumSurface(Modifier.weight(1f).clickable{tab="Orders"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Total Orders",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=orders.size,label="dashboard-orders-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}};StorePremiumSurface(Modifier.weight(1f).clickable{tab="Products"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Products",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=products.size,label="dashboard-products-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){StorePremiumSurface(Modifier.weight(1f).clickable{tab="Orders";orderStatusFilter="new"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Pending Orders",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=orders.count{it.optString("order_status") in listOf("new","accepted","processing")},label="dashboard-pending-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}};StorePremiumSurface(Modifier.weight(1f).clickable{tab="Complaints"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Complaints",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=complaints.size,label="dashboard-complaints-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}}}}
       item{
@@ -2575,9 +2575,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          Column(Modifier.weight(1f)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Personal store assistant • SHAHRUKH BHAI",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
          Switch(checked=jarvisEnabled,onCheckedChange={enabled->
           if(enabled){
-           if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
+           if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts?.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}
            else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-          }else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts.stop()}}
+          }else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts?.stop()}}
          })
         }
         Text(if(jarvisEnabled)"JARVIS ON hai. Microphone sirf Mic button dabane par use hoga; background listening nahi hogi." else "JARVIS OFF hai. Microphone aur voice response inactive rahenge.",style=MaterialTheme.typography.bodySmall)
