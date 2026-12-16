@@ -207,7 +207,36 @@ class MainActivity:ComponentActivity(){
  }
  private val locationPermission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
  override fun onCreate(savedInstanceState:Bundle?){
+  // Capture the real startup exception so a later launch can show a useful
+  // diagnostic instead of silently closing. The report stays in app-private storage.
+  val crashReportFile=File(filesDir,"admin_last_crash.txt")
+  val previousCrashHandler=Thread.getDefaultUncaughtExceptionHandler()
+  Thread.setDefaultUncaughtExceptionHandler { thread,error ->
+   runCatching {
+    crashReportFile.writeText(android.util.Log.getStackTraceString(error).take(12000))
+   }
+   if(previousCrashHandler!=null) previousCrashHandler.uncaughtException(thread,error)
+   else android.os.Process.killProcess(android.os.Process.myPid())
+  }
   super.onCreate(savedInstanceState)
+  if(crashReportFile.exists()){
+   val previousReport=runCatching{crashReportFile.readText().take(12000)}.getOrDefault("Crash report could not be read.")
+   setContent {
+    MaterialTheme {
+     Surface {
+      Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+       Text("Admin startup crash report",style=MaterialTheme.typography.titleLarge)
+       Text("Is report ka screenshot bhej dein. Isse asli crash ka reason milega.",style=MaterialTheme.typography.bodyMedium)
+       Spacer(Modifier.height(12.dp))
+       Text(previousReport,style=MaterialTheme.typography.bodySmall)
+       Spacer(Modifier.height(16.dp))
+       Button(onClick={crashReportFile.delete();recreate()}) { Text("Report band karke Admin kholen") }
+      }
+     }
+    }
+   }
+   return
+  }
   setContent{
    StoreTheme{
     Box(Modifier.fillMaxSize()){
