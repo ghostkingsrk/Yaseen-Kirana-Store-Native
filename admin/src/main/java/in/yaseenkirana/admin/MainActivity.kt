@@ -294,6 +294,8 @@ private val adminTabs=listOf("Dashboard","Orders","Customers","Products","Catego
  val jarvisPrefs=remember(context){context.getSharedPreferences("jarvis_settings",android.content.Context.MODE_PRIVATE)}
  var jarvisEnabled by remember(jarvisPrefs){mutableStateOf(jarvisPrefs.getBoolean("enabled_v1",false))}
  var jarvisTranscript by remember{mutableStateOf("")}
+ var jarvisTextCommand by remember{mutableStateOf("")}
+ var jarvisTextCommandPending by remember{mutableStateOf(false)}
  var jarvisReply by remember{mutableStateOf("")}
  var jarvisLastHandled by remember{mutableStateOf("")}
  var jarvisCounterStatus by remember{mutableStateOf("")}
@@ -1125,10 +1127,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   jarvisStatus="Store data se jawab diya gaya"
   if(jarvisTtsReady)jarvisTts.speak(reply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_answer")
  }
- LaunchedEffect(jarvisTranscript,jarvisEnabled,products,lowStockThreshold,jarvisAwaitingConfirmation,jarvisCashbookAmount,jarvisCashbookEntryType,jarvisPendingActionType,jarvisPendingFeedbackId,jarvisPendingFeedbackReply){
+ LaunchedEffect(jarvisTranscript,jarvisEnabled,jarvisTextCommandPending,products,lowStockThreshold,jarvisAwaitingConfirmation,jarvisCashbookAmount,jarvisCashbookEntryType,jarvisPendingActionType,jarvisPendingFeedbackId,jarvisPendingFeedbackReply){
   if(jarvisTranscript.isNotBlank()&&jarvisTranscript!=jarvisLastHandled){
    jarvisLastHandled=jarvisTranscript
-   if(jarvisEnabled){
+   val textCommandAllowed=jarvisTextCommandPending
+   jarvisTextCommandPending=false
+   if(jarvisEnabled||textCommandAllowed){
     val spoken=jarvisTranscript.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}\\s]")," ").trim()
     val spokenTokens=spoken.split(Regex("\\s+")).filter{it.isNotBlank()}.toSet()
     val confirmIntent=spokenTokens.any{it in setOf("haan","ha","हाँ","हां","yes","confirm","पुष्टि","bilkul","बिल्कुल")}||listOf("sahi hai","सही है","ठीक है","kar do","कर दो","entry kar do","save kar do").any{spoken.contains(it)}
@@ -1510,7 +1514,11 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   Scaffold(modifier=Modifier.fillMaxSize(),topBar={TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),titleContentColor=MaterialTheme.colorScheme.onSurface,actionIconContentColor=MaterialTheme.colorScheme.primary),title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Refresh")};TextButton(onClick={secureSessionPrefs.edit().clear().apply();session=null;password="";passwordVisible=false}){Text("Logout")}})},bottomBar={NavigationBar(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.97f),tonalElevation=8.dp){adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t;if(t=="Products")session?.let{refreshAdminProducts(it)}},icon={Text(when(t){"Dashboard"->"⌂";"Orders"->"▣";"Products"->"▤";"Categories"->"▦";else->"★"})},label={Text(t)})}}}){pad->
    Column(Modifier.fillMaxSize().padding(pad)){
     if(adminDataLoading)LinearProgressIndicator(Modifier.fillMaxWidth())
-    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=2.dp),horizontalArrangement=Arrangement.End){OutlinedButton(onClick={if(jarvisEnabled)startJarvisListening() else tab="Settings"},enabled=!jarvisCashbookSaving){Text(if(jarvisEnabled)"🎙 JARVIS • MIC" else "JARVIS setup")}}
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=2.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+     OutlinedTextField(value=jarvisTextCommand,onValueChange={jarvisTextCommand=it.take(500)},modifier=Modifier.weight(1f),singleLine=true,enabled=!jarvisCashbookSaving,placeholder={Text("JARVIS ko command likhein…")},keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={val command=jarvisTextCommand.trim();if(command.isNotBlank()&&!jarvisCashbookSaving){jarvisTranscript=command;jarvisLastHandled="";jarvisTextCommand="";jarvisTextCommandPending=true;jarvisStatus="Text command samajh raha hoon…"}}))
+     TextButton(onClick={val command=jarvisTextCommand.trim();if(command.isNotBlank()&&!jarvisCashbookSaving){jarvisTranscript=command;jarvisLastHandled="";jarvisTextCommand="";jarvisTextCommandPending=true;jarvisStatus="Text command samajh raha hoon…"}},enabled=jarvisTextCommand.isNotBlank()&&!jarvisCashbookSaving){Text("Send")}
+     OutlinedButton(onClick={if(jarvisEnabled)startJarvisListening() else tab="Settings"},enabled=!jarvisCashbookSaving){Text(if(jarvisEnabled)"🎙 Mic" else "Mic")}
+    }
     LazyRow(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(adminTabs.drop(5)){t->FilterChip(selected=tab==t,onClick={tab=t;if(t=="Inventory"||t=="Counter")session?.let{refreshAdminProducts(it)}},label={Text(t)})}}
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=2.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
      AnimatedContent(targetState=if(activeDataFailures.isNotEmpty()) "$tab data adhura hai: ${activeDataFailures.joinToString()}. Retry karein." else message,label="admin-action-feedback"){feedback->Text(feedback,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=if(activeDataFailures.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,maxLines=2)}
@@ -2017,7 +2025,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          if(jarvisReply.isNotBlank()){Text("JARVIS:",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary);Text(jarvisReply,style=MaterialTheme.typography.bodyLarge)}
          TextButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""}){Text("Clear")}
         }
-        Text("Voice style: Male Hindi preferred • Deep fallback • Speed: Fast (1.18x)",style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)
+        Text("Voice style: Calm Hindi • Normal speed (1.0x) • Phone TTS voice preference",style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)
          OutlinedButton(onClick={runCatching{context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))}},modifier=Modifier.fillMaxWidth()){
           Text("Choose / Download Hindi Male Voice")
          }
