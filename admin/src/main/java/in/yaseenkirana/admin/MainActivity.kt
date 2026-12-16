@@ -758,7 +758,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  }
  // Voice command router: read-only store insights and refill suggestions use only currently loaded Supabase data.
  // Any consequential stock/price/billing change still opens a preview and requires the admin's manual confirmation.
- fun answerJarvis(question:String,allowWhenVoiceDisabled:Boolean=false,loadedCounterItems:JSONArray?=null){
+ fun answerJarvis(question:String,allowWhenVoiceDisabled:Boolean=false,loadedTopProductItems:JSONArray?=null){
   if(!jarvisEnabled&&!allowWhenVoiceDisabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
   val stockReceiveIntent=listOf("add stock","stock add","receive stock","stock receive","restock","maal aaya","stock mein add","stock me add","stock badhao","stock badha do").any{q.contains(it)}
@@ -794,7 +794,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val shopStatusIntent=(q.contains("shop")||q.contains("dukan")||q.contains("dukaan"))&&(q.contains("open")||q.contains("khuli")||q.contains("band")||q.contains("close"))
   val salesIntent=listOf("sale","sales","report","business","bikri","aaj ka hisab","aaj ki sale").any{q.contains(it)}
   val topProductsIntent=listOf("top selling","top products","best selling","sabse jyada bikne","sabse zyada bikne","popular products","fast moving","zyada bikne wale").any{q.contains(it)}
-  if(topProductsIntent&&loadedCounterItems==null){
+  if(topProductsIntent&&loadedTopProductItems==null){
    val activeSession=session
    if(activeSession==null){
     jarvisReply="SHAHRUKH BHAI, Admin session nahi mila. Pehle login karke dobara top-selling report poochhiye."
@@ -807,11 +807,46 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_loading")
    scope.launch{
     try{
-     val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","sale_id,product_name,quantity",activeSession,"&limit=1000")}
-     answerJarvis(question,allowWhenVoiceDisabled,rows)
+     val combinedItems=withContext(Dispatchers.IO){
+      val since=java.time.Instant.now().minusSeconds(7L*24L*60L*60L).toString()
+      val onlineParents=mutableListOf<JSONObject>()
+      val counterParents=mutableListOf<JSONObject>()
+      suspend fun loadSales(table:String,select:String):List<JSONObject>{
+       val rows=mutableListOf<JSONObject>()
+       var offset=0
+       while(true){
+        val page=api.adminTable(table,select,activeSession,"&created_at=gte.$since&order=created_at.asc&limit=1000&offset=$offset")
+        for(index in 0 until page.length())page.optJSONObject(index)?.let{rows.add(it)}
+        if(page.length()<1000)break
+        offset+=1000
+       }
+       return rows
+      }
+      onlineParents.addAll(loadSales("store_orders","id,order_status").filter{it.optString("order_status").lowercase(Locale.ROOT) !in setOf("cancelled","canceled","rejected")})
+      counterParents.addAll(loadSales("store_counter_sales","id"))
+      suspend fun loadItems(table:String,parentColumn:String,parents:List<JSONObject>):JSONArray{
+       val result=JSONArray()
+       val ids=parents.map{it.optString("id")}.filter{it.isNotBlank()}
+       for(batch in ids.chunked(100)){
+        var offset=0
+        while(true){
+         val filter="&$parentColumn=in.("+batch.joinToString(",")+")&order=product_name.asc&limit=1000&offset=$offset"
+         val page=api.adminTable(table,"product_name,quantity,line_total",activeSession,filter)
+         for(index in 0 until page.length())page.optJSONObject(index)?.let{result.put(it)}
+         if(page.length()<1000)break
+         offset+=1000
+        }
+       }
+       return result
+      }
+      val onlineItems=loadItems("store_order_items","order_id",onlineParents)
+      val counterItems=loadItems("store_counter_sale_items","sale_id",counterParents)
+      JSONArray().also{all->for(source in listOf(onlineItems,counterItems))for(index in 0 until source.length())source.optJSONObject(index)?.let{all.put(it)}}
+     }
+     answerJarvis(question,allowWhenVoiceDisabled,combinedItems)
     }catch(e:Exception){
-     jarvisReply="SHAHRUKH BHAI, counter sale items load nahi ho paaye: ${e.message?:"network ya permission error"}. Isliye main incomplete top-selling report nahi dikha raha. Admin data refresh karke dobara poochhiye."
-     jarvisStatus="Top-selling report failed • counter items unavailable"
+     jarvisReply="SHAHRUKH BHAI, pichhle 7 din ki online/counter item history load nahi ho paayi: ${e.message?:"network ya permission error"}. Isliye incomplete top-selling report nahi dikha raha."
+     jarvisStatus="Top-selling report failed • sales history unavailable"
      if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_failed")
     }
    }
@@ -1087,32 +1122,20 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   }else if(shopStatusIntent){
    reply="SHAHRUKH BHAI, shop abhi "+(if(shopOpen)"OPEN hai" else "CLOSED hai")+". Home delivery "+(if(deliveryOrdersEnabled)"ON" else "OFF")+" aur pickup "+(if(pickupOrdersEnabled)"ON" else "OFF")+" hai."
   }else if(topProductsIntent){
-   val totals=linkedMapOf<String,Pair<Double,String>>()
-   orders.filter{it.optString("order_status").lowercase(Locale.ROOT) !in setOf("cancelled","canceled","rejected")}.forEach{order->
-    val lines=order.optJSONArray("items")?:JSONArray()
-    for(index in 0 until lines.length()){
-     val line=lines.optJSONObject(index)?:continue
-     val name=line.optString("product_name").ifBlank{line.optString("name")}
-     if(name.isBlank())continue
-     val qty=line.optDouble("quantity",0.0)
-     if(!qty.isFinite()||qty<=0)continue
-     val key=name.trim().lowercase(Locale.ROOT)
-     val previous=totals[key]
-     totals[key]=Pair((previous?.first?:0.0)+qty,name)
-    }
-   }
-   val counterItemRows=loadedCounterItems?:JSONArray()
-   for(index in 0 until counterItemRows.length()){
-    val line=counterItemRows.optJSONObject(index)?:continue
+   val totals=linkedMapOf<String,Triple<Double,String,Double>>()
+   val itemRows=loadedTopProductItems?:JSONArray()
+   for(index in 0 until itemRows.length()){
+    val line=itemRows.optJSONObject(index)?:continue
     val name=line.optString("product_name").trim()
     val qty=line.optDouble("quantity",0.0)
-    if(name.isBlank()||!qty.isFinite()||qty<=0)continue
+    val sales=line.optDouble("line_total",0.0)
+    if(name.isBlank()||!qty.isFinite()||qty<=0||!sales.isFinite()||sales<0)continue
     val key=name.lowercase(Locale.ROOT)
     val previous=totals[key]
-    totals[key]=Pair((previous?.first?:0.0)+qty,previous?.second?:name)
+    totals[key]=Triple((previous?.first?:0.0)+qty,previous?.second?:name,(previous?.third?:0.0)+sales)
    }
-   val leaders=totals.values.sortedByDescending{it.first}.take(5)
-   reply=if(leaders.isEmpty())"SHAHRUKH BHAI, loaded online aur counter item history mein abhi product-wise details available nahi hain. Sales items load hone ke baad top-selling report dikha sakta hoon." else "SHAHRUKH BHAI, loaded online + counter sales ke hisaab se sabse zyada bikne wale products: "+leaders.joinToString("; "){(qty,name)->name+" "+String.format(Locale.US,"%.2f",qty)+" units"}+". Cancelled/rejected online orders count nahi kiye gaye; counter bill item rows bhi include hain."
+   val leaders=totals.values.sortedByDescending{it.first}.take(8)
+   reply=if(leaders.isEmpty())"SHAHRUKH BHAI, pichhle 7 din ki online aur counter sales item history mein product-wise details nahi mili." else "SHAHRUKH BHAI, pichhle 7 din ke top-selling products (online + counter): "+leaders.joinToString("; "){(qty,name,sales)->name+" • "+String.format(Locale.US,"%.2f",qty)+" units • ₹"+String.format(Locale.US,"%.2f",sales)}+". Cancelled/rejected online orders exclude hain; report mein item quantity aur line sales dono shamil hain."
   }else if(salesIntent){
    val zone=java.time.ZoneId.of("Asia/Kolkata")
    val today=java.time.LocalDate.now(zone)
