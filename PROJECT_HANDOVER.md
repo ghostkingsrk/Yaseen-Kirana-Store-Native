@@ -562,3 +562,12 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Edge Function v23 recognizes `offer_create`; Website check #210 passed for offer creation through the RPC and exact read-back.
 - Native Admin JARVIS now prepares offer_create with exact reward-product match, unique code, timezone-aware dates and one confirmation, then verifies the offer row and exactly one active offer.
 - Native Build 1021 run 49757203119 passed with banner create/update/archive. The next build includes native offer creation and RPC-based offer activation.
+
+
+## 2026-12-16 — JARVIS financial hardening and offers
+- Added migration `20261216110000_jarvis_financial_hardening.sql` to record the already-applied offer RPCs and India-local Cashbook date hardening.
+- New offer creation uses a unique request ID and atomic single-active-offer lock; activating an existing offer deactivates others in the same transaction.
+- Debtor collections and supplier settlements use India-local business dates; supplier settlement is idempotency-locked.
+- Native Build 1022 run 49757964894 passed with JARVIS offer creation and activation, banner management, counter pricing, debtor/cashbook, supplier and inventory workflows.
+- Website check #213 passed with matching atomic offer activation/deactivation. Edge Function v25 ACTIVE with JWT verification.
+- No live test offer, debtor entry, supplier purchase or payment was created during implementation. Physical Admin APK validation remains pending.
