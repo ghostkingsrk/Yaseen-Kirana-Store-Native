@@ -758,7 +758,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  }
  // Voice command router: read-only store insights and refill suggestions use only currently loaded Supabase data.
  // Any consequential stock/price/billing change still opens a preview and requires the admin's manual confirmation.
- fun answerJarvis(question:String,allowWhenVoiceDisabled:Boolean=false){
+ fun answerJarvis(question:String,allowWhenVoiceDisabled:Boolean=false,loadedCounterItems:JSONArray?=null){
   if(!jarvisEnabled&&!allowWhenVoiceDisabled)return
   val q=question.lowercase(Locale.ROOT).replace("[^\\p{L}\\p{N}\\s.]".toRegex()," ").replace("\\s+".toRegex()," ").trim()
   val stockReceiveIntent=listOf("add stock","stock add","receive stock","stock receive","restock","maal aaya","stock mein add","stock me add","stock badhao","stock badha do").any{q.contains(it)}
@@ -794,6 +794,29 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   val shopStatusIntent=(q.contains("shop")||q.contains("dukan")||q.contains("dukaan"))&&(q.contains("open")||q.contains("khuli")||q.contains("band")||q.contains("close"))
   val salesIntent=listOf("sale","sales","report","business","bikri","aaj ka hisab","aaj ki sale").any{q.contains(it)}
   val topProductsIntent=listOf("top selling","top products","best selling","sabse jyada bikne","sabse zyada bikne","popular products","fast moving","zyada bikne wale").any{q.contains(it)}
+  if(topProductsIntent&&loadedCounterItems==null){
+   val activeSession=session
+   if(activeSession==null){
+    jarvisReply="SHAHRUKH BHAI, Admin session nahi mila. Pehle login karke dobara top-selling report poochhiye."
+    jarvisStatus="Top-selling report unavailable • no admin session"
+    if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_session")
+    return
+   }
+   jarvisReply="SHAHRUKH BHAI, online aur counter sales items mila kar top-selling report nikal raha hoon."
+   jarvisStatus="Loading online + counter sales items"
+   if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_loading")
+   scope.launch{
+    try{
+     val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","sale_id,product_name,quantity",activeSession,"&limit=1000")}
+     answerJarvis(question,allowWhenVoiceDisabled,rows)
+    }catch(e:Exception){
+     jarvisReply="SHAHRUKH BHAI, counter sale items load nahi ho paaye: ${e.message?:\"network ya permission error\"}. Isliye main incomplete top-selling report nahi dikha raha. Admin data refresh karke dobara poochhiye."
+     jarvisStatus="Top-selling report failed • counter items unavailable"
+     if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_top_products_failed")
+    }
+   }
+   return
+  }
   val priceIntent=listOf("price","rate","bhav","daam","kitne ka","kitne ki","kya rate").any{q.contains(it)}
   val lowIntent=listOf("low stock","stock kam","kam stock","kitna bacha","kitni bachi","kya kam hai","stock list","shortage","out of stock","stock batao").any{q.contains(it)} || (q.contains("stock")&&listOf("kam","low","bacha","baki","list").any{q.contains(it)})
   val stockIntent=q.contains("stock")||q.contains("bacha")||q.contains("bache")||q.contains("baki")||q.contains("quantity")||q.contains("kitna")||q.contains("kitni")
@@ -1078,10 +1101,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      totals[key]=Pair((previous?.first?:0.0)+qty,name)
     }
    }
-   val counterItemRows=runCatching{
-    val ss=session?:throw IOException("Admin session missing.")
-    withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","sale_id,product_name,quantity",ss,"&limit=1000")}
-   }.getOrElse{JSONArray()}
+   val counterItemRows=loadedCounterItems?:JSONArray()
    for(index in 0 until counterItemRows.length()){
     val line=counterItemRows.optJSONObject(index)?:continue
     val name=line.optString("product_name").trim()
