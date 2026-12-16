@@ -554,3 +554,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Build 1020 exposed a misplaced banner preview branch inside the save dispatcher. That build failed at Kotlin compile and no APK was published.
 - Moved banner_create/update/archive preview validation into the catalog intent parser; the save dispatcher retains only database write/read-back branches.
 - Rebuilding before any APK is shared.
+
+
+## 2026-12-16 — JARVIS atomic active-offer workflow
+- Added the admin-only `admin_create_replace_active_offer` RPC with request-ID idempotency and a transaction-level single-active-offer lock. Creating a new offer deactivates older active offers and inserts the new offer atomically.
+- Added `admin_set_active_offer` so activating an existing offer deactivates all others under the same lock; JARVIS verifies the single-active-offer rule after the RPC.
+- Edge Function v23 recognizes `offer_create`; Website check #210 passed for offer creation through the RPC and exact read-back.
+- Native Admin JARVIS now prepares offer_create with exact reward-product match, unique code, timezone-aware dates and one confirmation, then verifies the offer row and exactly one active offer.
+- Native Build 1021 run 49757203119 passed with banner create/update/archive. The next build includes native offer creation and RPC-based offer activation.
