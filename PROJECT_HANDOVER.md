@@ -532,3 +532,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - JARVIS counter billing now reads configured `store_product_pricing` and applies quantity bundle pricing (bundle price plus remaining single-unit rates), matching the Admin Counter screen.
 - If a product has custom-weight or selectable weight pack options, JARVIS refuses to guess and directs the operator to select the exact option in Counter.
 - Native changes are included in the next release build; device-level verification is still required.
+
+
+## 2026-12-16 — JARVIS read-only parity and cashbook summary
+- Supabase Edge Function v20 ACTIVE, JWT verification enabled. Read-only intents include cashbook_summary, top_products, reviews, feedback, customers, shop_status, offers, categories and daily_briefing, with explicit intent-selection guidance.
+- Website check #207 passed after expanding these read-only responses and fixing mobile normalization/current-offer filtering.
+- Native Build 1018 run 49755390108 passed: both release variants compiled, signed, package IDs/Firebase messaging checks passed, artifacts uploaded and public APKs published.
+- Native JARVIS now handles cashbook_summary directly and reads today's non-voided cashbook entries to report income, expense, net and count.
+- Remaining validation is physical Admin APK testing and safe end-to-end verification using explicitly authorized test entries; no fake ledger/purchase data was inserted.

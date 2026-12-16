@@ -1463,6 +1463,17 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          jarvisStatus="One final voice confirmation required"
         }
         if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_preview")
+       }else if(intent=="cashbook_summary"){
+        val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
+        try{
+         val rows=withContext(Dispatchers.IO){api.adminTable("store_cashbook_entries","entry_type,amount,is_voided",session!!,"&business_date=eq."+today+"&is_voided=eq.false&order=created_at.desc&limit=1000")}
+         val entries=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
+         val income=entries.filter{it.optString("entry_type")=="income"}.sumOf{it.optDouble("amount",0.0)}
+         val expense=entries.filter{it.optString("entry_type")=="expense"}.sumOf{it.optDouble("amount",0.0)}
+         jarvisReply="Aaj ka Cashbook ("+today+"): Income ₹"+String.format(Locale.US,"%.2f",income)+", Expense ₹"+String.format(Locale.US,"%.2f",expense)+", Net ₹"+String.format(Locale.US,"%.2f",income-expense)+". Total "+entries.size+" entries."
+         jarvisStatus="Cashbook summary loaded"
+        }catch(e:Exception){jarvisReply="Cashbook summary load nahi hua: "+(e.message?:"error");jarvisStatus="Cashbook summary failed"}
+        message=jarvisReply;if(jarvisTtsReady)jarvisTts.speak(jarvisReply,TextToSpeech.QUEUE_FLUSH,null,"jarvis_cashbook_summary")
        }else if(intent=="review_reply"){
         val target=interpreted.optString("target").trim()
         val replyText=interpreted.optString("reply_text").trim()
