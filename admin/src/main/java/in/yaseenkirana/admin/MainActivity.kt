@@ -1228,9 +1228,15 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          val ss=session?:throw IOException("Admin session missing.")
          val result=withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",plan.optString("client_request_id")).put("p_customer_name",plan.optString("customer_name")).put("p_customer_mobile",plan.optString("customer_mobile")).put("p_entry_type",plan.optString("entry_type")).put("p_amount",plan.optDouble("amount")).put("p_description",plan.optString("description")))}
          val id=result.optString("id");if(id.isBlank())throw IOException("Debtor RPC returned no entry ID.")
-         val rows=withContext(Dispatchers.IO){api.adminTable("store_debtor_ledger","id,customer_name,customer_mobile,entry_type,amount,balance_after,description",ss,"&id=eq."+id+"&limit=1")}
+         val rows=withContext(Dispatchers.IO){api.adminTable("store_debtor_ledger","id,customer_name,customer_mobile,entry_type,amount,balance_after,description,cashbook_entry_id",ss,"&id=eq."+id+"&limit=1")}
          val saved=rows.optJSONObject(0)?:throw IOException("Debtor ledger exact read-back missing.")
          if(saved.optString("customer_mobile")!=plan.optString("customer_mobile")||saved.optString("entry_type")!=plan.optString("entry_type")||kotlin.math.abs(saved.optDouble("amount",Double.NaN)-plan.optDouble("amount"))>0.009||kotlin.math.abs(saved.optDouble("balance_after",Double.NaN)-result.optDouble("balance_after",Double.NaN))>0.009)throw IOException("Debtor ledger read-back mismatch.")
+         if(plan.optString("entry_type")=="payment"){
+          val cashbookId=saved.optString("cashbook_entry_id");if(cashbookId.isBlank()||cashbookId=="null")throw IOException("Debtor payment cashbook link missing.")
+          val cashRows=withContext(Dispatchers.IO){api.adminTable("store_cashbook_entries","id,entry_type,category,amount,is_voided",ss,"&id=eq."+cashbookId+"&limit=1")}
+          val cash=cashRows.optJSONObject(0)?:throw IOException("Debtor collection cashbook read-back missing.")
+          if(cash.optString("entry_type")!="income"||cash.optString("category")!="Debtor collection"||cash.optBoolean("is_voided")||kotlin.math.abs(cash.optDouble("amount",Double.NaN)-plan.optDouble("amount"))>0.009)throw IOException("Debtor collection cashbook mismatch.")
+         }
          jarvisPendingDebtorEntry=null;jarvisAwaitingConfirmation=false;jarvisPendingActionType="cashbook"
          jarvisReply="Ji, "+saved.optString("customer_name")+" ki "+(if(saved.optString("entry_type")=="debit")"udhaar" else "payment")+" ₹"+String.format(Locale.US,"%.2f",saved.optDouble("amount"))+" save aur verify ho gayi. Ab total bakaya ₹"+String.format(Locale.US,"%.2f",saved.optDouble("balance_after"))+" hai."
          jarvisStatus="Debtor ledger saved • database verified";message=jarvisReply
