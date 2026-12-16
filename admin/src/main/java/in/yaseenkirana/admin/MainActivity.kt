@@ -1508,7 +1508,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val paid=purchase?.optDouble("paid_amount",Double.NaN)?:Double.NaN
         var problem=if(interpreted.optBoolean("needs_clarification"))interpreted.optString("clarification").ifBlank{"Supplier, items, quantity, purchase cost aur payment details clear karein."} else ""
         val lines=JSONArray();var total=0.0
-        if(problem.isBlank()&&(supplier.length()<2||method !in setOf("cash","upi","bank","credit")))problem="Supplier ka naam aur cash/UPI/bank/credit payment method batayein."
+        if(problem.isBlank()&&(supplier.length<2||method !in setOf("cash","upi","bank","credit")))problem="Supplier ka naam aur cash/UPI/bank/credit payment method batayein."
         if(problem.isBlank()&&(!paid.isFinite()||paid<0))problem=if(method=="credit")"Credit purchase ke liye paid amount zero hona chahiye." else "Supplier ko abhi kitna payment diya, woh amount batayein."
         if(problem.isBlank()&&rawItems.length()==0)problem="Purchase ke products, quantity aur per-unit purchase cost batayein."
         if(problem.isBlank())for(i in 0 until rawItems.length()){
@@ -1517,10 +1517,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          val matches=products.filter{p->listOf(p.optString("name_en"),p.optString("name_hi"),p.optString("sku")).any{it.isNotBlank()&&it.trim().equals(name,true)}}
          if(name.isBlank()||!qty.isFinite()||qty<=0||!cost.isFinite()||cost<0){problem="Har item ka exact product, positive quantity aur valid purchase cost chahiye.";break}
          if(matches.size!=1){problem=if(matches.isEmpty())"Purchase product '"+name+"' exact match nahi hua." else "Purchase product '"+name+"' multiple match hua; SKU batayein.";break}
-         val p=matches.single();val unit=p.optString("unit").ifBlank{"piece"};val before=p.optDouble("stock_qty",0.0)
+         val p=matches.single()
+         if((0 until lines.length()).any{lines.optJSONObject(it)?.optString("product_id")==p.optString("id")}){problem="Same product ko purchase list mein do baar na boliye; quantity combine karke boliye.";break}
+         val unit=p.optString("unit").ifBlank{"piece"};val before=p.optDouble("stock_qty",0.0)
          lines.put(JSONObject().put("product_id",p.optString("id")).put("product_name",p.optString("name_en").ifBlank{p.optString("name_hi")}).put("unit",unit).put("quantity",qty).put("unit_cost",cost).put("stock_before",before))
-         total+=qty*cost
+         total+=kotlin.math.round(qty*cost*100.0)/100.0
         }
+        total=kotlin.math.round(total*100.0)/100.0
         if(problem.isBlank()&&(total<=0||paid>total+0.009))problem="Paid amount purchase total se zyada nahi ho sakta; total ₹"+String.format(Locale.US,"%.2f",total)+"."
         if(problem.isBlank()&&method=="credit"&&paid!=0.0)problem="Credit purchase mein paid amount zero hona chahiye."
         if(problem.isNotBlank()){jarvisReply="Bhai, "+problem+" Koi purchase ya stock update nahi hua.";jarvisStatus="Purchase details required • no write"}
