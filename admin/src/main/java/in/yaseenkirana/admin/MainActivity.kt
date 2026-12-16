@@ -1300,7 +1300,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          }
          val saleId=result.optString("id")
          if(saleId.isBlank())throw IOException("Counter RPC ne exact sale ID return nahi ki.")
-         val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sales","id,counter_number,total,payment_status,payment_method,customer_name",ss,"&id=eq."+saleId+"&limit=1")}
+         val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sales","id,counter_number,total,subtotal,payment_status,payment_method,customer_name",ss,"&id=eq."+saleId+"&limit=1")}
          val saved=rows.optJSONObject(0)?:throw IOException("Counter bill exact read-back missing.")
          val expected=plan.optDouble("total")
          if(saved.optString("id")!=saleId||kotlin.math.abs(saved.optDouble("total",Double.NaN)-expected)>0.02||saved.optString("payment_status")!=plan.optString("payment_status")||saved.optString("payment_method")!=plan.optString("payment_method"))throw IOException("Counter bill total/payment read-back mismatch.")
