@@ -1304,6 +1304,11 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          val saved=rows.optJSONObject(0)?:throw IOException("Counter bill exact read-back missing.")
          val expected=plan.optDouble("total")
          if(saved.optString("id")!=saleId||kotlin.math.abs(saved.optDouble("total",Double.NaN)-expected)>0.02||saved.optString("payment_status")!=plan.optString("payment_status")||saved.optString("payment_method")!=plan.optString("payment_method"))throw IOException("Counter bill total/payment read-back mismatch.")
+         if(plan.optString("payment_status")=="pending"){
+          val debtorRows=withContext(Dispatchers.IO){api.adminTable("store_debtor_ledger","id,counter_sale_id,customer_mobile,entry_type,amount",ss,"&counter_sale_id=eq."+saleId+"&limit=1")}
+          val debtor=debtorRows.optJSONObject(0)?:throw IOException("Pending Counter bill ka Debtor Ledger link missing.")
+          if(debtor.optString("customer_mobile")!=plan.optString("customer_mobile").filter(Char::isDigit)||debtor.optString("entry_type")!="debit"||kotlin.math.abs(debtor.optDouble("amount",Double.NaN)-saved.optDouble("subtotal",Double.NaN))>0.009)throw IOException("Counter debtor ledger link mismatch.")
+         }
          jarvisPendingCounterSale=null
          jarvisAwaitingConfirmation=false
          jarvisPendingActionType="cashbook"
@@ -1600,7 +1605,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         val lines=JSONArray()
         var total=0.0
         if(interpreted.optBoolean("needs_clarification")||sale==null||rawItems.length()==0||method !in setOf("cash","upi","card","credit")||status !in setOf("paid","pending"))problem=interpreted.optString("clarification").ifBlank{"Bhai, bill ke items, quantity aur payment method/status clear kar dein."}
-        else if(status=="pending"&&customer.isBlank())problem="Udhaar/pending bill ke liye customer ka naam zaroori hai."
+        else if(status=="pending"&&(customer.length<2||mobile.filter(Char::isDigit).length !in 10..15))problem="Udhaar/pending bill ke liye customer ka naam aur 10-15 digit mobile zaroori hai."
         else if(method=="credit"&&status!="pending")problem="Credit bill ka payment status pending hona chahiye."
         else{
          for(i in 0 until rawItems.length()){
