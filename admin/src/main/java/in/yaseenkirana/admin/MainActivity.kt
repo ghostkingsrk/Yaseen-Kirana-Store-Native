@@ -1200,7 +1200,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         jarvisPendingActionType=="cashbook"->listOf(jarvisCashbookAmount.replace(",","").toDoubleOrNull()?:Double.NaN)
         else->emptyList()
        }.filter{it.isFinite()&&it>0}
-       if(spokenAmount!=null&&expectedConfirmAmounts.isNotEmpty()&&expectedConfirmAmounts.none{kotlin.math.abs(spokenAmount-k)<=0.009}){
+       if(spokenAmount!=null&&expectedConfirmAmounts.isNotEmpty()&&expectedConfirmAmounts.none{expected->kotlin.math.abs(spokenAmount-expected)<=0.009}){
         jarvisReply="Bhai, confirmation mein amount preview se match nahi hua. Preview ₹"+expectedConfirmAmounts.joinToString(" / "){String.format(Locale.US,"%.2f",it)}+" hai. Sahi amount ke saath dobara confirm karein; abhi koi entry save nahi hui."
         jarvisStatus="Confirmation amount mismatch • no write"
         message=jarvisReply
