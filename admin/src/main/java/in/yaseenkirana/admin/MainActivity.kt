@@ -1078,8 +1078,21 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      totals[key]=Pair((previous?.first?:0.0)+qty,name)
     }
    }
+   val counterItemRows=runCatching{
+    val ss=session?:throw IOException("Admin session missing.")
+    withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","sale_id,product_name,quantity",ss,"&limit=1000")}
+   }.getOrElse{JSONArray()}
+   for(index in 0 until counterItemRows.length()){
+    val line=counterItemRows.optJSONObject(index)?:continue
+    val name=line.optString("product_name").trim()
+    val qty=line.optDouble("quantity",0.0)
+    if(name.isBlank()||!qty.isFinite()||qty<=0)continue
+    val key=name.lowercase(Locale.ROOT)
+    val previous=totals[key]
+    totals[key]=Pair((previous?.first?:0.0)+qty,previous?.second?:name)
+   }
    val leaders=totals.values.sortedByDescending{it.first}.take(5)
-   reply=if(leaders.isEmpty())"SHAHRUKH BHAI, loaded online order history mein product-wise item details abhi available nahi hain. Counter aur online item details load hone par top-selling report dikha sakta hoon." else "SHAHRUKH BHAI, loaded online orders ke hisaab se sabse zyada bikne wale products: "+leaders.joinToString("; "){(qty,name)->name+" "+String.format(Locale.US,"%.2f",qty)+" units"}+". Cancelled aur rejected orders count nahi kiye gaye."
+   reply=if(leaders.isEmpty())"SHAHRUKH BHAI, loaded online aur counter item history mein abhi product-wise details available nahi hain. Sales items load hone ke baad top-selling report dikha sakta hoon." else "SHAHRUKH BHAI, loaded online + counter sales ke hisaab se sabse zyada bikne wale products: "+leaders.joinToString("; "){(qty,name)->name+" "+String.format(Locale.US,"%.2f",qty)+" units"}+". Cancelled/rejected online orders count nahi kiye gaye; counter bill item rows bhi include hain."
   }else if(salesIntent){
    val zone=java.time.ZoneId.of("Asia/Kolkata")
    val today=java.time.LocalDate.now(zone)
