@@ -2126,7 +2126,31 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      when(currentTab){
      "Dashboard"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
       item{StoreGlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("YASEEN KIRANA STORE",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Store overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Live snapshot from the latest loaded store data.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onPrimaryContainer)}}}
-      item{StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);Text("Aapka voice store assistant",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(if(jarvisEnabled)"SHAHRUKH BHAI, JARVIS ready hai." else "JARVIS abhi band hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Switch(checked=jarvisEnabled,onCheckedChange={enabled->if(enabled){if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){jarvisEnabled=true;jarvisPrefs.edit().putBoolean("enabled_v1",true).apply();jarvisStatus="JARVIS ON • Tap mic to speak";if(jarvisTtsReady)jarvisTts?.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")}else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)}else{jarvisEnabled=false;jarvisPrefs.edit().putBoolean("enabled_v1",false).apply();jarvisStatus="JARVIS OFF • Microphone inactive";runCatching{jarvisTts?.stop()}}})};Text(if(jarvisEnabled)"Voice ON • Mic sirf button dabane par chalega. Background listening band hai." else "Voice OFF • Mic aur JARVIS voice replies inactive hain.",style=MaterialTheme.typography.bodySmall);Button(onClick={startJarvisListening()},enabled=jarvisEnabled,modifier=Modifier.fillMaxWidth()){Text("🎙  SHAHRUKH BHAI • JARVIS SE BAAT KAREIN")};Text("Quick voice commands",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Low stock" to "low stock","Pending orders" to "pending orders").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Aaj ki sales" to "aaj ki sales report","Reviews" to "reviews ka summary").forEach{(label,command)->OutlinedButton(onClick={answerJarvis(command)},enabled=jarvisEnabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}}};Text(jarvisStatus,style=MaterialTheme.typography.labelMedium,color=if(jarvisEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary);if(jarvisTranscript.isNotBlank()){Text("Aapne kaha: $jarvisTranscript",style=MaterialTheme.typography.bodyMedium);if(jarvisReply.isNotBlank()){Text("JARVIS: $jarvisReply",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={tab="Settings"},modifier=Modifier.weight(1f)){Text("Voice settings")};OutlinedButton(onClick={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""},enabled=jarvisTranscript.isNotBlank()||jarvisReply.isNotBlank(),modifier=Modifier.weight(1f)){Text("Clear chat")}}}}}
+      item { AdminJarvisDashboardCard(
+       enabled=jarvisEnabled,
+       status=jarvisStatus,
+       transcript=jarvisTranscript,
+       reply=jarvisReply,
+       onEnabledChange={enabled->
+        if(enabled){
+         if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
+          jarvisEnabled=true
+          jarvisPrefs.edit().putBoolean("enabled_v1",true).apply()
+          jarvisStatus="JARVIS ON • Tap mic to speak"
+          if(jarvisTtsReady)jarvisTts?.speak("Hi Shahrukh Bhai. Main taiyaar hoon. Bataiye aaj dukaan mein kya karna hai?",TextToSpeech.QUEUE_FLUSH,null,"jarvis_welcome")
+         }else jarvisAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }else{
+         jarvisEnabled=false
+         jarvisPrefs.edit().putBoolean("enabled_v1",false).apply()
+         jarvisStatus="JARVIS OFF • Microphone inactive"
+         runCatching{jarvisTts?.stop()}
+        }
+       },
+       onStartListening={startJarvisListening()},
+       onAnswer={command->answerJarvis(command)},
+       onOpenVoiceSettings={tab="Settings"},
+       onClear={jarvisTranscript="";jarvisLastHandled="";jarvisReply=""}
+      )}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){StorePremiumSurface(Modifier.weight(1f).clickable{tab="Orders"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Total Orders",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=orders.size,label="dashboard-orders-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}};StorePremiumSurface(Modifier.weight(1f).clickable{tab="Products"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Products",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=products.size,label="dashboard-products-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){StorePremiumSurface(Modifier.weight(1f).clickable{tab="Orders";orderStatusFilter="new"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Pending Orders",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=orders.count{it.optString("order_status") in listOf("new","accepted","processing")},label="dashboard-pending-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}};StorePremiumSurface(Modifier.weight(1f).clickable{tab="Complaints"},shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Complaints",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary);AnimatedContent(targetState=complaints.size,label="dashboard-complaints-count"){count->Text(count.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}}}}
       item { AdminBusinessSnapshot(orders=orders,counterSales=counterSales,money=money) }
@@ -3093,6 +3117,54 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  if(editProduct!=null){val p=editProduct!!;AlertDialog(onDismissRequest={if(!busy){editProduct=null;selectedProductImageUri=null}},title={Text("Quick Edit • ${p.optString("name_hi").ifBlank{p.optString("name_en")}}")},text={Column(Modifier.fillMaxWidth().heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(editNameEn,{editNameEn=it},Modifier.fillMaxWidth(),label={Text("English name")});OutlinedTextField(editNameHi,{editNameHi=it},Modifier.fillMaxWidth(),label={Text("Hindi name")});OutlinedTextField(editDescription,{editDescription=it},Modifier.fillMaxWidth(),label={Text("Hindi description")},minLines=2);OutlinedButton(onClick={editDescription=buildHindiProductDescription(editNameHi.ifBlank{editNameEn},editUnit,editKeywords)},modifier=Modifier.fillMaxWidth()){Text("Hindi description taiyar karein")};OutlinedTextField(editPrice,{editPrice=it},Modifier.fillMaxWidth(),label={Text("Selling price")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(editMrp,{editMrp=it},Modifier.fillMaxWidth(),label={Text("MRP (optional)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(editStock,{editStock=it},Modifier.fillMaxWidth(),label={Text("Stock quantity")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(editUnit,{editUnit=it},Modifier.fillMaxWidth(),label={Text("Unit")});OutlinedButton(onClick={productImagePicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(selectedProductImageUri==null)"Choose replacement photo from gallery" else "New photo selected • choose another")};AnimatedVisibility(visible=selectedProductImageUri!=null,enter=fadeIn()+slideInVertically(initialOffsetY={it/4})){Column(verticalArrangement=Arrangement.spacedBy(5.dp)){AsyncImage(model=selectedProductImageUri,contentDescription="Replacement product photo preview",modifier=Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop);Text("New photo preview • Existing photo sirf successful Save ke baad replace hogi.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}};OutlinedTextField(editImageUrl,{editImageUrl=it},Modifier.fillMaxWidth(),label={Text("Or paste image URL")});OutlinedTextField(editSku,{editSku=it},Modifier.fillMaxWidth(),label={Text("SKU / Barcode")});OutlinedTextField(editPurchaseCost,{editPurchaseCost=it},Modifier.fillMaxWidth(),label={Text("Purchase cost per unit")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(editExpiry,{editExpiry=it},Modifier.fillMaxWidth(),label={Text("Expiry date YYYY-MM-DD (optional)")});OutlinedTextField(editKeywords,{editKeywords=it},Modifier.fillMaxWidth(),label={Text("Search keywords")})}},confirmButton={Button(enabled=!busy&&editNameEn.isNotBlank()&&(editPrice.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}==true)&&(editStock.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}==true)&&(editMrp.isBlank()||editMrp.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}==true)&&(editPurchaseCost.isBlank()||editPurchaseCost.toDoubleOrNull()?.let{it.isFinite()&&it>=0.0}==true)&&(editExpiry.isBlank()||runCatching{java.time.LocalDate.parse(editExpiry.trim())}.isSuccess)&&(editImageUrl.isBlank()||editImageUrl.startsWith("https://")),onClick={scope.launch{busy=true;try{val uploadedImageUrl=selectedProductImageUri?.let{uri->withContext(Dispatchers.IO){api.uploadProductImage("products/${UUID.randomUUID()}.jpg",prepareProductImage(context,uri),"image/jpeg",session!!)}};val body=JSONObject().put("name_en",editNameEn.trim()).put("name_hi",editNameHi.trim()).put("description_hi",editDescription).put("price",editPrice.toDouble()).put("mrp",editMrp.toDoubleOrNull()?:JSONObject.NULL).put("stock_qty",editStock.toDouble()).put("unit",editUnit.ifBlank{"piece"}).put("image_url",uploadedImageUrl?:editImageUrl.ifBlank{JSONObject.NULL}).put("sku",editSku.ifBlank{JSONObject.NULL}).put("purchase_cost",editPurchaseCost.toDoubleOrNull()?:JSONObject.NULL).put("expires_on",editExpiry.ifBlank{JSONObject.NULL}).put("search_keywords",JSONArray(editKeywords.split(Regex("[,،]")).map{it.trim()}.filter{it.isNotBlank()}.distinct()));val savedRows=withContext(Dispatchers.IO){JSONArray(api.adminPatch("store_products",p.optString("id"),body,session!!))};val savedProduct=savedRows.optJSONObject(0)?:throw IOException("Save response mein updated product nahi mila. Dobara try karein.");if(savedProduct.optString("name_en")!=editNameEn.trim()||kotlin.math.abs(savedProduct.optDouble("price")-editPrice.toDouble())>0.009||kotlin.math.abs(savedProduct.optDouble("stock_qty")-editStock.toDouble())>0.009)throw IOException("Database ne updated values confirm nahi ki. Product ko dobara load karke check karein.");products=products.map{if(it.optString("id")==p.optString("id"))JSONObject(savedProduct.toString()) else it};val oldStock=p.optDouble("stock_qty",0.0);val newStock=editStock.toDoubleOrNull()?:0.0;val restockSent=if(oldStock<=0.0&&newStock>0.0&&p.optBoolean("is_available",true))runCatching{withContext(Dispatchers.IO){api.notifyRestockAlerts(p.optString("id"),session!!).optInt("sent",0)}}.getOrDefault(-1) else 0;editProduct=null;selectedProductImageUri=null;message="Product updated."+if(restockSent>0)" • $restockSent restock notifications sent" else if(restockSent<0)" • Restock notification delivery could not be confirmed" else "";loadAll(session!!)}catch(e:Exception){message=e.message?: "Save failed"}finally{busy=false}}}){Text(if(busy)"Saving..." else "Save Changes")}},dismissButton={TextButton(enabled=!busy,onClick={editProduct=null;selectedProductImageUri=null}){Text("Cancel")}})}
 }
 
+
+@Composable
+private fun AdminJarvisDashboardCard(
+ enabled:Boolean,
+ status:String,
+ transcript:String,
+ reply:String,
+ onEnabledChange:(Boolean)->Unit,
+ onStartListening:()->Unit,
+ onAnswer:(String)->Unit,
+ onOpenVoiceSettings:()->Unit,
+ onClear:()->Unit
+){
+ StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){
+  Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+     Text("YASEEN AI • JARVIS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+     Text("Aapka voice store assistant",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text(if(enabled)"SHAHRUKH BHAI, JARVIS ready hai." else "JARVIS abhi band hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+    }
+    Switch(checked=enabled,onCheckedChange=onEnabledChange)
+   }
+   Text(if(enabled)"Voice ON • Mic sirf button dabane par chalega. Background listening band hai." else "Voice OFF • Mic aur JARVIS voice replies inactive hain.",style=MaterialTheme.typography.bodySmall)
+   Button(onClick=onStartListening,enabled=enabled,modifier=Modifier.fillMaxWidth()){Text("🎙  SHAHRUKH BHAI • JARVIS SE BAAT KAREIN")}
+   Text("Quick voice commands",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    listOf("Low stock" to "low stock","Pending orders" to "pending orders").forEach{(label,command)->
+     OutlinedButton(onClick={onAnswer(command)},enabled=enabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}
+    }
+   }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    listOf("Aaj ki sales" to "aaj ki sales report","Reviews" to "reviews ka summary").forEach{(label,command)->
+     OutlinedButton(onClick={onAnswer(command)},enabled=enabled,modifier=Modifier.weight(1f)){Text(label,maxLines=1)}
+    }
+   }
+   Text(status,style=MaterialTheme.typography.labelMedium,color=if(enabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+   if(transcript.isNotBlank()){
+    Text("Aapne kaha: $transcript",style=MaterialTheme.typography.bodyMedium)
+    if(reply.isNotBlank())Text("JARVIS: $reply",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
+   }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    OutlinedButton(onClick=onOpenVoiceSettings,modifier=Modifier.weight(1f)){Text("Voice settings")}
+    OutlinedButton(onClick=onClear,enabled=transcript.isNotBlank()||reply.isNotBlank(),modifier=Modifier.weight(1f)){Text("Clear chat")}
+   }
+  }
+ }
+}
 
 @Composable
 private fun AdminBusinessSnapshot(orders:List<JSONObject>,counterSales:List<JSONObject>,money:java.text.NumberFormat){
