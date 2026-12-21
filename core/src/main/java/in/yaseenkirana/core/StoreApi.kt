@@ -291,8 +291,18 @@ class StoreApi {
   }
  }
  fun saveSupplierBillScan(supplierId:String,supplierName:String,path:String,fileName:String,mimeType:String,session:StoreSession):String {
-  val payload=JSONObject().put("supplier_id",supplierId).put("supplier_name",supplierName).put("storage_path",path)
-   .put("original_file_name",fileName).put("mime_type",mimeType).put("created_by",session.userId)
+  val safeSupplierId=supplierId.trim()
+  val safeSupplierName=supplierName.trim()
+  require(safeSupplierId.isNotBlank()) { "Supplier select nahi hua. Bill save rok diya gaya." }
+  require(safeSupplierName.isNotBlank()) { "Supplier ka naam missing hai. Bill save rok diya gaya." }
+  require(path.isNotBlank() && fileName.isNotBlank()) { "Original bill file details missing hain." }
+  val payload=JSONObject()
+   .put("supplier_id",safeSupplierId)
+   .put("supplier_name",safeSupplierName)
+   .put("storage_path",path)
+   .put("original_file_name",fileName)
+   .put("mime_type",mimeType)
+   .put("created_by",session.userId)
   return call("rest/v1/store_supplier_bill_scans",session.accessToken,"POST",payload.toString(),prefer="return=representation")
  }
  fun supplierBillSignedUrl(path:String,session:StoreSession):String {
