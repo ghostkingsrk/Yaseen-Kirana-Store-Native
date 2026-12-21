@@ -1214,12 +1214,19 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
         }) },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), tonalElevation = 8.dp) {
                 listOf("Home", "Categories", "My Orders", "Cart", "Mera Khata").forEachIndexed { index, label ->
                     val targetTab = if (index == 4) 6 else index
                     NavigationBarItem(
                         selected = activeTab == targetTab,
                         onClick = { activeTab = targetTab },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                         icon = {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(listOf("⌂", "▦", "▣", "🛍️", "📒")[index])
