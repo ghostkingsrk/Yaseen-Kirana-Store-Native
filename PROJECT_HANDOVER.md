@@ -643,3 +643,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Core API save contract now requires supplier ID. Customer APK source remains unchanged.
 - The Supabase migration was applied and the matching migration file is committed in the Website repository. No purchase RPC, stock, supplier balance or cashbook changes occur in this archive workflow.
 - Native Release CI and physical Admin phone verification remain pending; do not distribute a new APK until the signed build and artifact checks pass.
+
+
+## 2026-12-21 Supplier Khata continuation
+- Added shared `store_suppliers` master with case/whitespace-normalized unique supplier names and Admin-only RLS. Bill archive rows now link to `supplier_id`; each scan remains a separate original-file record.
+- Website supplier bill workspace now supports supplier selection, one-time Add New Supplier, AI suggestion preselection for matching supplier, supplier-wise bill counts/history, individual original-file links, and JPG/PNG/WebP/PDF file intake. Original bytes are uploaded unchanged; PDF stays PDF. No purchase, stock, supplier balance, or cashbook mutation is performed.
+- Native Admin supplier bill screen aligned to the shared `supplier_name` database field and uses the same supplier master/foreign-key grouping flow. Customer APK intentionally unchanged.
+- Fixed supplier-name Edge Function Bearer token parsing and redeployed `supplier-bill-name` as Active v4.
+- Website UI/Edge checks and native release build are pending; no physical-device scan/share test has been performed. Gemini extraction accuracy has not been verified with a real sample. PDF supplier-name AI extraction remains manual; PDF original archiving is supported.
