@@ -633,3 +633,13 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Added Core API helpers for authenticated Gemini supplier-name extraction, private Storage upload, metadata insert and expiring signed view URL.
 - Original image bytes are stored unchanged in private Supabase bucket `supplier-bills`; metadata uses `store_supplier_bill_scans`. No inventory purchase RPC, stock, supplier balance or cashbook update occurs during scan/archive/share.
 - Customer APK source is intentionally unchanged. Native Admin build and physical device camera/AI/share tests remain pending.
+
+
+## 2026-12-21 — Supplier-wise Khata and original bill archive
+- Added supplier master linkage: every archived bill stores the selected `supplier_id` while preserving the supplier-name snapshot and its own original file record.
+- Admin Supplier Bill Scan now loads supplier Khata records, creates a supplier once, selects an existing supplier for future bills, shows bill counts, and opens each supplier's individual bill list.
+- Added original file sharing from archived history. The app downloads the exact stored bytes and passes them through Android's share sheet with the original MIME type; it does not re-encode, crop, resize or convert the bill.
+- Camera/gallery supports image bills and PDF file selection; AI name recognition runs on images only. PDF remains PDF and requires manual supplier selection.
+- Core API save contract now requires supplier ID. Customer APK source remains unchanged.
+- The Supabase migration was applied and the matching migration file is committed in the Website repository. No purchase RPC, stock, supplier balance or cashbook changes occur in this archive workflow.
+- Native Release CI and physical Admin phone verification remain pending; do not distribute a new APK until the signed build and artifact checks pass.
