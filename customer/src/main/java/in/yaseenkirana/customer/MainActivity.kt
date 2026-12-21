@@ -1855,7 +1855,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                     visibleCategories.chunked(2).forEach { categoryRow ->
                         item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(220)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 categoryRow.forEachIndexed { categoryIndex, c ->
                                     AnimatedVisibility(
                                         modifier = Modifier.weight(1f),
