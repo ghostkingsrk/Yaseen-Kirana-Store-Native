@@ -3,6 +3,7 @@ package com.yaseen.kirana.admin
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,54 +34,113 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
  val scope=rememberCoroutineScope()
  var photoUri by remember{mutableStateOf<Uri?>(null)}
  var captureUri by remember{mutableStateOf<Uri?>(null)}
- var supplier by remember{mutableStateOf("")}
+ var supplierNameSuggestion by remember{mutableStateOf("")}
+ var newSupplierName by remember{mutableStateOf("")}
+ var selectedSupplierId by remember{mutableStateOf("")}
+ var selectedSupplierName by remember{mutableStateOf("")}
  var scanning by remember{mutableStateOf(false)}
  var saving by remember{mutableStateOf(false)}
- var status by remember{mutableStateOf("Bill ki photo scan karein. AI sirf supplier ka naam pehchanega; original bill bilkul waise hi save hoga.")}
+ var loading by remember{mutableStateOf(false)}
+ var status by remember{mutableStateOf("Supplier Khata mein original bill save karein. Original file unchanged rahegi.") }
  var statusError by remember{mutableStateOf(false)}
+ var suppliers by remember{mutableStateOf(emptyList<JSONObject>())}
  var history by remember{mutableStateOf(emptyList<JSONObject>())}
+ var activeSupplierId by remember{mutableStateOf("")}
+ var supplierMenuExpanded by remember{mutableStateOf(false)}
  fun setStatus(value:String,error:Boolean=false){status=value;statusError=error}
- suspend fun refreshHistory(){
-  val rows=withContext(Dispatchers.IO){api.adminTable("store_supplier_bill_scans","id,supplier_name,storage_path,original_file_name,mime_type,created_at",session,"&order=created_at.desc&limit=60")}
-  history=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
+ fun normalize(value:String)=value.trim().replace(Regex("\\s+")," ").lowercase(Locale.ROOT)
+ fun originalFileName(uri:Uri):String{
+  var name=uri.lastPathSegment?.substringAfterLast('/')?.takeIf{it.isNotBlank()}?: "supplier-bill"
+  runCatching{context.contentResolver.query(uri,null,null,null,null)?.use{cursor->if(cursor.moveToFirst()){val i=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)name=cursor.getString(i)?:name}}}
+  return name
+ }
+ suspend fun refreshWorkspace(){
+  loading=true
+  try{
+   val supplierRows=withContext(Dispatchers.IO){api.adminTable("store_suppliers","id,name,created_at",session,"&order=name.asc")}
+   val billRows=withContext(Dispatchers.IO){api.adminTable("store_supplier_bill_scans","id,supplier_id,supplier_name,storage_path,original_file_name,mime_type,created_at",session,"&order=created_at.desc&limit=500")}
+   suppliers=(0 until supplierRows.length()).mapNotNull{supplierRows.optJSONObject(it)}
+   history=(0 until billRows.length()).mapNotNull{billRows.optJSONObject(it)}
+   if(selectedSupplierId.isNotBlank()){
+    val match=suppliers.firstOrNull{it.optString("id")==selectedSupplierId}
+    if(match!=null)selectedSupplierName=match.optString("name")
+   }
+  }finally{loading=false}
  }
  suspend fun identifySupplier(uri:Uri){
-  scanning=true;setStatus("AI bill ka header read kar raha hai…")
+  scanning=true;setStatus("AI bill ka supplier header read kar raha hai…")
   try{
+   val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)?: "image/jpeg"
+   if(mime=="application/pdf"){setStatus("PDF original format mein rahega. PDF ke liye supplier manually select karein.");return}
+   require(mime in setOf("image/jpeg","image/png","image/webp")){"JPG, PNG, WebP ya PDF bill select karein."}
    val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Bill photo read nahi hui.")}
-   require(bytes.size<=9*1024*1024){"Bill photo 9 MB se chhoti honi chahiye."}
-   val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)?.takeIf{it in setOf("image/jpeg","image/png","image/webp")}?: "image/jpeg"
+   require(bytes.size<=9*1024*1024){"Bill 9 MB se chhota hona chahiye."}
    val encoded=Base64.encodeToString(bytes,Base64.NO_WRAP)
    val result=withContext(Dispatchers.IO){api.identifySupplierFromBill(encoded,mime,session)}
-   supplier=result.optString("supplier_name").trim()
-   if(supplier.isNotBlank())setStatus("AI supplier name pehchan gaya. Naam check karein aur Save Original Bill dabayein.")
-   else setStatus("AI naam confidently nahi pehchan paaya. Supplier name manually enter karke save karein.")
-  }catch(e:Exception){setStatus((e.message?: "AI scan fail hua.")+" Supplier name manually enter kar sakte hain.",true)}
+   val detected=result.optString("supplier_name").trim()
+   supplierNameSuggestion=detected
+   val existing=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(detected)}
+   if(existing!=null){selectedSupplierId=existing.optString("id");selectedSupplierName=existing.optString("name");newSupplierName=""}
+   else if(detected.isNotBlank()){newSupplierName=detected;selectedSupplierId="";selectedSupplierName=""}
+   if(detected.isNotBlank())setStatus("AI ne supplier suggest kiya: $detected. Existing Khata select karein ya Add New Supplier dabayein.")
+   else setStatus("AI supplier identify nahi kar paaya. Existing Khata select karein ya naam manually add karein.")
+  }catch(e:Exception){setStatus((e.message?: "AI scan fail hua.")+" Supplier manually select/add kar sakte hain.",true)}
   finally{scanning=false}
+ }
+ suspend fun addSupplier():JSONObject{
+  val name=newSupplierName.trim()
+  require(name.length>=2){"Naye supplier ka naam kam se kam 2 letters ka likhein."}
+  val duplicate=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(name)}
+  if(duplicate!=null){selectedSupplierId=duplicate.optString("id");selectedSupplierName=duplicate.optString("name");newSupplierName="";setStatus("Supplier pehle se maujood hai; wahi Khata select kar diya.");return duplicate}
+  val payload=JSONObject().put("name",name).put("created_by",session.userId)
+  try{withContext(Dispatchers.IO){api.adminInsert("store_suppliers",payload,session)}}catch(e:Exception){
+   if(e.message.orEmpty().contains("23505")||e.message.orEmpty().contains("duplicate",true)){
+    refreshWorkspace()
+    val match=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(name)}
+    if(match!=null){selectedSupplierId=match.optString("id");selectedSupplierName=match.optString("name");newSupplierName="";return match}
+   }
+   throw e
+  }
+  refreshWorkspace()
+  val created=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(name)}?:throw IllegalStateException("Supplier create hua lekin record reload nahi hua.")
+  selectedSupplierId=created.optString("id");selectedSupplierName=created.optString("name");newSupplierName=""
+  setStatus("Naya Supplier Khata create ho gaya. Ab bill save kar sakte hain.")
+  return created
  }
  val cameraLauncher=rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()){ok->
   val uri=captureUri
-  if(ok&&uri!=null){photoUri=uri;supplier="";scope.launch{identifySupplier(uri)}}else setStatus("Camera capture cancel ho gaya.")
+  if(ok&&uri!=null){photoUri=uri;supplierNameSuggestion="";scope.launch{identifySupplier(uri)}}else setStatus("Camera capture cancel ho gaya.")
  }
  val galleryLauncher=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
-  if(uri!=null){photoUri=uri;supplier="";scope.launch{identifySupplier(uri)}}
+  if(uri!=null){photoUri=uri;supplierNameSuggestion="";scope.launch{identifySupplier(uri)}}
  }
- LaunchedEffect(Unit){runCatching{refreshHistory()}.onFailure{setStatus(it.message?: "Saved bills load nahi hue.",true)}}
+ LaunchedEffect(Unit){runCatching{refreshWorkspace()}.onFailure{setStatus(it.message?: "Supplier Khata load nahi hua.",true)}}
  val cameraAction:()->Unit={
   runCatching{val file=File(context.cacheDir,"supplier-bill-"+UUID.randomUUID()+".jpg");val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);captureUri=uri;cameraLauncher.launch(uri)}
    .onFailure{setStatus(it.message?: "Camera open nahi hua.",true)}
   Unit
  }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Text("Supplier Bill Scan",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-  Text("Scan ke baad AI sirf supplier ka naam nikalega. Original bill private storage mein save hoga. Product, quantity, rate, purchase, stock, supplier balance ya cashbook auto-update nahi honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+  Text("Supplier Khata · Original Bills",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+  Text("Har supplier ka alag Khata. AI sirf supplier name suggest karega. Original photo/PDF byte-for-byte unchanged save hogi; stock, purchase, supplier balance ya cashbook auto-update nahi honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
   Card{Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
     Button(onClick=cameraAction,enabled=!scanning&&!saving,modifier=Modifier.weight(1f)){Text("📷 Scan Bill")}
-    OutlinedButton(onClick={galleryLauncher.launch("image/*")},enabled=!scanning&&!saving,modifier=Modifier.weight(1f)){Text("Choose Photo")}
+    OutlinedButton(onClick={galleryLauncher.launch("*/*")},enabled=!scanning&&!saving,modifier=Modifier.weight(1f)){Text("Choose Photo / PDF")}
    }
-   photoUri?.let{AsyncImage(model=it,contentDescription="Original supplier bill photo",modifier=Modifier.fillMaxWidth().heightIn(max=320.dp))}
-   OutlinedTextField(value=supplier,onValueChange={supplier=it},modifier=Modifier.fillMaxWidth(),label={Text("Supplier Name · AI detected, editable")},singleLine=true)
+   photoUri?.let{uri->
+    val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT).orEmpty()
+    if(mime.startsWith("image/"))AsyncImage(model=uri,contentDescription="Original supplier bill",modifier=Modifier.fillMaxWidth().heightIn(max=300.dp))
+    else Text("📄 "+originalFileName(uri),style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold)
+   }
+   ExposedDropdownMenuBox(expanded=supplierMenuExpanded,onExpandedChange={supplierMenuExpanded=it}){
+    OutlinedTextField(value=selectedSupplierName,onValueChange={},readOnly=true,modifier=Modifier.menuAnchor().fillMaxWidth(),label={Text("Existing Supplier Khata")},placeholder={Text("Supplier select karein")},trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(expanded=supplierMenuExpanded)})
+    ExposedDropdownMenu(expanded=supplierMenuExpanded,onDismissRequest={supplierMenuExpanded=false}){
+     suppliers.forEach{s->DropdownMenuItem(text={Text(s.optString("name"))},onClick={selectedSupplierId=s.optString("id");selectedSupplierName=s.optString("name");newSupplierName="";supplierMenuExpanded=false})}
+    }
+   }
+   OutlinedTextField(value=newSupplierName,onValueChange={newSupplierName=it},modifier=Modifier.fillMaxWidth(),label={Text("Naya Supplier · ek baar naam likhein")},singleLine=true)
+   OutlinedButton(onClick={scope.launch{runCatching{addSupplier()}.onFailure{setStatus(it.message?: "Supplier create nahi hua.",true)}}},enabled=!saving&&!scanning&&newSupplierName.trim().length>=2,modifier=Modifier.fillMaxWidth()){Text("＋ Add New Supplier")}
    if(scanning)LinearProgressIndicator(Modifier.fillMaxWidth())
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
     Button(onClick={
@@ -89,16 +149,18 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
       saving=true
       try{
        val uri=photoUri?:throw IllegalStateException("Pehle bill scan karein.")
-       require(supplier.trim().length>=2){"Supplier name confirm karein."}
-       val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Original photo read nahi hui.")}
-       require(bytes.size<=9*1024*1024){"Bill photo 9 MB se chhoti honi chahiye."}
-       val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)?.takeIf{it in setOf("image/jpeg","image/png","image/webp")}?: "image/jpeg"
-       val ext=when(mime){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
+       require(selectedSupplierId.isNotBlank()&&selectedSupplierName.isNotBlank()){"Existing supplier select karein ya pehle naya supplier add karein."}
+       val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Original file read nahi hui.")}
+       require(bytes.size<=9*1024*1024){"Bill 9 MB se chhota hona chahiye."}
+       val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)?.takeIf{it in setOf("image/jpeg","image/png","image/webp","application/pdf")}?:throw IllegalStateException("Sirf JPG, PNG, WebP ya PDF supported hai.")
+       val ext=when(mime){"image/png"->"png";"image/webp"->"webp";"application/pdf"->"pdf";else->"jpg"}
        val path=session.userId+"/"+UUID.randomUUID()+"."+ext
-       withContext(Dispatchers.IO){api.uploadSupplierBill(path,bytes,mime,session);api.saveSupplierBillScan(supplier.trim(),path,"supplier-bill."+ext,mime,session)}
-       setStatus("Original bill private archive mein save ho gaya. Koi purchase ya stock change nahi hua.")
+       val fileName=originalFileName(uri)
+       withContext(Dispatchers.IO){api.uploadSupplierBill(path,bytes,mime,session);api.saveSupplierBillScan(selectedSupplierId,selectedSupplierName,path,fileName,mime,session)}
+       setStatus("Original bill "+selectedSupplierName+" ke Khata mein save ho gaya. Original file unchanged hai.")
        onMessage("Original supplier bill saved.")
-       refreshHistory()
+       refreshWorkspace()
+       photoUri=null;supplierNameSuggestion=""
       }catch(e:Exception){setStatus(e.message?: "Original bill save nahi hua.",true)}
       finally{saving=false}
      }
@@ -106,10 +168,11 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
     OutlinedButton(onClick={
      runCatching{
       val uri=photoUri?:throw IllegalStateException("Pehle bill scan karein.")
+      val mime=context.contentResolver.getType(uri)?: "image/jpeg"
       val send=Intent(Intent.ACTION_SEND).apply{
-       type=context.contentResolver.getType(uri)?: "image/jpeg"
+       type=mime
        putExtra(Intent.EXTRA_STREAM,uri)
-       putExtra(Intent.EXTRA_TEXT,"Yaseen Kirana Store · Original supplier bill · Supplier: "+supplier.ifBlank{"Not entered"})
+       putExtra(Intent.EXTRA_TEXT,"Yaseen Kirana Store · Original supplier bill · Supplier: "+selectedSupplierName.ifBlank{"Not selected"})
        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
        clipData=ClipData.newUri(context.contentResolver,"Original supplier bill",uri)
       }
@@ -118,18 +181,32 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
      }.onFailure{setStatus(it.message?: "Bill share nahi hua.",true)}
     },enabled=!scanning&&photoUri!=null,modifier=Modifier.weight(1f)){Text("Share Original")}
    }
-   OutlinedButton(onClick={photoUri=null;supplier="";setStatus("Ready. Agla supplier bill scan karein.")},enabled=!saving,modifier=Modifier.fillMaxWidth()){Text("Clear")}
+   OutlinedButton(onClick={photoUri=null;newSupplierName="";supplierNameSuggestion="";setStatus("Ready. Agla original supplier bill scan karein.")},enabled=!saving,modifier=Modifier.fillMaxWidth()){Text("Clear")}
   }}
   Text(status,color=if(statusError)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,style=MaterialTheme.typography.bodySmall)
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Saved Original Bills",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(onClick={scope.launch{runCatching{refreshHistory()}.onFailure{setStatus(it.message?: "Refresh failed.",true)}}}){Text("Refresh")}}
-  if(history.isEmpty())Text("Abhi koi original bill save nahi hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-  history.forEach{row->
-   Card{Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    Column(Modifier.weight(1f)){Text(row.optString("supplier_name"),fontWeight=FontWeight.Bold);Text(row.optString("original_file_name"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);Text(row.optString("created_at").take(10),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-    OutlinedButton(onClick={
-     scope.launch{runCatching{val url=withContext(Dispatchers.IO){api.supplierBillSignedUrl(row.optString("storage_path"),session)};context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{setStatus(it.message?: "Original bill open nahi hua.",true)}}
-    }){Text("View Original")}
-   }}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(activeSupplierId.isBlank())"Supplier Khata List" else "Supplier Bills",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(enabled=!loading,onClick={scope.launch{runCatching{refreshWorkspace()}.onFailure{setStatus(it.message?: "Refresh failed.",true)}}}){Text("Refresh")}}
+  if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+  if(activeSupplierId.isNotBlank()){
+   val supplier=suppliers.firstOrNull{it.optString("id")==activeSupplierId}
+   TextButton(onClick={activeSupplierId=""}){Text("← All Suppliers")}
+   Text(supplier?.optString("name").orEmpty(),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+   val rows=history.filter{it.optString("supplier_id")==activeSupplierId}
+   if(rows.isEmpty())Text("Is supplier ka abhi koi bill save nahi hai.",style=MaterialTheme.typography.bodySmall)
+   rows.forEach{row->
+    Card{Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     Column(Modifier.weight(1f)){Text(row.optString("original_file_name"),fontWeight=FontWeight.Bold);Text(row.optString("created_at").take(10),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);Text(row.optString("mime_type"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}
+     OutlinedButton(onClick={scope.launch{runCatching{val url=withContext(Dispatchers.IO){api.supplierBillSignedUrl(row.optString("storage_path"),session)};context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{setStatus(it.message?: "Original bill open nahi hua.",true)}}}){Text("View Original")}
+    }}
+   }
+  }else{
+   if(suppliers.isEmpty()&&!loading)Text("Abhi koi supplier nahi hai. Pehla bill scan karke supplier add karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   suppliers.forEach{supplier->
+    val id=supplier.optString("id");val count=history.count{it.optString("supplier_id")==id}
+    Card(onClick={activeSupplierId=id}){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween){
+     Column(Modifier.weight(1f)){Text(supplier.optString("name"),fontWeight=FontWeight.Bold);Text("$count original bills",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+     Text("›",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
+    }}
+   }
   }
  }
 }
