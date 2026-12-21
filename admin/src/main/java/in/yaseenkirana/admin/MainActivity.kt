@@ -1,6 +1,8 @@
 package com.yaseen.kirana.admin
 
 import android.Manifest
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -371,6 +373,48 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
   fun persistHeldCounterBills(){val arr=JSONArray();heldCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_held_bills",0).edit().putString("held_bills",arr.toString()).apply()}
   var showCounterCustomQr by remember{mutableStateOf(false)};var report by remember{mutableStateOf<JSONObject?>(null)};var reportLoading by remember{mutableStateOf(false)};var reportError by remember{mutableStateOf(false)};var reportErrorMessage by remember{mutableStateOf("")};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
  val counterReceiptLogo=remember(context){BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo)}
+  val counterBeep=remember(context){ToneGenerator(AudioManager.STREAM_MUSIC,80)}
+  DisposableEffect(counterBeep){onDispose{counterBeep.release()}}
+  fun playCounterScanBeep(success:Boolean=true){runCatching{counterBeep.startTone(if(success)ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_NACK,if(success)110 else 220)}}
+  suspend fun processCounterBarcode(code:String){
+   val product=products.firstOrNull{it.optBoolean("is_available",true)&&it.optString("sku").trim().equals(code,true)}
+   if(product!=null){
+    counterProduct=product;counterProductSearch=code;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterPricingLoading=true
+    try{
+     val data=withContext(Dispatchers.IO){Pair(api.adminTable("store_product_pricing","product_id,pricing_mode,single_unit_price,bundle_quantity,bundle_price,custom_weight_enabled,custom_weight_rate_per_kg,custom_weight_min_grams,custom_weight_max_grams,custom_weight_step_grams",session!!,"&product_id=eq."+product.optString("id")+"&limit=1"),api.adminTable("store_product_price_options","id,option_kind,label,weight_grams,price,is_active,sort_order",session!!,"&product_id=eq."+product.optString("id")+"&is_active=eq.true&order=sort_order.asc"))}
+     val pricing=data.first.optJSONObject(0);val weightOptions=(0 until data.second.length()).mapNotNull{data.second.optJSONObject(it)}.filter{it.optString("option_kind")=="weight"}
+     counterProductPricing=pricing;counterWeightOptions=weightOptions
+     if(weightOptions.isEmpty()&&pricing?.optBoolean("custom_weight_enabled")!=true){
+      val unitPrice=if(pricing?.optString("pricing_mode")=="quantity")pricing.optDouble("single_unit_price",product.optDouble("price")) else product.optDouble("price")
+      counterLines=counterLines+JSONObject().put("product_id",product.optString("id")).put("product_name",product.optString("name_hi").ifBlank{product.optString("name_en")}).put("unit",product.optString("unit","piece")).put("quantity",1).put("unit_price",unitPrice)
+      counterProduct=null;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterQty="1";counterProductSearch=""
+      message="✓ "+product.optString("name_hi").ifBlank{product.optString("name_en")}+" · ₹"+String.format(Locale.US,"%.2f",unitPrice)+" bill mein add ho gaya."
+     }else{
+      message="Barcode mil gaya. Is product ke pack/weight options hain — pack select karke Add product to bill dabayein."
+     }
+     playCounterScanBeep(true)
+    }catch(e:Exception){message="Product pricing load nahi hui: "+(e.message?: "Retry karein");playCounterScanBeep(false)}
+    finally{counterPricingLoading=false}
+    return
+   }
+   counterCustomBarcode=code
+   val prefs=context.getSharedPreferences("admin_counter_barcode_cache",0)
+   val cache=runCatching{JSONObject(prefs.getString("items","{}")?:"{}")}.getOrDefault(JSONObject())
+   var saved=cache.optJSONObject(code)
+   if(saved==null)saved=runCatching{withContext(Dispatchers.IO){api.adminTable("store_counter_barcode_items","barcode,product_name,unit,unit_price",session!!,"&barcode=eq."+java.net.URLEncoder.encode(code,"UTF-8")+"&limit=1").optJSONObject(0)}}.getOrNull()
+   if(saved!=null){
+    cache.put(code,JSONObject(saved.toString()));prefs.edit().putString("items",cache.toString()).apply()
+    counterLines=counterLines+JSONObject().put("product_name",saved.optString("product_name")).put("unit",saved.optString("unit","piece")).put("quantity",1).put("unit_price",saved.optDouble("unit_price")).put("is_custom",true)
+    message="✓ Saved barcode: "+saved.optString("product_name")+" bill mein add ho gaya."
+    playCounterScanBeep(true)
+   }else{
+    counterCustomName="";counterCustomUnit="piece";counterCustomQty="1";counterCustomPrice=""
+    val openFoodFacts=withContext(Dispatchers.IO){lookupOpenFoodFactsBarcode(code)}
+    if(openFoodFacts!=null){counterCustomName=openFoodFacts.optString("product_name");counterCustomUnit=openFoodFacts.optString("unit","piece");message="Barcode mila. Naam database se aaya; apni shop ka price bharein."}
+    else message="Unknown barcode. Item ka naam aur apni shop ka price ek baar bharein."
+    playCounterScanBeep(false)
+   }
+  }
   val upiQrImageSaveLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->val bitmap=shareableUpiQrBitmap;if(uri!=null&&bitmap!=null){runCatching{context.contentResolver.openOutputStream(uri)?.use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}}.onSuccess{upiQrImageMessage="High-quality PNG image saved."}.onFailure{upiQrImageMessage="Image save failed: "+(it.message?:"unknown error")}}};
   val counterReceiptPdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{context.contentResolver.openOutputStream(uri)?.use{writeAdminReceiptPdf(it,counterReceipt,counterReceiptLogo,counterReceiptQr,counterReceiptQrAmount)}?:throw IOException("PDF file create nahi ho payi.")}.onSuccess{message="Counter receipt PDF saved."}.onFailure{message="PDF save failed: ${it.message?: "Please retry."}"}}};
   val counterReceiptImageLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{val bitmap=createAdminReceiptBitmap(counterReceipt,counterReceiptLogo,counterReceiptQr,counterReceiptQrAmount);try{context.contentResolver.openOutputStream(uri)?.use{if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,it))throw IOException("Receipt image encode nahi hui.")}?:throw IOException("Image destination open nahi hua.")}finally{bitmap.recycle()}}.onSuccess{message="Counter receipt image saved."}.onFailure{message="Image save failed: ${it.message?: "Please retry."}"}}};
@@ -957,7 +1001,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       
       StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("CUSTOMER DETAILS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold);OutlinedTextField(counterName,{counterName=it},Modifier.fillMaxWidth(),label={Text("Customer name (optional)")});OutlinedTextField(counterMobile,{counterMobile=it.filter(Char::isDigit).take(15)},Modifier.fillMaxWidth(),label={Text("Mobile (optional)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone));OutlinedTextField(counterNotes,{counterNotes=it},Modifier.fillMaxWidth(),label={Text("Bill notes (optional)")},singleLine=true)}}
       Text("ADD STORE PRODUCT",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
-      OutlinedTextField(counterProductSearch,{counterProductSearch=it;counterMenu=true},Modifier.fillMaxWidth(),label={Text("Product Search • Name / SKU / Barcode")},singleLine=true)
+      OutlinedTextField(counterProductSearch,{counterProductSearch=it;counterMenu=true},Modifier.fillMaxWidth(),label={Text("Product Search • Name / SKU / Barcode")},singleLine=true,keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Done),keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={val code=counterProductSearch.trim();if(code.isNotBlank())scope.launch{processCounterBarcode(code)}}))
        Box{OutlinedButton(onClick={counterMenu=true},modifier=Modifier.fillMaxWidth()){Text(counterProduct?.optString("name_hi").orEmpty().ifBlank{counterProduct?.optString("name_en")?: "Select product"})};DropdownMenu(expanded=counterMenu,onDismissRequest={counterMenu=false}){products.filter{p->p.optBoolean("is_available",true)&&(counterProductSearch.isBlank()||listOf(p.optString("name_en"),p.optString("name_hi"),p.optString("sku")).any{it.contains(counterProductSearch.trim(),true)})}.forEach{p->DropdownMenuItem(text={Text(p.optString("name_hi").ifBlank{p.optString("name_en")})},onClick={counterProduct=p;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterMenu=false;counterPricingLoading=true;scope.launch{try{val data=withContext(Dispatchers.IO){Pair(api.adminTable("store_product_pricing","product_id,pricing_mode,single_unit_price,bundle_quantity,bundle_price,custom_weight_enabled,custom_weight_rate_per_kg,custom_weight_min_grams,custom_weight_max_grams,custom_weight_step_grams",session!!,"&product_id=eq.${p.optString("id")}&limit=1"),api.adminTable("store_product_price_options","id,option_kind,label,weight_grams,price,is_active,sort_order",session!!,"&product_id=eq.${p.optString("id")}&is_active=eq.true&order=sort_order.asc"))};counterProductPricing=data.first.optJSONObject(0);counterWeightOptions=(0 until data.second.length()).mapNotNull{data.second.optJSONObject(it)}.filter{it.optString("option_kind")=="weight"}}catch(e:Exception){message="Product pricing load nahi hui: ${e.message?: "Try again"}"}finally{counterPricingLoading=false}}})}}}
       OutlinedTextField(counterQty,{counterQty=it},Modifier.fillMaxWidth(),label={Text("Quantity / Packs")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         if(counterWeightOptions.isNotEmpty()||counterProductPricing?.optBoolean("custom_weight_enabled")==true){
@@ -971,52 +1015,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         GmsBarcodeScanning.getClient(context).startScan()
             .addOnSuccessListener{barcode->
                 val code=barcode.rawValue.orEmpty().trim()
-                if(code.isBlank()){message="Barcode read nahi ho paya. Dobara scan karein."}
-                else scope.launch {
-                    val product=products.firstOrNull{it.optString("sku").equals(code,true)}
-                    if(product!=null){
-                        counterProduct=product;counterProductSearch=code;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterPricingLoading=true
-                        try{
-                            val data=withContext(Dispatchers.IO){
-                                Pair(
-                                    api.adminTable("store_product_pricing","product_id,pricing_mode,single_unit_price,bundle_quantity,bundle_price,custom_weight_enabled,custom_weight_rate_per_kg,custom_weight_min_grams,custom_weight_max_grams,custom_weight_step_grams",session!!,"&product_id=eq.${product.optString("id")}&limit=1"),
-                                    api.adminTable("store_product_price_options","id,option_kind,label,weight_grams,price,is_active,sort_order",session!!,"&product_id=eq.${product.optString("id")}&is_active=eq.true&order=sort_order.asc")
-                                )
-                            }
-                            counterProductPricing=data.first.optJSONObject(0)
-                            counterWeightOptions=(0 until data.second.length()).mapNotNull{data.second.optJSONObject(it)}.filter{it.optString("option_kind")=="weight"}
-                            message="Barcode product mil gaya. Pack/rate select karke Add product to bill dabayein."
-                        }catch(e:Exception){message="Product pricing load nahi hui: ${e.message?: "Retry karein"}"}
-                        finally{counterPricingLoading=false}
-                    }else{
-                        counterCustomBarcode=code
-                        val prefs=context.getSharedPreferences("admin_counter_barcode_cache",0)
-                        val cache=runCatching{JSONObject(prefs.getString("items","{}")?:"{}")}.getOrDefault(JSONObject())
-                        var saved=cache.optJSONObject(code)
-                        if(saved==null){
-                            saved=runCatching{
-                                withContext(Dispatchers.IO){
-                                    api.adminTable("store_counter_barcode_items","barcode,product_name,unit,unit_price",session!!,"&barcode=eq.${java.net.URLEncoder.encode(code,"UTF-8")}&limit=1").optJSONObject(0)
-                                }
-                            }.getOrNull()
-                        }
-                        val savedRow=saved
-                        if(savedRow!=null){
-                            cache.put(code,JSONObject(savedRow.toString()));prefs.edit().putString("items",cache.toString()).apply()
-                            counterLines=counterLines+JSONObject().put("product_name",savedRow.optString("product_name")).put("unit",savedRow.optString("unit","piece")).put("quantity",1).put("unit_price",savedRow.optDouble("unit_price")).put("is_custom",true)
-                            message="Saved barcode: ${savedRow.optString("product_name")} bill mein add ho gaya."
-                            runCatching{withContext(Dispatchers.IO){api.upsertCounterBarcode(code,savedRow.optString("product_name"),savedRow.optString("unit","piece"),savedRow.optDouble("unit_price"),session!!)}}
-                        }else{
-                            counterCustomName="";counterCustomUnit="piece";counterCustomQty="1";counterCustomPrice=""
-                            val openFoodFacts=withContext(Dispatchers.IO){lookupOpenFoodFactsBarcode(code)}
-                            if(openFoodFacts!=null){
-                                counterCustomName=openFoodFacts.optString("product_name")
-                                counterCustomUnit=openFoodFacts.optString("unit","piece")
-                                message="Free product database se naam mila. Apni shop ka selling price bharein, phir Add custom item karein."
-                            }else message="Naya barcode mila. Item ka naam aur apni shop ka price ek baar bharein; agli baar auto add hoga."
-                        }
-                    }
-                }
+                if(code.isBlank()){message="Barcode read nahi ho paya. Dobara scan karein.";playCounterScanBeep(false)}
+                else scope.launch{processCounterBarcode(code)}
             }
             .addOnCanceledListener{message="Barcode scan cancelled."}
             .addOnFailureListener{message=it.message?: "Barcode scanner unavailable."}
