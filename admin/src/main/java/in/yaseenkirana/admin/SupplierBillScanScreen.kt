@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)->Unit){
  val context=LocalContext.current
@@ -200,7 +202,8 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
       OutlinedButton(onClick={scope.launch{runCatching{
        val bytes=withContext(Dispatchers.IO){api.downloadSupplierBill(row.optString("storage_path"),session)}
        val fileName=row.optString("original_file_name").ifBlank{"supplier-bill"}
-       val file=File(context.cacheDir,"shared-"+UUID.randomUUID()+"-"+fileName)
+       val safeName=fileName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"supplier-bill"}
+       val file=File(context.cacheDir,"shared-"+UUID.randomUUID()+"-"+safeName)
        withContext(Dispatchers.IO){file.writeBytes(bytes)}
        val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file)
        val mime=row.optString("mime_type").ifBlank{"application/octet-stream"}
