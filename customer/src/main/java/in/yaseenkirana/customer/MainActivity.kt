@@ -626,7 +626,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         while (true) {
             delay(30_000)
             runCatching { withContext(Dispatchers.IO) { api.products() } }
-                .onSuccess { latestProducts -> products = latestProducts }
+                .onSuccess { latestProducts -> if (latestProducts != products) products = latestProducts }
         }
     }
     fun effectivePrice(product: StoreProduct): Double {
@@ -838,9 +838,14 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             .onSuccess { prefs.edit().remove("pending_order_access_binding").remove("pending_order_access_mobile").apply() }
                     }
                     val raw = withContext(Dispatchers.IO) { api.customerOrders(cleanMobile, customerAccessKey) }
-                    customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                    val latestOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
                         .sortedByDescending { it.optString("id") == initialOrderId }
-                    if (!initialOrderId.isNullOrBlank()) selectedBillOrder = customerOrders.firstOrNull { it.optString("id") == initialOrderId }
+                    val ordersChanged = latestOrders.size != customerOrders.size ||
+                        latestOrders.indices.any { latestOrders[it].toString() != customerOrders[it].toString() }
+                    if (ordersChanged) {
+                        customerOrders = latestOrders
+                        if (!initialOrderId.isNullOrBlank()) selectedBillOrder = latestOrders.firstOrNull { it.optString("id") == initialOrderId }
+                    }
                     ordersError = false
                     ordersMessage = "Orders updated automatically."
                 } catch (e: Exception) {
@@ -858,8 +863,13 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 try {
                     val result = withContext(Dispatchers.IO) { api.customerNotifications(customerMobile, customerAccessKey) }
                     val rows = result.optJSONArray("notifications") ?: JSONArray()
-                    customerNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                    notificationsUnread = result.optInt("unread", customerNotifications.count { !it.optBoolean("is_read") })
+                    val latestNotifications = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                    if (latestNotifications.size != customerNotifications.size ||
+                        latestNotifications.indices.any { latestNotifications[it].toString() != customerNotifications[it].toString() }) {
+                        customerNotifications = latestNotifications
+                    }
+                    val latestUnread = result.optInt("unread", latestNotifications.count { !it.optBoolean("is_read") })
+                    if (latestUnread != notificationsUnread) notificationsUnread = latestUnread
                     notificationsError = false
                     notificationsMessage = if (customerNotifications.isEmpty()) "Abhi koi notification nahi hai." else customerNotifications.size.toString() + " notifications"
                 } catch (e: Exception) {
