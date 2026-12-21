@@ -151,14 +151,19 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
       saving=true
       try{
        val uri=photoUri?:throw IllegalStateException("Pehle bill scan karein.")
-       require(selectedSupplierId.isNotBlank()&&selectedSupplierName.isNotBlank()){"Existing supplier select karein ya pehle naya supplier add karein."}
+       require(selectedSupplierId.isNotBlank()){"Existing supplier select karein ya pehle naya supplier add karein."}
+       val selectedSupplier=suppliers.firstOrNull{it.optString("id")==selectedSupplierId}
+         ?:throw IllegalStateException("Selected supplier list mein nahi mila. Refresh karke dobara select karein.")
+       val resolvedSupplierName=selectedSupplier.optString("name").trim()
+       require(resolvedSupplierName.isNotBlank()){"Supplier ka naam blank hai. Supplier dobara select karein."}
+       selectedSupplierName=resolvedSupplierName
        val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Original file read nahi hui.")}
        require(bytes.size<=9*1024*1024){"Bill 9 MB se chhota hona chahiye."}
        val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)?.takeIf{it in setOf("image/jpeg","image/png","image/webp","application/pdf")}?:throw IllegalStateException("Sirf JPG, PNG, WebP ya PDF supported hai.")
        val ext=when(mime){"image/png"->"png";"image/webp"->"webp";"application/pdf"->"pdf";else->"jpg"}
        val path=session.userId+"/"+UUID.randomUUID()+"."+ext
        val fileName=originalFileName(uri)
-       withContext(Dispatchers.IO){api.uploadSupplierBill(path,bytes,mime,session);api.saveSupplierBillScan(selectedSupplierId,selectedSupplierName,path,fileName,mime,session)}
+       withContext(Dispatchers.IO){api.uploadSupplierBill(path,bytes,mime,session);api.saveSupplierBillScan(selectedSupplierId,resolvedSupplierName,path,fileName,mime,session)}
        setStatus("Original bill "+selectedSupplierName+" ke Khata mein save ho gaya. Original file unchanged hai.")
        onMessage("Original supplier bill saved.")
        refreshWorkspace()
