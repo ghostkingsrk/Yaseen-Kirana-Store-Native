@@ -579,3 +579,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Release run 1052 (`50727719100`) targets the exact latest Native main commit above and was queued/in progress when this note was written. Do not distribute new APKs until release compilation, signing, package/version/Firebase verification, artifact upload and publish all pass.
 - Earlier Native Release run 1051 (`50727696885`) for the Customer-only commit was cancelled by the next main-branch push; run 1052 includes both Customer and Admin changes.
 - No API contract, Supabase schema/RLS, order/payment behavior, stock calculations, or refresh cadence was changed. Physical-device scroll QA remains pending.
+
+
+## 2026-12-21 continuation — Customer product-list motion
+- Customer APK commit `79477fa25b55abb8f5c81ec2191938a6d16741cb` applies Compose LazyColumn `animateItem()` to the existing keyed product cards. Product additions/removals/reordering now receive the built-in item fade/placement motion while preserving stable product IDs and the existing content-size transition.
+- This is presentation-only: cart quantities, pack selection, stock validation, price calculation, search, and checkout logic were not changed. No new dependency or duplicate animation helper was introduced.
+- Native Release CI for the new main head must pass before distributing the next APK. Physical-device animation/scroll QA remains pending.
