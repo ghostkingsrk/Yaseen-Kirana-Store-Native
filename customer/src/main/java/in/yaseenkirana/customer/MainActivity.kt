@@ -299,6 +299,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var offers by remember { mutableStateOf(emptyList<StoreOffer>()) }
     var storeSettings by remember { mutableStateOf(JSONObject()) }
     var siteTheme by remember { mutableStateOf(JSONObject()) }
+    var siteThemeLoaded by remember { mutableStateOf(false) }
     var claimedOfferId by remember { mutableStateOf<String?>(null) }
     var priceOptions by remember { mutableStateOf<Map<String, List<StorePriceOption>>>(emptyMap()) }
     var productPricing by remember { mutableStateOf<Map<String, StoreProductPricing>>(emptyMap()) }
@@ -455,7 +456,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
 
     LaunchedEffect(Unit) {
         runCatching { withContext(Dispatchers.IO) { api.publicSiteTheme() } }
-            .onSuccess { siteTheme = it }
+            .onSuccess { siteTheme = it; siteThemeLoaded = true }
     }
 
     LaunchedEffect(catalogRetry) {
@@ -1672,10 +1673,10 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("YASEEN KIRANA STORE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                     Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                    if (siteTheme.optBoolean("headerTaglineEnabled", true)) {
+                                    if (siteThemeLoaded && siteTheme.optBoolean("headerTaglineEnabled", false)) {
                                         Text(siteTheme.optString("headerTagline").ifBlank { "Daily essentials • Great value • Home delivery" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    if (siteTheme.optBoolean("headerNoteEnabled", true) && siteTheme.optString("headerNote").isNotBlank()) {
+                                    if (siteThemeLoaded && siteTheme.optBoolean("headerNoteEnabled", false) && siteTheme.optString("headerNote").isNotBlank()) {
                                         Text(siteTheme.optString("headerNote"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                                     }
                                 }
@@ -2135,7 +2136,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }
                 if (!loading && filtered.isEmpty()) item { Text("Koi product nahi mila. Search badal kar dekhein.") }
                 item {
-                    if (siteTheme.optBoolean("homeIntroEnabled", true)) {
+                    if (siteThemeLoaded && siteTheme.optBoolean("homeIntroEnabled", false)) {
                         StorePremiumSurface(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
                             shape = RoundedCornerShape(22.dp)
