@@ -402,10 +402,11 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
    val cache=runCatching{JSONObject(prefs.getString("items","{}")?:"{}")}.getOrDefault(JSONObject())
    var saved=cache.optJSONObject(code)
    if(saved==null)saved=runCatching{withContext(Dispatchers.IO){api.adminTable("store_counter_barcode_items","barcode,product_name,unit,unit_price",session!!,"&barcode=eq."+java.net.URLEncoder.encode(code,"UTF-8")+"&limit=1").optJSONObject(0)}}.getOrNull()
-   if(saved!=null){
-    cache.put(code,JSONObject(saved.toString()));prefs.edit().putString("items",cache.toString()).apply()
-    val customIndex=counterLines.indexOfFirst{it.optString("product_name")==saved.optString("product_name")&&it.optString("unit","piece")==saved.optString("unit","piece")&&it.optDouble("unit_price")==saved.optDouble("unit_price")};if(customIndex>=0){val updated=JSONObject(counterLines[customIndex].toString());updated.put("quantity",updated.optDouble("quantity",1.0)+1.0);counterLines=counterLines.toMutableList().also{it[customIndex]=updated}}else counterLines=counterLines+JSONObject().put("product_name",saved.optString("product_name")).put("unit",saved.optString("unit","piece")).put("quantity",1).put("unit_price",saved.optDouble("unit_price")).put("is_custom",true)
-    message="✓ Saved barcode: "+saved.optString("product_name")+" bill mein add ho gaya."
+   val savedRow=saved
+   if(savedRow!=null){
+    cache.put(code,JSONObject(savedRow.toString()));prefs.edit().putString("items",cache.toString()).apply()
+    val customIndex=counterLines.indexOfFirst{it.optString("product_name")==savedRow.optString("product_name")&&it.optString("unit","piece")==savedRow.optString("unit","piece")&&it.optDouble("unit_price")==savedRow.optDouble("unit_price")};if(customIndex>=0){val updated=JSONObject(counterLines[customIndex].toString());updated.put("quantity",updated.optDouble("quantity",1.0)+1.0);counterLines=counterLines.toMutableList().also{it[customIndex]=updated}}else counterLines=counterLines+JSONObject().put("product_name",savedRow.optString("product_name")).put("unit",savedRow.optString("unit","piece")).put("quantity",1).put("unit_price",savedRow.optDouble("unit_price")).put("is_custom",true)
+    message="✓ Saved barcode: "+savedRow.optString("product_name")+" bill mein add ho gaya."
     playCounterScanBeep(true)
    }else{
     counterCustomName="";counterCustomUnit="piece";counterCustomQty="1";counterCustomPrice=""
