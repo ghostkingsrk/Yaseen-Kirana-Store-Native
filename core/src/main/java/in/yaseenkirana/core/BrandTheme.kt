@@ -37,20 +37,20 @@ import androidx.compose.ui.unit.sp
 private val StoreColors = lightColorScheme(
     primary = Color(StoreConfig.BRAND_GREEN),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFEDE3F7),
-    onPrimaryContainer = Color(0xFF3C245B),
+    primaryContainer = Color(0xFFE4EFE7),
+    onPrimaryContainer = Color(0xFF163D2A),
     secondary = Color(StoreConfig.BRAND_GOLD),
-    onSecondary = Color(0xFF342044),
-    secondaryContainer = Color(0xFFF3EAFB),
-    onSecondaryContainer = Color(0xFF49335C),
+    onSecondary = Color(0xFF352B1A),
+    secondaryContainer = Color(0xFFF5EBD7),
+    onSecondaryContainer = Color(0xFF4D3A1F),
     background = Color(StoreConfig.BRAND_PAPER),
-    onBackground = Color(0xFF28222F),
+    onBackground = Color(0xFF202923),
     surface = Color.White,
-    onSurface = Color(0xFF28222F),
-    surfaceVariant = Color(0xFFF4EFF8),
-    onSurfaceVariant = Color(0xFF62566D),
-    outline = Color(0xFFDED4E8),
-    outlineVariant = Color(0xFFECE5F2)
+    onSurface = Color(0xFF202923),
+    surfaceVariant = Color(0xFFF1F4EF),
+    onSurfaceVariant = Color(0xFF58665B),
+    outline = Color(0xFFD8E0D6),
+    outlineVariant = Color(0xFFE8EDE6)
 )
 
 private val StoreShapes = Shapes(
@@ -131,11 +131,11 @@ fun StorePremiumSurface(
             .clip(shape)
             .background(
                 brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFFAF7FD), Color(0xFFF2ECF8))
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFFAFCF8), Color(0xFFF0F5EF))
                 ),
                 shape = shape
             )
-            .border(1.dp, Color(0xFFE8DFF0), shape)
+            .border(1.dp, Color(0xFFDFE8DE), shape)
     ) {
         content()
     }
@@ -159,7 +159,7 @@ fun StoreGlassSurface(
             .clip(shape)
             .background(
                 brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(Color(0xF7FFFFFF), Color(0xEFFFFFFF), Color(0xEAF5EFFA))
+                    colors = listOf(Color(0xF7FFFFFF), Color(0xEFFFFFFF), Color(0xEAF0F5EF))
                 ),
                 shape = shape
             )
