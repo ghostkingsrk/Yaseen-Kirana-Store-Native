@@ -571,3 +571,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Build 1022 run 49757964894 passed with JARVIS offer creation and activation, banner management, counter pricing, debtor/cashbook, supplier and inventory workflows.
 - Website check #213 passed with matching atomic offer activation/deactivation. Edge Function v25 ACTIVE with JWT verification.
 - No live test offer, debtor entry, supplier purchase or payment was created during implementation. Physical Admin APK validation remains pending.
+
+
+## 2026-12-21 continuation — Stable refresh and scroll preservation (Android)
+- Customer APK commit `00d7db14802df6be0dd911084d8ad2225868cf35` keeps the existing 30-second catalog and 15-second My Orders polling cadence, but only replaces Compose state when product/order content actually changes. Customer notification polling likewise updates its list/count only when changed. This avoids unnecessary recomposition while the customer is browsing.
+- Admin APK commit `a3aab54df177cf1cc83f8456f27acb337d4d1cfe` compares refreshed order content before replacing Admin Orders state and adds stable order IDs as LazyColumn item keys, so insertion or update of other orders does not unnecessarily reset the visible order row.
+- Native Release run 1052 (`50727719100`) targets the exact latest Native main commit above and was queued/in progress when this note was written. Do not distribute new APKs until release compilation, signing, package/version/Firebase verification, artifact upload and publish all pass.
+- Earlier Native Release run 1051 (`50727696885`) for the Customer-only commit was cancelled by the next main-branch push; run 1052 includes both Customer and Admin changes.
+- No API contract, Supabase schema/RLS, order/payment behavior, stock calculations, or refresh cadence was changed. Physical-device scroll QA remains pending.
