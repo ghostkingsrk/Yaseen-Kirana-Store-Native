@@ -386,7 +386,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
      counterProductPricing=pricing;counterWeightOptions=weightOptions
      if(weightOptions.isEmpty()&&pricing?.optBoolean("custom_weight_enabled")!=true){
       val unitPrice=if(pricing?.optString("pricing_mode")=="quantity")pricing.optDouble("single_unit_price",product.optDouble("price")) else product.optDouble("price")
-      counterLines=counterLines+JSONObject().put("product_id",product.optString("id")).put("product_name",product.optString("name_hi").ifBlank{product.optString("name_en")}).put("unit",product.optString("unit","piece")).put("quantity",1).put("unit_price",unitPrice)
+      val existingIndex=counterLines.indexOfFirst{it.optString("product_id")==product.optString("id")};if(existingIndex>=0){val updated=JSONObject(counterLines[existingIndex].toString());updated.put("quantity",updated.optDouble("quantity",1.0)+1.0);counterLines=counterLines.toMutableList().also{it[existingIndex]=updated}}else counterLines=counterLines+JSONObject().put("product_id",product.optString("id")).put("product_name",product.optString("name_hi").ifBlank{product.optString("name_en")}).put("unit",product.optString("unit","piece")).put("quantity",1).put("unit_price",unitPrice)
       counterProduct=null;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterQty="1";counterProductSearch=""
       message="✓ "+product.optString("name_hi").ifBlank{product.optString("name_en")}+" · ₹"+String.format(Locale.US,"%.2f",unitPrice)+" bill mein add ho gaya."
      }else{
@@ -404,7 +404,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
    if(saved==null)saved=runCatching{withContext(Dispatchers.IO){api.adminTable("store_counter_barcode_items","barcode,product_name,unit,unit_price",session!!,"&barcode=eq."+java.net.URLEncoder.encode(code,"UTF-8")+"&limit=1").optJSONObject(0)}}.getOrNull()
    if(saved!=null){
     cache.put(code,JSONObject(saved.toString()));prefs.edit().putString("items",cache.toString()).apply()
-    counterLines=counterLines+JSONObject().put("product_name",saved.optString("product_name")).put("unit",saved.optString("unit","piece")).put("quantity",1).put("unit_price",saved.optDouble("unit_price")).put("is_custom",true)
+    val customIndex=counterLines.indexOfFirst{it.optString("product_name")==saved.optString("product_name")&&it.optString("unit","piece")==saved.optString("unit","piece")&&it.optDouble("unit_price")==saved.optDouble("unit_price")};if(customIndex>=0){val updated=JSONObject(counterLines[customIndex].toString());updated.put("quantity",updated.optDouble("quantity",1.0)+1.0);counterLines=counterLines.toMutableList().also{it[customIndex]=updated}}else counterLines=counterLines+JSONObject().put("product_name",saved.optString("product_name")).put("unit",saved.optString("unit","piece")).put("quantity",1).put("unit_price",saved.optDouble("unit_price")).put("is_custom",true)
     message="✓ Saved barcode: "+saved.optString("product_name")+" bill mein add ho gaya."
     playCounterScanBeep(true)
    }else{
