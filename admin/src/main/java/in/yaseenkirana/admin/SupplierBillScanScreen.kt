@@ -1,5 +1,7 @@
 package com.yaseen.kirana.admin
 
+import android.content.ClipData
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,9 +118,10 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
   if(uri!=null){photoUri=uri;scope.launch{runOcr(uri)}}
  }
  LaunchedEffect(Unit){refreshData()}
- val cameraAction={
+ val cameraAction:()->Unit={
   runCatching{val file=File(context.cacheDir,"supplier-bill-"+UUID.randomUUID()+".jpg");val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);captureUri=uri;cameraLauncher.launch(uri)}
    .onFailure{status=it.message?: "Camera open nahi hua.";statusError=true}
+  Unit
  }
  val computed=rows.sumOf{(it.quantity.toDoubleOrNull()?:0.0)*(it.unitCost.toDoubleOrNull()?:0.0)}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -130,6 +133,34 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
     OutlinedButton(onClick={galleryLauncher.launch("image/*")},enabled=!scanning,modifier=Modifier.weight(1f)){Text("Choose Photo")}
    }
    photoUri?.let{AsyncImage(model=it,contentDescription="Supplier bill photo",modifier=Modifier.fillMaxWidth().heightIn(max=260.dp))}
+   OutlinedButton(onClick={
+    runCatching{
+     val itemLines=rows.mapIndexed{index,row->val product=products.firstOrNull{it.id==row.productId};(index+1).toString()+". "+(product?.nameEn?: "Product not selected")+" — "+row.quantity+" × ₹"+row.unitCost}
+     val total=rows.sumOf{(it.quantity.toDoubleOrNull()?:0.0)*(it.unitCost.toDoubleOrNull()?:0.0)}
+     val shareText=buildString{
+      appendLine("Yaseen Kirana Store · Supplier Bill")
+      appendLine("Supplier: "+supplier.ifBlank{"Not entered"})
+      appendLine("Invoice: "+invoice.ifBlank{"Not entered"})
+      appendLine("Date: "+purchaseDate)
+      appendLine("Items:")
+      if(itemLines.isEmpty())appendLine("No verified catalogue items yet.") else itemLines.forEach{appendLine(it)}
+      appendLine("Items total: ₹"+String.format(Locale.US,"%.2f",total))
+      appendLine("OCR bill total: ₹"+ocrTotal.ifBlank{"Not entered"})
+      append("Shared for reference only. Purchase, stock, supplier balance and cashbook are unchanged.")
+     }
+     val send=Intent(Intent.ACTION_SEND)
+     val billUri=photoUri
+     if(billUri!=null){
+      send.type=context.contentResolver.getType(billUri)?: "image/jpeg"
+      send.putExtra(Intent.EXTRA_STREAM,billUri)
+      send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      send.clipData=ClipData.newUri(context.contentResolver,"Supplier bill",billUri)
+     }else send.type="text/plain"
+     send.putExtra(Intent.EXTRA_TEXT,shareText)
+     context.startActivity(Intent.createChooser(send,"Share supplier bill"))
+    }.onFailure{status=it.message?: "Bill share nahi hua.";statusError=true}
+   },modifier=Modifier.fillMaxWidth()){Text("Share Bill on WhatsApp")}
+
    if(scanning)LinearProgressIndicator(Modifier.fillMaxWidth())
   }}
   OutlinedTextField(supplier,{supplier=it},Modifier.fillMaxWidth(),label={Text("Supplier Name")},singleLine=true)
