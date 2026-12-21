@@ -658,6 +658,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","approve"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Request approve nahi hui."}}}){Text("Approve + Add")};OutlinedButton(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","reject"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Request reject nahi hui."}}}){Text("Reject")}}
        }}
       }
+      item{Text("Registered Khata Customers · PIN Recovery",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Customer ka phone badalne ya PIN bhoolne par naya PIN set karein. Reset par purane device sessions revoke honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+      val approvedCustomers=(0 until customers.length()).mapNotNull{customers.optJSONObject(it)}.filter{it.optString("status")=="approved"}
+      if(approvedCustomers.isEmpty())item{Text("Abhi koi approved Khata customer nahi hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+      items(approvedCustomers,key={it.optString("id")}){customer->
+       val customerId=customer.optString("id")
+       val pinValue=khataResetPins[customerId].orEmpty()
+       StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Text(customer.optString("customer_name"),fontWeight=FontWeight.Bold);Text(customer.optString("customer_mobile"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        OutlinedTextField(pinValue,{khataResetPins[customerId]=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("New 6-digit PIN")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true)
+        Button(enabled=pinValue.length==6&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-reset-pin",JSONObject().put("customer_id",customerId).put("new_pin",pinValue),ss)};khataResetPins[customerId]="";khataAdminMessage="PIN reset ho gaya. Customer ko naya PIN secure tareeke se de dein.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"PIN reset nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("Reset Customer PIN")}
+       }}
+      }
       item{Text("Manual Khata Entry",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Customer bhool jaye toh tum yahan se udhaar ya jama add kar sakte ho.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       item{
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
