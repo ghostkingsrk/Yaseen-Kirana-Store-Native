@@ -195,7 +195,19 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    rows.forEach{row->
     Card{Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
      Column(Modifier.weight(1f)){Text(row.optString("original_file_name"),fontWeight=FontWeight.Bold);Text(row.optString("created_at").take(10),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);Text(row.optString("mime_type"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}
-     OutlinedButton(onClick={scope.launch{runCatching{val url=withContext(Dispatchers.IO){api.supplierBillSignedUrl(row.optString("storage_path"),session)};context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{setStatus(it.message?: "Original bill open nahi hua.",true)}}}){Text("View Original")}
+     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+      OutlinedButton(onClick={scope.launch{runCatching{val url=withContext(Dispatchers.IO){api.supplierBillSignedUrl(row.optString("storage_path"),session)};context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{setStatus(it.message?: "Original bill open nahi hua.",true)}}}){Text("View Original")}
+      OutlinedButton(onClick={scope.launch{runCatching{
+       val bytes=withContext(Dispatchers.IO){api.downloadSupplierBill(row.optString("storage_path"),session)}
+       val fileName=row.optString("original_file_name").ifBlank{"supplier-bill"}
+       val file=File(context.cacheDir,"shared-"+UUID.randomUUID()+"-"+fileName)
+       withContext(Dispatchers.IO){file.writeBytes(bytes)}
+       val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file)
+       val mime=row.optString("mime_type").ifBlank{"application/octet-stream"}
+       val send=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);clipData=ClipData.newUri(context.contentResolver,"Original supplier bill",uri)}
+       context.startActivity(Intent.createChooser(send,"Share original bill"))
+      }.onFailure{setStatus(it.message?: "Original bill share nahi hua.",true)}}}){Text("Share Original")}
+     }
     }}
    }
   }else{
