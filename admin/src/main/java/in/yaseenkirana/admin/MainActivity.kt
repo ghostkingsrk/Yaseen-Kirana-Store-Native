@@ -725,7 +725,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         if(customerBalance>0.0){
          Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
           Button(enabled=reminderOn,onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+reminderPhone+"?text="+Uri.encode(reminderText))))}.onFailure{khataAdminMessage=it.message?: "WhatsApp open nahi hua."}} ,modifier=Modifier.weight(1f)){Text("WhatsApp Reminder")}
-          OutlinedButton(enabled=!reminderSentToday&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-mark-reminder-sent",JSONObject().put("customer_id",customerId),ss)};khataAdminMessage="Reminder sent status save ho gaya.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Reminder status save nahi hua."}},modifier=Modifier.weight(1f)){Text(if(reminderSentToday)"Sent Today" else "Mark Sent")}
+          OutlinedButton(enabled=!reminderSentToday&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-mark-reminder-sent",JSONObject().put("customer_id",customerId),ss)};khataAdminMessage="Reminder sent status save ho gaya.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Reminder status save nahi hua."}}},modifier=Modifier.weight(1f)){Text(if(reminderSentToday)"Sent Today" else "Mark Sent")}
          }
          if(lastReminderSent.isNotBlank())Text("Last marked sent: "+lastReminderSent.take(16).replace("T"," "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
         }
