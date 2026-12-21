@@ -159,6 +159,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
      send.putExtra(Intent.EXTRA_TEXT,shareText)
      context.startActivity(Intent.createChooser(send,"Share supplier bill"))
     }.onFailure{status=it.message?: "Bill share nahi hua.";statusError=true}
+    Unit
    },modifier=Modifier.fillMaxWidth()){Text("Share Bill on WhatsApp")}
 
    if(scanning)LinearProgressIndicator(Modifier.fillMaxWidth())
