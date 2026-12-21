@@ -375,7 +375,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
  val counterReceiptLogo=remember(context){BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo)}
   val counterBeep=remember(context){ToneGenerator(AudioManager.STREAM_MUSIC,100)}
   DisposableEffect(counterBeep){onDispose{counterBeep.release()}}
-  fun playCounterScanBeep(success:Boolean=true){runCatching{counterBeep.startTone(if(success)ToneGenerator.TONE_SUP_CONFIRM else ToneGenerator.TONE_SUP_ERROR,if(success)900 else 750)}}
+  fun playCounterScanBeep(success:Boolean=true){runCatching{counterBeep.startTone(if(success)ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_NACK,if(success)190 else 380)}}
   suspend fun processCounterBarcode(code:String){
    val product=products.firstOrNull{it.optBoolean("is_available",true)&&it.optString("sku").trim().equals(code,true)}
    if(product!=null){
