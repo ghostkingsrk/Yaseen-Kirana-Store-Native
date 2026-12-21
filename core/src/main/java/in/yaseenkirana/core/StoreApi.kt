@@ -275,6 +275,33 @@ class StoreApi {
   return JSONObject(call("functions/v1/store-description-generator",session.accessToken,"POST",payload.toString()))
  }
 
+ fun identifySupplierFromBill(imageBase64:String,mimeType:String,session:StoreSession):JSONObject {
+  val payload=JSONObject().put("image_base64",imageBase64).put("mime_type",mimeType)
+  return JSONObject(call("functions/v1/supplier-bill-name",session.accessToken,"POST",payload.toString()))
+ }
+ fun uploadSupplierBill(path:String,bytes:ByteArray,contentType:String,session:StoreSession) {
+  val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/supplier-bills/$path")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer ${session.accessToken}")
+   .addHeader("Content-Type",contentType)
+   .put(bytes.toRequestBody(contentType.toMediaType())).build()
+  http.newCall(request).execute().use { response ->
+   val raw=response.body?.string().orEmpty()
+   if(!response.isSuccessful)throw IOException("Original bill upload ${response.code}: $raw")
+  }
+ }
+ fun saveSupplierBillScan(supplierName:String,path:String,fileName:String,mimeType:String,session:StoreSession):String {
+  val payload=JSONObject().put("supplier_name",supplierName).put("storage_path",path)
+   .put("original_file_name",fileName).put("mime_type",mimeType).put("created_by",session.userId)
+  return call("rest/v1/store_supplier_bill_scans",session.accessToken,"POST",payload.toString(),prefer="return=representation")
+ }
+ fun supplierBillSignedUrl(path:String,session:StoreSession):String {
+  val encoded=path.split("/").joinToString("/") { java.net.URLEncoder.encode(it,"UTF-8").replace("+","%20") }
+  val response=JSONObject(call("storage/v1/object/sign/supplier-bills/$encoded",session.accessToken,"POST",JSONObject().put("expiresIn",3600).toString()))
+  val signed=response.optString("signedURL")
+  if(signed.isBlank())throw IOException("Signed bill URL nahi mili.")
+  return if(signed.startsWith("http"))signed else StoreConfig.SUPABASE_URL+signed
+ }
  fun uploadProductImage(path:String,bytes:ByteArray,contentType:String,session:StoreSession):String {
   val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/product-images/$path")
    .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
