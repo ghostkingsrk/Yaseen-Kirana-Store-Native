@@ -597,3 +597,8 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Inventory/low-stock/expiry rows now use stable product-ID LazyColumn keys and Compose `animateItem()` so rows animate smoothly when the threshold or refreshed stock/expiry data changes the visible list.
 - Existing inventory threshold, stock values, expiry display, API loading, and product operations are unchanged. No Supabase schema/data changes or new dependencies.
 - Release build and physical-device QA are pending for this commit; do not treat it as verified APK until Actions passes.
+
+
+## Customer APK category-grid layout motion polish (2026-12-21)
+- Category grid rows now use Compose `animateContentSize(tween(220))` so layout changes animate smoothly rather than snapping. Existing category hierarchy (top-level first, children after selection), click navigation, product filtering and images are unchanged.
+- Presentation-only change; no new dependency, API/Supabase changes, or duplicate animation helper. Release CI and physical-device QA pending.
