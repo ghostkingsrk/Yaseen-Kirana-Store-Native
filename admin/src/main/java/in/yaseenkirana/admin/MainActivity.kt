@@ -797,7 +797,9 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      }
      "Orders"->LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
       item {
-       Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+       // Orders filter presentation polish only; filtering and order actions remain unchanged.
+       StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)) {
+       Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
          value=orderSearch,
          onValueChange={orderSearch=it},
@@ -886,6 +888,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           enabled=orders.isNotEmpty()
          ) { Text("Select") }
         }
+       }
        }
       }
       item{
