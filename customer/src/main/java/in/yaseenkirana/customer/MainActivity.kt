@@ -2133,19 +2133,19 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             .animateItem()
                             .fillMaxWidth()
                             .animateContentSize(),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = RoundedCornerShape(24.dp)
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (!p.imageUrl.isNullOrBlank()) {
                                 AsyncImage(
                                     model = p.imageUrl,
                                     contentDescription = p.nameHi.ifBlank { p.nameEn },
-                                    modifier = Modifier.size(104.dp).shadow(6.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).clickable { selectedProductDetail = p },
+                                    modifier = Modifier.size(112.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).clickable { selectedProductDetail = p },
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                 )
                             } else {
                                 Surface(
-                                    modifier = Modifier.size(104.dp),
+                                    modifier = Modifier.size(112.dp),
                                     shape = RoundedCornerShape(16.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
