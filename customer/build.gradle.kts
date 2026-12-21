@@ -9,7 +9,7 @@ android {
 }
 dependencies {
  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
- implementation(project(":core")); implementation("androidx.compose.animation:animation"); implementation(platform("androidx.compose:compose-bom:2025.03.00"))
+ implementation(project(":core")); implementation("androidx.compose.animation:animation"); implementation("androidx.security:security-crypto:1.1.0"); implementation(platform("androidx.compose:compose-bom:2025.03.00"))
  implementation("androidx.activity:activity-compose:1.10.1"); implementation("androidx.fragment:fragment-ktx:1.8.5")
  implementation("androidx.compose.ui:ui"); implementation("androidx.compose.ui:ui-tooling-preview")
  implementation("androidx.compose.material3:material3"); implementation("com.google.firebase:firebase-messaging:24.1.1"); implementation("androidx.navigation:navigation-compose:2.8.9"); implementation("io.coil-kt:coil-compose:2.7.0"); implementation("org.osmdroid:osmdroid-android:6.1.20"); implementation("com.google.zxing:core:3.5.3")
