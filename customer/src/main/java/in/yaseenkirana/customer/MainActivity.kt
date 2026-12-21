@@ -1672,9 +1672,15 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("YASEEN KIRANA STORE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                    Text("Har din ki zaroorat, ek hi jagah", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    // The Admin-controlled tagline is the only secondary brand line.
+                                    // Keep it absent (and consume no layout space) until settings load and it is enabled.
                                     if (siteThemeLoaded && siteTheme.optBoolean("headerTaglineEnabled", false)) {
-                                        Text(siteTheme.optString("headerTagline").ifBlank { "Daily essentials • Great value • Home delivery" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            siteTheme.optString("headerTagline").ifBlank { "Har din ki zaroorat, ek hi jagah" },
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
                                     if (siteThemeLoaded && siteTheme.optBoolean("headerNoteEnabled", false) && siteTheme.optString("headerNote").isNotBlank()) {
                                         Text(siteTheme.optString("headerNote"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
