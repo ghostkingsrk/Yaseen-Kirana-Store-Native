@@ -302,6 +302,17 @@ class StoreApi {
   if(signed.isBlank())throw IOException("Signed bill URL nahi mili.")
   return if(signed.startsWith("http"))signed else StoreConfig.SUPABASE_URL+signed
  }
+ fun downloadSupplierBill(path:String,session:StoreSession):ByteArray {
+  val encoded=path.split("/").joinToString("/") { java.net.URLEncoder.encode(it,"UTF-8").replace("+","%20") }
+  val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/supplier-bills/$encoded")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer ${session.accessToken}").get().build()
+  http.newCall(request).execute().use { response ->
+   val bytes=response.body?.bytes()?:ByteArray(0)
+   if(!response.isSuccessful||bytes.isEmpty())throw IOException("Original supplier bill download ${response.code} fail hua.")
+   return bytes
+  }
+ }
  fun uploadProductImage(path:String,bytes:ByteArray,contentType:String,session:StoreSession):String {
   val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/product-images/$path")
    .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
