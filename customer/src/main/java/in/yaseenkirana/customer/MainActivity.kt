@@ -1543,11 +1543,45 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }
                 item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
                 items(customerOrders, key = { it.optString("id") }) { order ->
-                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Order #" + order.optString("order_number"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(22.dp)) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("YOUR ORDER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+                                    Text("#" + order.optString("order_number"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        order.optString("order_status", "pending").replace("_", " ").uppercase(Locale.ROOT),
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    Text("Order total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("₹" + order.optString("total"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             OutlinedButton(onClick = { selectedBillOrder = order }, modifier = Modifier.fillMaxWidth()) { Text("View Bill Details") }
-                            Text("Status: " + order.optString("order_status").replace("_", " ") + " • Total: ₹" + order.optString("total"))
                             val orderQr = remember(order.optString("id"), order.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + order.optString("id") + "|" + order.optString("order_number")) }
                             orderQr?.let { qr -> Image(bitmap = qr.asImageBitmap(), contentDescription = "Order QR code", modifier = Modifier.size(132.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)) }
                             val orderTotal = order.optDouble("total", 0.0)
