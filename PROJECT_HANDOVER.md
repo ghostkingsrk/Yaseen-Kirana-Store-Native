@@ -602,3 +602,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 ## Customer APK category-grid layout motion polish (2026-12-21)
 - Category grid rows now use Compose `animateContentSize(tween(220))` so layout changes animate smoothly rather than snapping. Existing category hierarchy (top-level first, children after selection), click navigation, product filtering and images are unchanged.
 - Presentation-only change; no new dependency, API/Supabase changes, or duplicate animation helper. Release CI and physical-device QA pending.
+
+
+## Admin APK Banner & Offer list motion polish (2026-12-21)
+- Existing Banner and Offer LazyColumn lists now use stable record IDs as item keys and Compose `animateItem()` on their cards, helping inserts/removals/reordering animate consistently.
+- Banner edit/activate/deactivate and Offer activate/deactivate logic, API calls, campaign rules, and displayed data are unchanged. No new dependency or Supabase schema/RLS/Edge Function change.
+- Release CI and physical-device QA pending.
