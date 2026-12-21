@@ -290,8 +290,8 @@ class StoreApi {
    if(!response.isSuccessful)throw IOException("Original bill upload ${response.code}: $raw")
   }
  }
- fun saveSupplierBillScan(supplierName:String,path:String,fileName:String,mimeType:String,session:StoreSession):String {
-  val payload=JSONObject().put("supplier_name",supplierName).put("storage_path",path)
+ fun saveSupplierBillScan(supplierId:String,supplierName:String,path:String,fileName:String,mimeType:String,session:StoreSession):String {
+  val payload=JSONObject().put("supplier_id",supplierId).put("supplier_name",supplierName).put("storage_path",path)
    .put("original_file_name",fileName).put("mime_type",mimeType).put("created_by",session.userId)
   return call("rest/v1/store_supplier_bill_scans",session.accessToken,"POST",payload.toString(),prefer="return=representation")
  }
