@@ -608,3 +608,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Existing Banner and Offer LazyColumn lists now use stable record IDs as item keys and Compose `animateItem()` on their cards, helping inserts/removals/reordering animate consistently.
 - Banner edit/activate/deactivate and Offer activate/deactivate logic, API calls, campaign rules, and displayed data are unchanged. No new dependency or Supabase schema/RLS/Edge Function change.
 - Release CI and physical-device QA pending.
+
+
+## 2026-12-21 — Khata Admin-created account linking
+- Added Admin APK `Create Customer Khata` UI using the existing shared `customer-khata` Edge Function action. It sends customer name, 10-digit mobile and initial 6-digit PIN; the server verifies Admin authorization and creates/approves the account through the existing mobile-unique registration RPC.
+- Duplicate mobile is rejected by the same database uniqueness/advisory-lock path; the customer then uses the existing account login rather than creating a second one. Ledger history remains keyed to customer mobile, so existing manual ledger rows continue to appear in the customer profile.
+- Native Android Release workflow was triggered for this source commit. Confirm workflow success and inspect release artifacts before distributing APKs.
+- Field validation still required on both APKs: Admin create → customer QR login → ledger/history → duplicate create rejection → customer self-entry request → Admin approval. No physical device test has been completed.
