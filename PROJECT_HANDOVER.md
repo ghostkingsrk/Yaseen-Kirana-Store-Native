@@ -615,3 +615,14 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Duplicate mobile is rejected by the same database uniqueness/advisory-lock path; the customer then uses the existing account login rather than creating a second one. Ledger history remains keyed to customer mobile, so existing manual ledger rows continue to appear in the customer profile.
 - Native Android Release workflow was triggered for this source commit. Confirm workflow success and inspect release artifacts before distributing APKs.
 - Field validation still required on both APKs: Admin create → customer QR login → ledger/history → duplicate create rejection → customer self-entry request → Admin approval. No physical device test has been completed.
+
+
+## Khata implementation status — 2026-12-21 (latest)
+- Customer APK includes **Mera Khata**; Admin APK includes **Khata Management**. Both use the shared `customer-khata` Supabase Edge Function and one customer account/ledger per unique mobile number.
+- Admin-created accounts are approved at creation and the customer uses that same mobile + initial 6-digit PIN after scanning the common shop QR. Customer self-registration creates a pending account for Admin review. Do not create a second account for an existing mobile.
+- Customer PIN sessions are stored with AndroidX EncryptedSharedPreferences in the Customer app. Database PINs are bcrypt hashes; session token hashes are stored server-side. Customer credit requests remain pending until Admin approval.
+- **Live backend sync:** Supabase `customer-khata` was found deployed without the current source's `admin-create-customer` action. It has now been redeployed from website main source blob `f2d189ded44d44816e513285800381cfa976f093`; Supabase reports ACTIVE version 2 and the deployed source contains `admin-create-customer`, `admin-list`, and `admin-reset-pin`. Existing `verify_jwt=false` was preserved because the function performs its own Admin token verification.
+- **Release verification:** Native Release #1071 succeeded for main commit `52abd8971342d359a6889531a828cf67a326324a`. Both signed APKs passed CI package/version/Firebase/signature checks and were published as release `android-v1.3.0-build-1071`:
+  - Customer: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/releases/download/android-v1.3.0-build-1071/customer-release.apk
+  - Admin: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/releases/download/android-v1.3.0-build-1071/admin-release.apk
+- **Not yet end-to-end verified:** No test account was created during this audit. Run a controlled test with a dedicated test mobile: Admin create → scan common QR → login same account → submit ₹20 → Admin approve → verify balance on website and both APKs. Do not use a real customer's ledger for testing. Successful CI is not physical-device proof.
