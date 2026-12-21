@@ -613,7 +613,98 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       }
      }
      "Orders"->LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-      item{OutlinedTextField(orderSearch,{orderSearch=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Search order number, customer or mobile")})};item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){LazyRow(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(listOf("all","new","accepted","processing","out_for_delivery","completed","cancelled")){st->FilterChip(selected=orderStatusFilter==st,onClick={orderStatusFilter=st},label={Text(if(st=="all")"All (${orders.size})" else "$st (${orders.count{it.optString("order_status")==st}})")})}};LazyRow(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(listOf("all","pending","paid","failed")){pay->FilterChip(selected=paymentStatusFilter==pay,onClick={paymentStatusFilter=pay},label={Text(when(pay){"all"->"Any payment (${orders.size})";"pending"->"Pending payment (${orders.count{it.optString("payment_status","pending")=="pending"}})";"paid"->"Paid (${orders.count{it.optString("payment_status")=="paid"}})";else->"Failed (${orders.count{it.optString("payment_status")=="failed"}})"})})}}};Button(onClick={appliedOrderStatusFilter=orderStatusFilter;appliedPaymentStatusFilter=paymentStatusFilter;selectedOrderIds=emptySet()},modifier=Modifier.heightIn(min=42.dp)){Text("Apply")};TextButton(onClick={orderStatusFilter="all";paymentStatusFilter="all";appliedOrderStatusFilter="all";appliedPaymentStatusFilter="all";selectedOrderIds=emptySet()}){Text("Clear")};TextButton(onClick={val visible=orders.filter{o->(appliedOrderStatusFilter=="all"||o.optString("order_status")==appliedOrderStatusFilter)&&(appliedPaymentStatusFilter=="all"||o.optString("payment_status","pending")==appliedPaymentStatusFilter)&&(orderSearch.isBlank()||o.optString("order_number").contains(orderSearch,true)||o.optString("customer_name").contains(orderSearch,true)||o.optString("customer_mobile").contains(orderSearch,true))};selectedOrderIds=if(selectedOrderIds.size==visible.size)emptySet() else visible.map{it.optString("id")}.toSet()},enabled=orders.isNotEmpty()){Text("Select")}}}
+      item {
+       Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+         value=orderSearch,
+         onValueChange={orderSearch=it},
+         modifier=Modifier.fillMaxWidth(),
+         singleLine=true,
+         label={Text("Search order number, customer or mobile")}
+        )
+        Row(
+         Modifier.fillMaxWidth(),
+         horizontalArrangement=Arrangement.spacedBy(6.dp),
+         verticalAlignment=androidx.compose.ui.Alignment.CenterVertically
+        ) {
+         LazyRow(
+          Modifier.weight(1f),
+          horizontalArrangement=Arrangement.spacedBy(5.dp),
+          contentPadding=PaddingValues(horizontal=2.dp)
+         ) {
+          items(listOf("all","new","accepted","processing","out_for_delivery","completed","cancelled")) { status ->
+           FilterChip(
+            selected=orderStatusFilter==status,
+            onClick={orderStatusFilter=status},
+            label={
+             Text(
+              if(status=="all") "All (${orders.size})"
+              else "${status.replace('_',' ')} (${orders.count{it.optString("order_status")==status}})"
+             )
+            }
+           )
+          }
+         }
+         LazyRow(
+          Modifier.weight(1f),
+          horizontalArrangement=Arrangement.spacedBy(5.dp),
+          contentPadding=PaddingValues(horizontal=2.dp)
+         ) {
+          items(listOf("all","pending","paid","failed")) { payment ->
+           FilterChip(
+            selected=paymentStatusFilter==payment,
+            onClick={paymentStatusFilter=payment},
+            label={
+             Text(
+              when(payment) {
+               "all" -> "Any payment (${orders.size})"
+               "pending" -> "Pending payment (${orders.count{it.optString("payment_status","pending")=="pending"}})"
+               "paid" -> "Paid (${orders.count{it.optString("payment_status")=="paid"}})"
+               else -> "Failed (${orders.count{it.optString("payment_status")=="failed"}})"
+              }
+             )
+            }
+           )
+          }
+         }
+        }
+        Row(
+         Modifier.fillMaxWidth(),
+         horizontalArrangement=Arrangement.spacedBy(8.dp),
+         verticalAlignment=androidx.compose.ui.Alignment.CenterVertically
+        ) {
+         Button(
+          onClick={
+           appliedOrderStatusFilter=orderStatusFilter
+           appliedPaymentStatusFilter=paymentStatusFilter
+           selectedOrderIds=emptySet()
+          },
+          modifier=Modifier.weight(1f).heightIn(min=42.dp)
+         ) { Text("Apply Filters") }
+         OutlinedButton(
+          onClick={
+           orderStatusFilter="all"
+           paymentStatusFilter="all"
+           appliedOrderStatusFilter="all"
+           appliedPaymentStatusFilter="all"
+           selectedOrderIds=emptySet()
+          },
+          modifier=Modifier.weight(1f).heightIn(min=42.dp)
+         ) { Text("Clear") }
+         TextButton(
+          onClick={
+           val visible=orders.filter { order ->
+            (appliedOrderStatusFilter=="all"||order.optString("order_status")==appliedOrderStatusFilter) &&
+            (appliedPaymentStatusFilter=="all"||order.optString("payment_status","pending")==appliedPaymentStatusFilter) &&
+            (orderSearch.isBlank()||order.optString("order_number").contains(orderSearch,true)||order.optString("customer_name").contains(orderSearch,true)||order.optString("customer_mobile").contains(orderSearch,true))
+           }
+           selectedOrderIds=if(selectedOrderIds.size==visible.size) emptySet() else visible.map{it.optString("id")}.toSet()
+          },
+          enabled=orders.isNotEmpty()
+         ) { Text("Select") }
+        }
+       }
+      }
       item{
        val visibleOrders=orders.filter{o->(appliedOrderStatusFilter=="all"||o.optString("order_status")==appliedOrderStatusFilter)&&(appliedPaymentStatusFilter=="all"||o.optString("payment_status","pending")==appliedPaymentStatusFilter)&&(orderSearch.isBlank()||o.optString("order_number").contains(orderSearch,true)||o.optString("customer_name").contains(orderSearch,true)||o.optString("customer_mobile").contains(orderSearch,true))}
        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
