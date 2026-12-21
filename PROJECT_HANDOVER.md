@@ -591,3 +591,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Admin APK commit `47d809c5730ff90501040124111cf1b83de15cb1` adds Compose `animateItem()` to the existing keyed Admin Orders list row container. New/removed/reordered order cards can transition smoothly while retaining the existing stable order-ID keys and status entrance animation.
 - Presentation-only change: order status/payment filters, bulk actions, status updates, notifications, order data and polling remain unchanged. No new dependency or duplicate component was added.
 - Native Release CI for the latest main head must pass before distributing this Admin APK. Physical-device visual/scroll QA remains pending.
+
+
+## Admin APK Inventory list motion polish (2026-12-21)
+- Inventory/low-stock/expiry rows now use stable product-ID LazyColumn keys and Compose `animateItem()` so rows animate smoothly when the threshold or refreshed stock/expiry data changes the visible list.
+- Existing inventory threshold, stock values, expiry display, API loading, and product operations are unchanged. No Supabase schema/data changes or new dependencies.
+- Release build and physical-device QA are pending for this commit; do not treat it as verified APK until Actions passes.
