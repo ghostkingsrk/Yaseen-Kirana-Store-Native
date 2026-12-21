@@ -585,3 +585,9 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Customer APK commit `79477fa25b55abb8f5c81ec2191938a6d16741cb` applies Compose LazyColumn `animateItem()` to the existing keyed product cards. Product additions/removals/reordering now receive the built-in item fade/placement motion while preserving stable product IDs and the existing content-size transition.
 - This is presentation-only: cart quantities, pack selection, stock validation, price calculation, search, and checkout logic were not changed. No new dependency or duplicate animation helper was introduced.
 - Native Release CI for the new main head must pass before distributing the next APK. Physical-device animation/scroll QA remains pending.
+
+
+## 2026-12-21 continuation — Admin Orders list motion
+- Admin APK commit `47d809c5730ff90501040124111cf1b83de15cb1` adds Compose `animateItem()` to the existing keyed Admin Orders list row container. New/removed/reordered order cards can transition smoothly while retaining the existing stable order-ID keys and status entrance animation.
+- Presentation-only change: order status/payment filters, bulk actions, status updates, notifications, order data and polling remain unchanged. No new dependency or duplicate component was added.
+- Native Release CI for the latest main head must pass before distributing this Admin APK. Physical-device visual/scroll QA remains pending.
