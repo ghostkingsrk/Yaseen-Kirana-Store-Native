@@ -38,6 +38,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -286,10 +288,57 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
+    val khataSecurePrefs = remember(context) {
+        runCatching {
+            val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            EncryptedSharedPreferences.create(context, "customer_khata_session", key,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+        }.getOrNull()
+    }
+    var khataSessionToken by remember { mutableStateOf(khataSecurePrefs?.getString("session_token", null).orEmpty()) }
+    var khataRegisterMode by remember { mutableStateOf(false) }
+    var khataNameInput by remember { mutableStateOf("") }
+    var khataMobileInput by remember { mutableStateOf("") }
+    var khataPinInput by remember { mutableStateOf("") }
+    var khataAmountInput by remember { mutableStateOf("") }
+    var khataDescriptionInput by remember { mutableStateOf("") }
+    var khataMessage by remember { mutableStateOf("Apna personal udhaar account yahan kholein.") }
+    var khataLoading by remember { mutableStateOf(false) }
+    var khataBalance by remember { mutableDoubleStateOf(0.0) }
+    var khataLedgerRows by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var khataRequestRows by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var khataRefresh by remember { mutableIntStateOf(0) }
     val customerAccessKey = remember { (prefs.getString("order_access_key", null) ?: java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")).also { prefs.edit().putString("order_access_key", it).apply() } }
     val api = remember { StoreApi() }
     fun lastKnownCoordinates(): Pair<Double?, Double?> { return try { val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager; val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED; val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; if(!fine&&!coarse) return Pair(null,null); Configuration.getInstance().userAgentValue=context.packageName; val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{provider->runCatching{lm.getLastKnownLocation(provider)}.getOrNull()}.maxByOrNull{it.time}; Pair(loc?.latitude,loc?.longitude) } catch(_:Exception){Pair(null,null)} }
     val scope = rememberCoroutineScope()
+    suspend fun refreshCustomerKhata() {
+        if (khataSessionToken.isBlank()) return
+        khataLoading = true
+        try {
+            val data = withContext(Dispatchers.IO) {
+                api.customerKhata("me", JSONObject().put("session_token", khataSessionToken))
+            }
+            if (!data.optBoolean("ok")) throw IOException(data.optString("error", "Khata load nahi hua."))
+            khataBalance = data.optDouble("balance", 0.0)
+            val ledger = data.optJSONArray("ledger") ?: JSONArray()
+            khataLedgerRows = (0 until ledger.length()).mapNotNull { ledger.optJSONObject(it) }
+            val requests = data.optJSONArray("requests") ?: JSONArray()
+            khataRequestRows = (0 until requests.length()).mapNotNull { requests.optJSONObject(it) }
+            khataMessage = "Khata updated."
+        } catch (error: Exception) {
+            val detail = error.message ?: "Khata load nahi hua."
+            if (detail.contains("session", true) || detail.contains("PIN se login", true)) {
+                khataSecurePrefs?.edit()?.remove("session_token")?.apply()
+                khataSessionToken = ""
+            }
+            khataMessage = detail
+        } finally { khataLoading = false }
+    }
+    LaunchedEffect(activeTab, khataSessionToken, khataRefresh) {
+        if (activeTab == 6 && khataSessionToken.isNotBlank()) refreshCustomerKhata()
+    }
     var products by remember { mutableStateOf(emptyList<StoreProduct>()) }
     var approvedReviews by remember { mutableStateOf(emptyList<JSONObject>()) }
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
@@ -1160,13 +1209,14 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }) },
         bottomBar = {
             NavigationBar {
-                listOf("Home", "Categories", "My Orders", "Cart").forEachIndexed { index, label ->
+                listOf("Home", "Categories", "My Orders", "Cart", "Mera Khata").forEachIndexed { index, label ->
+                    val targetTab = if (index == 4) 6 else index
                     NavigationBarItem(
-                        selected = activeTab == index,
-                        onClick = { activeTab = index },
+                        selected = activeTab == targetTab,
+                        onClick = { activeTab = targetTab },
                         icon = {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(listOf("⌂", "▦", "▣", "🛍️")[index])
+                                Text(listOf("⌂", "▦", "▣", "🛍️", "📒")[index])
                                 if (index == 3) AnimatedContent(targetState = cartCount, label = "cart-navigation-count") { count ->
                                     if (count > 0) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
                                         Text(count.toString(), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -1182,6 +1232,123 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     ) { padding ->
         AnimatedContent(targetState = activeTab, transitionSpec = { if (storeMotion.reducedMotion) fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0)) else (slideInHorizontally(initialOffsetX = { it / 7 }, animationSpec = tween(storeMotion.entranceDurationMs)) + fadeIn(animationSpec = tween(storeMotion.entranceDurationMs))) togetherWith (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1))) + fadeOut(animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1)))) }, label = "customer-main-screen-transition") { screen ->
         when (screen) {
+
+            6 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column {
+                            Text("Mera Khata", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("Apna udhaar aur pending entries dekhein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        }
+                        if (khataSessionToken.isNotBlank()) TextButton(enabled = !khataLoading, onClick = { scope.launch { refreshCustomerKhata() } }) { Text("Refresh") }
+                    }
+                }
+                if (khataSessionToken.isBlank()) {
+                    item {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(if (khataRegisterMode) "Naya Khata Banayein" else "Apna Khata Kholein", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(if (khataRegisterMode) "Pehli baar registration karein. Admin approval ke baad login kar sakenge." else "Registered mobile aur 6-digit PIN se login karein. OTP ki zaroorat nahi.", style = MaterialTheme.typography.bodySmall)
+                                if (khataRegisterMode) OutlinedTextField(khataNameInput, { khataNameInput = it }, Modifier.fillMaxWidth(), label = { Text("Aapka naam") }, singleLine = true)
+                                OutlinedTextField(khataMobileInput, { khataMobileInput = it.filter(Char::isDigit).take(10) }, Modifier.fillMaxWidth(), label = { Text("10-digit mobile number") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
+                                OutlinedTextField(khataPinInput, { khataPinInput = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text("6-digit PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
+                                Button(enabled = !khataLoading && khataMobileInput.length == 10 && khataPinInput.length == 6 && (!khataRegisterMode || khataNameInput.trim().length >= 2), onClick = {
+                                    scope.launch {
+                                        khataLoading = true
+                                        try {
+                                            if (khataRegisterMode) {
+                                                val result = withContext(Dispatchers.IO) { api.customerKhata("register", JSONObject().put("customer_name", khataNameInput.trim()).put("customer_mobile", khataMobileInput).put("pin", khataPinInput)) }
+                                                khataMessage = if (result.optBoolean("ok")) "Registration Admin approval ke liye bhej diya gaya hai. Approval ke baad login karein." else result.optString("error", "Registration submit nahi hua.")
+                                            } else {
+                                                val result = withContext(Dispatchers.IO) { api.customerKhata("login", JSONObject().put("customer_mobile", khataMobileInput).put("pin", khataPinInput)) }
+                                                if (result.optBoolean("ok") && result.optString("session_token").isNotBlank()) {
+                                                    khataSessionToken = result.optString("session_token")
+                                                    khataSecurePrefs?.edit()?.putString("session_token", khataSessionToken)?.apply()
+                                                    khataPinInput = ""
+                                                    khataRefresh++
+                                                    khataMessage = "Login successful."
+                                                } else khataMessage = result.optString("error", "Login nahi ho paya.")
+                                            }
+                                        } catch (error: Exception) { khataMessage = error.message ?: "Khata request fail hui." }
+                                        finally { khataLoading = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (khataLoading) "Please wait…" else if (khataRegisterMode) "Registration bhejein" else "Login karein") }
+                                TextButton(onClick = { khataRegisterMode = !khataRegisterMode; khataMessage = if (khataRegisterMode) "Apna Khata login karein." else "Pehli baar registration karein." }) {
+                                    Text(if (khataRegisterMode) "Pehle se Khata hai? Login" else "Naya Khata banana hai? Register")
+                                }
+                                Text(khataMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text("PIN bhoolne par dukaan ke Admin se reset karwayein.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Abhi ka baaki udhaar", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                                Text("₹" + "%.2f".format(Locale.US, khataBalance), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text("Personal customer ledger", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+                    item {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("Naya Udhaar Jodein", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    listOf("10", "20", "50", "100").forEach { amount ->
+                                        FilterChip(selected = khataAmountInput == amount, onClick = { khataAmountInput = amount }, label = { Text("₹$amount") })
+                                    }
+                                }
+                                OutlinedTextField(khataAmountInput, { khataAmountInput = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) }, Modifier.fillMaxWidth(), label = { Text("Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                                OutlinedTextField(khataDescriptionInput, { khataDescriptionInput = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("Kis cheez ka? (optional)") }, singleLine = true)
+                                Button(enabled = !khataLoading && (khataAmountInput.toDoubleOrNull() ?: 0.0) > 0.0, onClick = {
+                                    scope.launch {
+                                        khataLoading = true
+                                        try {
+                                            val result = withContext(Dispatchers.IO) { api.customerKhata("submit-request", JSONObject().put("session_token", khataSessionToken).put("amount", khataAmountInput.toDouble()).put("description", khataDescriptionInput.ifBlank { "Customer self-entry" }).put("client_request_id", java.util.UUID.randomUUID().toString())) }
+                                            khataMessage = if (result.optBoolean("ok")) "Request Admin approval ke liye bhej di gayi hai." else result.optString("error", "Request submit nahi hui.")
+                                            khataAmountInput = ""; khataDescriptionInput = ""
+                                            khataRefresh++
+                                        } catch (error: Exception) { khataMessage = error.message ?: "Request submit nahi hui." }
+                                        finally { khataLoading = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (khataLoading) "Submitting…" else "＋ Request bhejein") }
+                                Text(khataMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+                    item { Text("Recent Hisaab", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                    if (khataLedgerRows.isEmpty()) item { Text("Abhi koi purani entry nahi hai.", style = MaterialTheme.typography.bodySmall) }
+                    items(khataLedgerRows, key = { it.optString("id") }) { row ->
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) { Text(row.optString("description", "Khata entry"), fontWeight = FontWeight.SemiBold); Text(row.optString("created_at").take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
+                                Text((if (row.optString("entry_type") == "debit") "+" else "−") + "₹" + "%.2f".format(Locale.US, row.optDouble("amount")), fontWeight = FontWeight.Bold, color = if (row.optString("entry_type") == "debit") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    item { Text("Meri Requests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                    if (khataRequestRows.isEmpty()) item { Text("Abhi koi request nahi hai.", style = MaterialTheme.typography.bodySmall) }
+                    items(khataRequestRows, key = { it.optString("id") }) { row ->
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) { Text("₹" + "%.2f".format(Locale.US, row.optDouble("amount")) + " · " + row.optString("description"), fontWeight = FontWeight.SemiBold); Text(row.optString("created_at").take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
+                                AssistChip(onClick = {}, label = { Text(row.optString("status").replaceFirstChar { it.uppercase() }) })
+                            }
+                        }
+                    }
+                    item { TextButton(onClick = {
+                        scope.launch {
+                            val token = khataSessionToken
+                            khataSessionToken = ""
+                            khataSecurePrefs?.edit()?.remove("session_token")?.apply()
+                            runCatching { withContext(Dispatchers.IO) { api.customerKhata("logout", JSONObject().put("session_token", token)) } }
+                            khataMessage = "Aap logout ho gaye."
+                        }
+                    }) { Text("Logout") } }
+                }
+            }
 
             5 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!initialNotificationTitle.isNullOrBlank() && !initialNotificationBody.isNullOrBlank()) item {
