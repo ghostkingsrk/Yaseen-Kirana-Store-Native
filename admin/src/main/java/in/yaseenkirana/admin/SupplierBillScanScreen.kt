@@ -59,13 +59,13 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
  suspend fun refreshWorkspace(){
   loading=true
   try{
-   val supplierRows=withContext(Dispatchers.IO){api.adminTable("store_suppliers","id,name,created_at",session,"&order=name.asc")}
+   val supplierRows=withContext(Dispatchers.IO){api.adminTable("store_suppliers","id,supplier_name,created_at",session,"&order=name.asc")}
    val billRows=withContext(Dispatchers.IO){api.adminTable("store_supplier_bill_scans","id,supplier_id,supplier_name,storage_path,original_file_name,mime_type,created_at",session,"&order=created_at.desc&limit=500")}
    suppliers=(0 until supplierRows.length()).mapNotNull{supplierRows.optJSONObject(it)}
    history=(0 until billRows.length()).mapNotNull{billRows.optJSONObject(it)}
    if(selectedSupplierId.isNotBlank()){
     val match=suppliers.firstOrNull{it.optString("id")==selectedSupplierId}
-    if(match!=null)selectedSupplierName=match.optString("name")
+    if(match!=null)selectedSupplierName=match.optString("supplier_name")
    }
   }finally{loading=false}
  }
@@ -81,8 +81,8 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    val result=withContext(Dispatchers.IO){api.identifySupplierFromBill(encoded,mime,session)}
    val detected=result.optString("supplier_name").trim()
    supplierNameSuggestion=detected
-   val existing=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(detected)}
-   if(existing!=null){selectedSupplierId=existing.optString("id");selectedSupplierName=existing.optString("name");newSupplierName=""}
+   val existing=suppliers.firstOrNull{normalize(it.optString("supplier_name"))==normalize(detected)}
+   if(existing!=null){selectedSupplierId=existing.optString("id");selectedSupplierName=existing.optString("supplier_name");newSupplierName=""}
    else if(detected.isNotBlank()){newSupplierName=detected;selectedSupplierId="";selectedSupplierName=""}
    if(detected.isNotBlank())setStatus("AI ne supplier suggest kiya: $detected. Existing Khata select karein ya Add New Supplier dabayein.")
    else setStatus("AI supplier identify nahi kar paaya. Existing Khata select karein ya naam manually add karein.")
@@ -92,20 +92,20 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
  suspend fun addSupplier():JSONObject{
   val name=newSupplierName.trim()
   require(name.length>=2){"Naye supplier ka naam kam se kam 2 letters ka likhein."}
-  val duplicate=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(name)}
-  if(duplicate!=null){selectedSupplierId=duplicate.optString("id");selectedSupplierName=duplicate.optString("name");newSupplierName="";setStatus("Supplier pehle se maujood hai; wahi Khata select kar diya.");return duplicate}
-  val payload=JSONObject().put("name",name).put("created_by",session.userId)
+  val duplicate=suppliers.firstOrNull{normalize(it.optString("supplier_name"))==normalize(name)}
+  if(duplicate!=null){selectedSupplierId=duplicate.optString("id");selectedSupplierName=duplicate.optString("supplier_name");newSupplierName="";setStatus("Supplier pehle se maujood hai; wahi Khata select kar diya.");return duplicate}
+  val payload=JSONObject().put("supplier_name",name).put("created_by",session.userId)
   try{withContext(Dispatchers.IO){api.adminInsert("store_suppliers",payload,session)}}catch(e:Exception){
    if(e.message.orEmpty().contains("23505")||e.message.orEmpty().contains("duplicate",true)){
     refreshWorkspace()
-    val match=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(name)}
-    if(match!=null){selectedSupplierId=match.optString("id");selectedSupplierName=match.optString("name");newSupplierName="";return match}
+    val match=suppliers.firstOrNull{normalize(it.optString("supplier_name"))==normalize(name)}
+    if(match!=null){selectedSupplierId=match.optString("id");selectedSupplierName=match.optString("supplier_name");newSupplierName="";return match}
    }
    throw e
   }
   refreshWorkspace()
-  val created=suppliers.firstOrNull{normalize(it.optString("name"))==normalize(name)}?:throw IllegalStateException("Supplier create hua lekin record reload nahi hua.")
-  selectedSupplierId=created.optString("id");selectedSupplierName=created.optString("name");newSupplierName=""
+  val created=suppliers.firstOrNull{normalize(it.optString("supplier_name"))==normalize(name)}?:throw IllegalStateException("Supplier create hua lekin record reload nahi hua.")
+  selectedSupplierId=created.optString("id");selectedSupplierName=created.optString("supplier_name");newSupplierName=""
   setStatus("Naya Supplier Khata create ho gaya. Ab bill save kar sakte hain.")
   return created
  }
@@ -138,7 +138,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    ExposedDropdownMenuBox(expanded=supplierMenuExpanded,onExpandedChange={supplierMenuExpanded=it}){
     OutlinedTextField(value=selectedSupplierName,onValueChange={},readOnly=true,modifier=Modifier.menuAnchor().fillMaxWidth(),label={Text("Existing Supplier Khata")},placeholder={Text("Supplier select karein")},trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(expanded=supplierMenuExpanded)})
     ExposedDropdownMenu(expanded=supplierMenuExpanded,onDismissRequest={supplierMenuExpanded=false}){
-     suppliers.forEach{s->DropdownMenuItem(text={Text(s.optString("name"))},onClick={selectedSupplierId=s.optString("id");selectedSupplierName=s.optString("name");newSupplierName="";supplierMenuExpanded=false})}
+     suppliers.forEach{s->DropdownMenuItem(text={Text(s.optString("supplier_name"))},onClick={selectedSupplierId=s.optString("id");selectedSupplierName=s.optString("supplier_name");newSupplierName="";supplierMenuExpanded=false})}
     }
    }
    OutlinedTextField(value=newSupplierName,onValueChange={newSupplierName=it},modifier=Modifier.fillMaxWidth(),label={Text("Naya Supplier · ek baar naam likhein")},singleLine=true)
@@ -191,7 +191,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
   if(activeSupplierId.isNotBlank()){
    val supplier=suppliers.firstOrNull{it.optString("id")==activeSupplierId}
    TextButton(onClick={activeSupplierId=""}){Text("← All Suppliers")}
-   Text(supplier?.optString("name").orEmpty(),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+   Text(supplier?.optString("supplier_name").orEmpty(),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
    val rows=history.filter{it.optString("supplier_id")==activeSupplierId}
    if(rows.isEmpty())Text("Is supplier ka abhi koi bill save nahi hai.",style=MaterialTheme.typography.bodySmall)
    rows.forEach{row->
@@ -218,7 +218,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    suppliers.forEach{supplier->
     val id=supplier.optString("id");val count=history.count{it.optString("supplier_id")==id}
     Card(onClick={activeSupplierId=id}){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween){
-     Column(Modifier.weight(1f)){Text(supplier.optString("name"),fontWeight=FontWeight.Bold);Text("$count original bills",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+     Column(Modifier.weight(1f)){Text(supplier.optString("supplier_name"),fontWeight=FontWeight.Bold);Text("$count original bills",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
      Text("›",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
     }}
    }
