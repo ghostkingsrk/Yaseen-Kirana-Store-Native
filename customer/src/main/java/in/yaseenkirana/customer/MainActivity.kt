@@ -1946,6 +1946,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 items(filtered, key = { it.id }) { p ->
                     StorePremiumSurface(
                         modifier = (if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier)
+                            .animateItem()
                             .fillMaxWidth()
                             .animateContentSize(),
                         shape = RoundedCornerShape(22.dp)
