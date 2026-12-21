@@ -336,9 +336,6 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             khataMessage = detail
         } finally { khataLoading = false }
     }
-    LaunchedEffect(activeTab, khataSessionToken, khataRefresh) {
-        if (activeTab == 6 && khataSessionToken.isNotBlank()) refreshCustomerKhata()
-    }
     var products by remember { mutableStateOf(emptyList<StoreProduct>()) }
     var approvedReviews by remember { mutableStateOf(emptyList<JSONObject>()) }
     var categories by remember { mutableStateOf(emptyList<StoreCategory>()) }
@@ -366,6 +363,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val photoResultsRequester = remember { BringIntoViewRequester() }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else if (!initialFeedbackId.isNullOrBlank()) 5 else 0) }
+    LaunchedEffect(activeTab, khataSessionToken, khataRefresh) {
+        if (activeTab == 6 && khataSessionToken.isNotBlank()) refreshCustomerKhata()
+    }
     var wishlistOnly by remember { mutableStateOf(false) }
     var moreActionsExpanded by remember { mutableStateOf(false) }
     val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
