@@ -306,6 +306,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var khataMessage by remember { mutableStateOf("Apna personal udhaar account yahan kholein.") }
     var khataLoading by remember { mutableStateOf(false) }
     var khataBalance by remember { mutableDoubleStateOf(0.0) }
+    var khataCreditLimit by remember { mutableDoubleStateOf(200.0) }
+    var khataPendingReserved by remember { mutableDoubleStateOf(0.0) }
+    val khataAvailableCredit = (khataCreditLimit - khataBalance - khataPendingReserved).coerceAtLeast(0.0)
     var khataLedgerRows by remember { mutableStateOf(emptyList<JSONObject>()) }
     var khataRequestRows by remember { mutableStateOf(emptyList<JSONObject>()) }
     var khataRefresh by remember { mutableIntStateOf(0) }
@@ -322,6 +325,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
             if (!data.optBoolean("ok")) throw IOException(data.optString("error", "Khata load nahi hua."))
             khataBalance = data.optDouble("balance", 0.0)
+            val khataCustomer = data.optJSONObject("customer") ?: JSONObject()
+            khataCreditLimit = khataCustomer.optDouble("credit_limit", 200.0)
+            khataPendingReserved = data.optDouble("pending_reserved_amount", 0.0)
             val ledger = data.optJSONArray("ledger") ?: JSONArray()
             khataLedgerRows = (0 until ledger.length()).mapNotNull { ledger.optJSONObject(it) }
             val requests = data.optJSONArray("requests") ?: JSONArray()
@@ -1288,6 +1294,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Text("Abhi ka baaki udhaar", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Text("₹" + "%.2f".format(Locale.US, khataBalance), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Text("Personal customer ledger", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text("Udhaari limit: ₹" + "%.2f".format(Locale.US, khataCreditLimit) + " · Pending requests: ₹" + "%.2f".format(Locale.US, khataPendingReserved) + " · Available: ₹" + "%.2f".format(Locale.US, khataAvailableCredit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                if (khataAvailableCredit <= 0.0) Text("Aapki udhaari limit poori ho gayi hai. Pehle purana balance jama karein, phir nayi request bhej sakenge.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -1302,8 +1310,10 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 }
                                 OutlinedTextField(khataAmountInput, { khataAmountInput = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) }, Modifier.fillMaxWidth(), label = { Text("Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                                 OutlinedTextField(khataDescriptionInput, { khataDescriptionInput = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("Kis cheez ka? (optional)") }, singleLine = true)
-                                Button(enabled = !khataLoading && (khataAmountInput.toDoubleOrNull() ?: 0.0) > 0.0, onClick = {
+                                Button(enabled = !khataLoading && khataAvailableCredit > 0.0 && (khataAmountInput.toDoubleOrNull() ?: 0.0) > 0.0, onClick = {
                                     scope.launch {
+                                        val requestedAmount = khataAmountInput.toDoubleOrNull() ?: 0.0
+                                        if (requestedAmount > khataAvailableCredit) { khataMessage = "Aapki available udhaari limit ₹" + "%.2f".format(Locale.US, khataAvailableCredit) + " hai. Isse kam ya barabar amount enter karein."; return@launch }
                                         khataLoading = true
                                         try {
                                             val result = withContext(Dispatchers.IO) { api.customerKhata("submit-request", JSONObject().put("session_token", khataSessionToken).put("amount", khataAmountInput.toDouble()).put("description", khataDescriptionInput.ifBlank { "Customer self-entry" }).put("client_request_id", java.util.UUID.randomUUID().toString())) }
@@ -1313,7 +1323,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         } catch (error: Exception) { khataMessage = error.message ?: "Request submit nahi hui." }
                                         finally { khataLoading = false }
                                     }
-                                }, modifier = Modifier.fillMaxWidth()) { Text(if (khataLoading) "Submitting…" else "＋ Request bhejein") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (khataAvailableCredit <= 0.0) "Limit poori ho gayi" else if (khataLoading) "Submitting…" else "＋ Request bhejein") }
                                 Text(khataMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             }
                         }
