@@ -1518,7 +1518,15 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }
             }
             2 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text("My Orders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                item {
+                    StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("ORDER HISTORY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text("My Orders", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("Track updates, view bills and manage your recent orders.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 item {
                     if (customerMobile.filter(Char::isDigit).length == 10) {
                         StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
@@ -2437,7 +2445,14 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         val detailReviews = approvedReviews.filter { it.optString("product_id") == detail.id }
         AlertDialog(
             onDismissRequest = { selectedProductDetail = null },
-            title = { Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2) },
+            title = {
+                StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("PRODUCT DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(if (detail.nameHi.isNotBlank()) detail.nameHi else detail.nameEn, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
+                    }
+                }
+            },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!detail.imageUrl.isNullOrBlank()) {
