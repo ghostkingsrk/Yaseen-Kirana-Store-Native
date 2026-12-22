@@ -902,9 +902,10 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var pendingInvoicePdf by remember { mutableStateOf("") }
     var pendingInvoiceQr by remember { mutableStateOf<Bitmap?>(null) }
     var pendingInvoiceQrAmount by remember { mutableStateOf(0.0) }
+    var pendingInvoiceQrAlreadyPaid by remember { mutableStateOf(false) }
     val invoicePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
-            runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf, android.graphics.BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), pendingInvoiceQr, pendingInvoiceQrAmount) }
+            runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf, android.graphics.BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), pendingInvoiceQr, pendingInvoiceQrAmount, pendingInvoiceQrAlreadyPaid) }
                 .onSuccess { ordersMessage = "Invoice PDF saved successfully." }
                 .onFailure { ordersMessage = "PDF save failed: ${it.message ?: "unknown error"}" }
         }
@@ -995,8 +996,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         val billPaymentSettings = storeSettings.optJSONObject("payment") ?: JSONObject()
         val billUpiEnabled = billPaymentSettings.optBoolean("upi_enabled", false)
         val billPaymentStatus = bill.optString("payment_status", "pending").lowercase(Locale.ROOT)
-        val billUpiPayload = remember(bill.optString("id"), billGrandTotal, billPaymentStatus, billUpiEnabled, billPaymentSettings.optString("upi_id")) {
-            if (billUpiEnabled && billPaymentStatus != "paid") createUpiPaymentPayload(
+        val billUpiPayload = remember(bill.optString("id"), billGrandTotal, billUpiEnabled, billPaymentSettings.optString("upi_id"), billPaymentSettings.optString("payee_name")) {
+            if (billUpiEnabled) createUpiPaymentPayload(
                 billPaymentSettings.optString("upi_id"), billPaymentSettings.optString("payee_name"), billGrandTotal,
                 "Yaseen Kirana order " + bill.optString("order_number")
             ) else null
@@ -1052,7 +1053,11 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Image(bitmap = billUpiQr.asImageBitmap(), contentDescription = "Dynamic UPI QR for exact order bill amount", modifier = Modifier.size(190.dp))
                                 Text("Exact amount: " + money.format(billGrandTotal), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text("UPI ID: " + billPaymentSettings.optString("upi_id"), style = MaterialTheme.typography.bodySmall)
-                                Text("Payment bank se confirm hone ke baad hi Paid maana jayega.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                if (billPaymentStatus == "paid") {
+                                    Text("ALREADY PAID — DOBARA PAYMENT NA KAREIN", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                                } else {
+                                    Text("Payment bank se confirm hone ke baad hi Paid maana jayega.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                }
                             }
                         }
                     }
@@ -1660,8 +1665,6 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 }
                             }
                             OutlinedButton(onClick = { selectedBillOrder = order }, modifier = Modifier.fillMaxWidth()) { Text("View Bill Details") }
-                            val orderQr = remember(order.optString("id"), order.optString("order_number")) { createOrderQrBitmap("YKS|ORDER|" + order.optString("id") + "|" + order.optString("order_number")) }
-                            orderQr?.let { qr -> Image(bitmap = qr.asImageBitmap(), contentDescription = "Order QR code", modifier = Modifier.size(132.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)) }
                             val orderTotal = order.optDouble("total", 0.0)
                             val upiPayload = remember(
                                 order.optString("id"), orderTotal, order.optString("payment_method"),
@@ -1748,8 +1751,15 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; pdf.append(line.optString("product_name")).append(" x ").append(line.optString("quantity")).append(" = Rs. ").append(line.optString("line_total")).append("\\n") }
                                 pdf.append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you for shopping with us!")
                                 pendingInvoicePdf = pdf.toString()
-                                pendingInvoiceQr = upiQr
-                                pendingInvoiceQrAmount = if (upiQr != null) order.optDouble("total") else 0.0
+                                val invoiceUpiPayload = if (paymentSettings.optBoolean("upi_enabled", true)) createUpiPaymentPayload(
+                                    paymentSettings.optString("upi_id"),
+                                    paymentSettings.optString("payee_name", "Yaseen Kirana Store"),
+                                    orderTotal,
+                                    "Yaseen order #" + order.optString("order_number")
+                                ) else null
+                                pendingInvoiceQr = invoiceUpiPayload?.let(::createOrderQrBitmap)
+                                pendingInvoiceQrAmount = if (pendingInvoiceQr != null) orderTotal else 0.0
+                                pendingInvoiceQrAlreadyPaid = order.optString("payment_status").equals("paid", ignoreCase = true)
                                 invoicePdfLauncher.launch("Yaseen_Invoice_${order.optString("order_number").ifBlank { "order" }}.pdf")
                             }, modifier = Modifier.fillMaxWidth()) { Text("Save Invoice as PDF") }
                             val history = order.optJSONArray("status_history") ?: JSONArray()
@@ -3181,7 +3191,7 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
 }
 
 
-private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0) {
+private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0, qrAlreadyPaid: Boolean = false) {
     val document = PdfDocument()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
@@ -3250,6 +3260,15 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         if (scaledQr !== qr) scaledQr.recycle()
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
         page.canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 28f, amountPaint)
+        if (qrAlreadyPaid) {
+            val warningPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(183, 28, 28)
+                textSize = 10f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            page.canvas.drawText("ALREADY PAID - DO NOT PAY AGAIN", pageWidth / 2f, y + qrSize + 44f, warningPaint)
+        }
     }
     document.finishPage(page)
     try {
