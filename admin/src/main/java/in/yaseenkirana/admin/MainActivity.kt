@@ -382,39 +382,71 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
   var showCounterCustomQr by remember{mutableStateOf(false)};var report by remember{mutableStateOf<JSONObject?>(null)};var reportLoading by remember{mutableStateOf(false)};var reportError by remember{mutableStateOf(false)};var reportErrorMessage by remember{mutableStateOf("")};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
  val counterReceiptLogo=remember(context){BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo)}
   fun playCounterScanBeep(success:Boolean=true){
-   runCatching{
-    val sampleRate=44100
-    val samples=ArrayList<Short>()
-    fun appendWebsiteTone(frequency:Int,durationMs:Int,level:Double){
-     val count=sampleRate*durationMs/1000
-     val duration=durationMs/1000.0
-     val attackSeconds=.006
-     val releaseSeconds=.025
-     val holdUntil=duration-releaseSeconds
-     for(i in 0 until count){
-      val time=i.toDouble()/sampleRate
-      val envelope=when{
-       time<attackSeconds->.0001*Math.pow(level/.0001,time/attackSeconds)
-       time<holdUntil->level
-       else->level*Math.pow(.0001/level,((time-holdUntil)/releaseSeconds).coerceIn(0.0,1.0))
+   // Run audio I/O off the Compose/UI thread. Stream mode is more reliable
+   // across Android audio HALs than writing a short clip to MODE_STATIC.
+   Thread({
+    var track:AudioTrack?=null
+    try{
+     val sampleRate=44100
+     val samples=ArrayList<Short>()
+     fun appendWebsiteTone(frequency:Int,durationMs:Int,level:Double){
+      val count=sampleRate*durationMs/1000
+      val duration=durationMs/1000.0
+      val attackSeconds=.006
+      val releaseSeconds=.025
+      val holdUntil=duration-releaseSeconds
+      for(i in 0 until count){
+       val time=i.toDouble()/sampleRate
+       val envelope=when{
+        time<attackSeconds->.0001*Math.pow(level/.0001,time/attackSeconds)
+        time<holdUntil->level
+        else->level*Math.pow(.0001/level,((time-holdUntil)/releaseSeconds).coerceIn(0.0,1.0))
+       }
+       val phase=(time*frequency)%1.0
+       val wave=if(phase<.5)1.0 else -1.0
+       samples.add((wave*envelope*32767.0).toInt().coerceIn(-32768,32767).toShort())
       }
-      val phase=(time*frequency)%1.0
-      val wave=if(phase<.5)1.0 else -1.0
-      samples.add((wave*envelope*32767.0).toInt().coerceIn(-32768,32767).toShort())
      }
+     if(success)appendWebsiteTone(2450,190,.78) else {
+      appendWebsiteTone(780,160,.65)
+      repeat(sampleRate*60/1000){samples.add(0)}
+      appendWebsiteTone(560,220,.65)
+     }
+     val pcm=ShortArray(samples.size){samples[it]}
+     val format=AudioFormat.Builder()
+      .setSampleRate(sampleRate)
+      .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+      .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+      .build()
+     val attributes=AudioAttributes.Builder()
+      .setUsage(AudioAttributes.USAGE_MEDIA)
+      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+      .build()
+     val minBuffer=AudioTrack.getMinBufferSize(sampleRate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)
+     if(minBuffer<=0)throw IllegalStateException("Android audio output unavailable: $minBuffer")
+     track=AudioTrack.Builder()
+      .setAudioAttributes(attributes)
+      .setAudioFormat(format)
+      .setTransferMode(AudioTrack.MODE_STREAM)
+      .setBufferSizeInBytes(maxOf(minBuffer,4096))
+      .build()
+     val activeTrack=track
+     if(activeTrack.state!=AudioTrack.STATE_INITIALIZED)throw IllegalStateException("AudioTrack initialization failed")
+     activeTrack.setVolume(1f)
+     activeTrack.play()
+     var offset=0
+     while(offset<pcm.size){
+      val written=activeTrack.write(pcm,offset,pcm.size-offset,AudioTrack.WRITE_BLOCKING)
+      if(written<=0)throw IllegalStateException("AudioTrack write failed: $written")
+      offset+=written
+     }
+     activeTrack.stop()
+    }catch(e:Exception){
+     android.util.Log.e("CounterScanBeep","Website-matched scan beep playback failed",e)
+    }finally{
+     runCatching{track?.release()}
     }
-    if(success)appendWebsiteTone(2450,190,.78) else {appendWebsiteTone(780,160,.65);repeat(sampleRate*60/1000){samples.add(0)};appendWebsiteTone(560,220,.65)}
-    val pcm=ShortArray(samples.size){samples[it]}
-    val format=AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
-    val attributes=AudioAttributes.Builder().setLegacyStreamType(AudioManager.STREAM_MUSIC).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-    val track=AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format).setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size*2).build()
-    if(track.state==AudioTrack.STATE_INITIALIZED){
-     track.setVolume(1f)
-     val written=track.write(pcm,0,pcm.size,AudioTrack.WRITE_BLOCKING)
-     if(written==pcm.size){track.play();Handler(Looper.getMainLooper()).postDelayed({runCatching{track.release()}},pcm.size*1000L/sampleRate+250L)}
-     else track.release()
-    }else track.release()
-   }
+   },"counter-scan-beep").start()
   }
   suspend fun processCounterBarcode(code:String){
    val product=products.firstOrNull{it.optBoolean("is_available",true)&&it.optString("sku").trim().equals(code,true)}
