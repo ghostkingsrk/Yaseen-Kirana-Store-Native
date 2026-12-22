@@ -236,7 +236,22 @@ class MainActivity:ComponentActivity(){
        Spacer(Modifier.height(12.dp))
        Text(previousReport,style=MaterialTheme.typography.bodySmall)
        Spacer(Modifier.height(16.dp))
-       Button(onClick={crashReportFile.delete();recreate()}) { Text("Report band karke Admin kholen") }
+       Button(
+        onClick={
+         val shareIntent=Intent(Intent.ACTION_SEND).apply {
+          type="text/plain"
+          putExtra(Intent.EXTRA_SUBJECT,"Yaseen Store Admin crash report")
+          putExtra(Intent.EXTRA_TEXT,previousReport)
+         }
+         startActivity(Intent.createChooser(shareIntent,"Crash report share karein"))
+        },
+        modifier=Modifier.fillMaxWidth()
+       ) { Text("Report share karein") }
+       Spacer(Modifier.height(8.dp))
+       OutlinedButton(
+        onClick={crashReportFile.delete();recreate()},
+        modifier=Modifier.fillMaxWidth()
+       ) { Text("Report band karke Admin kholen") }
       }
      }
     }
