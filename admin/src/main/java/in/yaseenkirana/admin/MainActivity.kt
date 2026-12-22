@@ -366,6 +366,19 @@ private fun adminQuickSearchMatches(destination:String,query:String):Boolean{
  return destination.contains(q,true)||aliases.contains(q)
 }
 
+private class AdminKhataQuickState {
+ val udharSearch=mutableStateOf("")
+ val udharSelectedMobile=mutableStateOf("")
+ val udharAmount=mutableStateOf("")
+ val udharDescription=mutableStateOf("")
+ val udharSaving=mutableStateOf(false)
+ val jamaSearch=mutableStateOf("")
+ val jamaSelectedMobile=mutableStateOf("")
+ val jamaAmount=mutableStateOf("")
+ val jamaDescription=mutableStateOf("")
+ val jamaSaving=mutableStateOf(false)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @NonRestartableComposable
@@ -385,7 +398,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
  var sessionRestoring by remember{mutableStateOf(true)};var sessionRestoreAttempt by remember{mutableStateOf(0)};var canRetrySessionRestore by remember{mutableStateOf(false)}
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var passwordVisible by remember{mutableStateOf(false)};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
  var adminDataLoading by remember{mutableStateOf(false)};var tab by remember{mutableStateOf("Dashboard")};var adminQuickSearch by remember{mutableStateOf("")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var productSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var paymentStatusFilter by remember{mutableStateOf("all")};var appliedOrderStatusFilter by remember{mutableStateOf("all")};var appliedPaymentStatusFilter by remember{mutableStateOf("all")};var selectedOrderIds by remember{mutableStateOf(setOf<String>())};var busy by remember{mutableStateOf(false)};var loadFailed by remember{mutableStateOf(false)};var failedAdminSections by remember{mutableStateOf(emptySet<String>())};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
- var khataAdminData by remember{mutableStateOf(JSONObject())};var khataAdminBalances by remember{mutableStateOf(emptyList<JSONObject>())};var khataAdminLoading by remember{mutableStateOf(false)};var khataAdminMessage by remember{mutableStateOf("")};var khataAdminRefresh by remember{mutableIntStateOf(0)};var khataQuickSearch by remember{mutableStateOf("")};var khataQuickSelectedMobile by remember{mutableStateOf("")};var khataQuickAmount by remember{mutableStateOf("")};var khataQuickDescription by remember{mutableStateOf("")};var khataQuickSaving by remember{mutableStateOf(false)};var khataJamaQuickSearch by remember{mutableStateOf("")};var khataJamaQuickSelectedMobile by remember{mutableStateOf("")};var khataJamaQuickAmount by remember{mutableStateOf("")};var khataJamaQuickDescription by remember{mutableStateOf("")};var khataJamaQuickSaving by remember{mutableStateOf(false)};var khataManualName by remember{mutableStateOf("")};var khataManualMobile by remember{mutableStateOf("")};var khataManualType by remember{mutableStateOf("debit")};var khataManualAmount by remember{mutableStateOf("")};var khataManualDescription by remember{mutableStateOf("Shopkeeper entry")};var khataCreateName by remember{mutableStateOf("")};var khataCreateMobile by remember{mutableStateOf("")};var khataCreatePin by remember{mutableStateOf("")};val khataResetPins=remember{mutableStateMapOf<String,String>()};val khataLimitInputs=remember{mutableStateMapOf<String,String>()};val khataReminderTimes=remember{mutableStateMapOf<String,String>()};val khataReminderEnabled=remember{mutableStateMapOf<String,Boolean>()};var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var complaintsLoadError by remember{mutableStateOf(false)};var reviews by remember{mutableStateOf(emptyList<JSONObject>())};var customerFeedback by remember{mutableStateOf(emptyList<JSONObject>())};val feedbackReplyDrafts=remember{mutableStateMapOf<String,String>()}
+ var khataAdminData by remember{mutableStateOf(JSONObject())};var khataAdminBalances by remember{mutableStateOf(emptyList<JSONObject>())};var khataAdminLoading by remember{mutableStateOf(false)};var khataAdminMessage by remember{mutableStateOf("")};var khataAdminRefresh by remember{mutableIntStateOf(0)};val khataQuickState=remember{AdminKhataQuickState()};var khataManualName by remember{mutableStateOf("")};var khataManualMobile by remember{mutableStateOf("")};var khataManualType by remember{mutableStateOf("debit")};var khataManualAmount by remember{mutableStateOf("")};var khataManualDescription by remember{mutableStateOf("Shopkeeper entry")};var khataCreateName by remember{mutableStateOf("")};var khataCreateMobile by remember{mutableStateOf("")};var khataCreatePin by remember{mutableStateOf("")};val khataResetPins=remember{mutableStateMapOf<String,String>()};val khataLimitInputs=remember{mutableStateMapOf<String,String>()};val khataReminderTimes=remember{mutableStateMapOf<String,String>()};val khataReminderEnabled=remember{mutableStateMapOf<String,Boolean>()};var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var complaintsLoadError by remember{mutableStateOf(false)};var reviews by remember{mutableStateOf(emptyList<JSONObject>())};var customerFeedback by remember{mutableStateOf(emptyList<JSONObject>())};val feedbackReplyDrafts=remember{mutableStateMapOf<String,String>()}
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var packingDraft by remember{mutableStateOf(emptyMap<String,Boolean>())};var packingBagCount by remember{mutableStateOf("0")};var packingNote by remember{mutableStateOf("")};var selectedCounterSale by remember{mutableStateOf<JSONObject?>(null)};var counterPackingLines by remember{mutableStateOf(emptyList<JSONObject>())};var counterPackingDraft by remember{mutableStateOf(emptyMap<String,Boolean>())};var counterPackingBagCount by remember{mutableStateOf("0")};var counterPackingNote by remember{mutableStateOf("")};var showBillEditor by remember{mutableStateOf(false)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var billRevisionReason by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingMode by remember{mutableStateOf("weight")};var pricingOptionsText by remember{mutableStateOf("100g:20,250g:45,500g:90,1kg:170")};var pricingCustomEnabled by remember{mutableStateOf(false)};var pricingRateKg by remember{mutableStateOf("")};var pricingMinGrams by remember{mutableStateOf("100")};var pricingMaxGrams by remember{mutableStateOf("1000")};var pricingStepGrams by remember{mutableStateOf("50")};var pricingSinglePrice by remember{mutableStateOf("")};var pricingBundleQty by remember{mutableStateOf("2")};var pricingBundlePrice by remember{mutableStateOf("")};var pricingSaving by remember{mutableStateOf(false)};var pricingLoaded by remember{mutableStateOf(false)};var pricingLoadError by remember{mutableStateOf(false)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")};var editSku by remember{mutableStateOf("")};var editPurchaseCost by remember{mutableStateOf("")};var editExpiry by remember{mutableStateOf("")};var editKeywords by remember{mutableStateOf("")}
  var pendingCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val raw=context.getSharedPreferences("admin_counter_queue",0).getString("pending_bills","[]")?:"[]";val saved=JSONArray(raw);for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}}
  fun persistPendingCounterBills(){val arr=JSONArray();pendingCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_queue",0).edit().putString("pending_bills",arr.toString()).apply()}
@@ -851,18 +864,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }}
       }
       item{
-       val quickSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataQuickSelectedMobile}
-       val quickMatches=approvedCustomers.filter{customer->val query=khataQuickSearch.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
+       val quickSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataQuickState.udharSelectedMobile.value}
+       val quickMatches=approvedCustomers.filter{customer->val query=khataQuickState.udharSearch.value.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Quick Udhar Entry",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text("Approved customer ka Khata ek baar select karein. Phir sirf amount likhkar udhaar add karein; naam aur mobile dobara nahi bharna padega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         if(quickSelectedCustomer==null){
-         OutlinedTextField(khataQuickSearch,{khataQuickSearch=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
+         OutlinedTextField(khataQuickState.udharSearch.value,{khataQuickState.udharSearch.value=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
          if(quickMatches.isEmpty())Text("Koi approved Khata customer nahi mila. Pehle customer ka Khata create/approve karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
          quickMatches.forEach{customer->
           val mobile=customer.optString("customer_mobile")
           val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
-          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataQuickSelectedMobile=mobile;khataQuickSearch=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataQuickState.udharSelectedMobile.value=mobile;khataQuickState.udharSearch.value=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(customer.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text(mobile+" · Baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
            Text("Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
           }
@@ -872,49 +885,49 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
           Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(quickSelectedCustomer.optString("customer_name"),fontWeight=FontWeight.Bold);Text(mobile+" · Current baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-          TextButton(onClick={khataQuickSelectedMobile="";khataQuickSearch=""}){Text("Change")}
+          TextButton(onClick={khataQuickState.udharSelectedMobile.value="";khataQuickState.udharSearch.value=""}){Text("Change")}
          }
          Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataQuickAmount==amount,onClick={khataQuickAmount=amount},label={Text("₹$amount")})}
+          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataQuickState.udharAmount.value==amount,onClick={khataQuickState.udharAmount.value=amount},label={Text("₹$amount")})}
          }
-         OutlinedTextField(khataQuickAmount,{khataQuickAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount (₹)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-          OutlinedTextField(khataQuickDescription,{khataQuickDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Kya samaan diya? (Optional)")},placeholder={Text("Jaise Aata 5kg, Tel 1L, Biscuit")},singleLine=true)
-         Button(enabled=!khataQuickSaving&&!khataAdminLoading&&(khataQuickAmount.toDoubleOrNull()?:0.0)>0.0&&(khataQuickAmount.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
-          val amount=khataQuickAmount.toDoubleOrNull()?:0.0
+         OutlinedTextField(khataQuickState.udharAmount.value,{khataQuickState.udharAmount.value=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount (₹)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+          OutlinedTextField(khataQuickState.udharDescription.value,{khataQuickState.udharDescription.value=it.take(240)},Modifier.fillMaxWidth(),label={Text("Kya samaan diya? (Optional)")},placeholder={Text("Jaise Aata 5kg, Tel 1L, Biscuit")},singleLine=true)
+         Button(enabled=!khataQuickState.udharSaving.value&&!khataAdminLoading&&(khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0)>0.0&&(khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
+          val amount=khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0
           val customerName=quickSelectedCustomer.optString("customer_name").trim()
           val customerMobile=quickSelectedCustomer.optString("customer_mobile")
           val ss=session
           if(ss==null||customerName.length<2||customerMobile.length!=10||!amount.isFinite()||amount<=0.0||amount>10000000.0){khataAdminMessage="Customer aur valid amount check karein.";return@Button}
           scope.launch{
-           khataQuickSaving=true
+           khataQuickState.udharSaving.value=true
            try{
             val clientRequestId=java.util.UUID.randomUUID().toString()
-            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","debit").put("p_amount",amount).put("p_description",khataQuickDescription.trim().ifBlank{"Quick Udhar"}))}
+            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","debit").put("p_amount",amount).put("p_description",khataQuickState.udharDescription.value.trim().ifBlank{"Quick Udhar"}))}
             val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull()
             khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein add ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
-            khataQuickAmount=""
-             khataQuickDescription=""
+            khataQuickState.udharAmount.value=""
+             khataQuickState.udharDescription.value=""
             khataAdminRefresh++
            }catch(e:Exception){khataAdminMessage=e.message?:"Quick udhaar add nahi hua."}
-           finally{khataQuickSaving=false}
+           finally{khataQuickState.udharSaving.value=false}
           }
-         },modifier=Modifier.fillMaxWidth()){Text(if(khataQuickSaving)"Adding…" else "＋ Add Udhar ₹"+(khataQuickAmount.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
+         },modifier=Modifier.fillMaxWidth()){Text(if(khataQuickState.udharSaving.value)"Adding…" else "＋ Add Udhar ₹"+(khataQuickState.udharAmount.value.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
         }
        }}
       }
       item{
-       val jamaSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataJamaQuickSelectedMobile}
-       val jamaMatches=approvedCustomers.filter{customer->val query=khataJamaQuickSearch.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
+       val jamaSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataQuickState.jamaSelectedMobile.value}
+       val jamaMatches=approvedCustomers.filter{customer->val query=khataQuickState.jamaSearch.value.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Quick Jama Entry",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text("Payment milne par approved customer select karein aur sirf jama amount enter karein. Naam aur mobile dobara nahi bharna padega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         if(jamaSelectedCustomer==null){
-         OutlinedTextField(khataJamaQuickSearch,{khataJamaQuickSearch=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
+         OutlinedTextField(khataQuickState.jamaSearch.value,{khataQuickState.jamaSearch.value=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
          if(jamaMatches.isEmpty())Text("Koi approved Khata customer nahi mila.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
          jamaMatches.forEach{customer->
           val mobile=customer.optString("customer_mobile")
           val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
-          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataJamaQuickSelectedMobile=mobile;khataJamaQuickSearch=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataQuickState.jamaSelectedMobile.value=mobile;khataQuickState.jamaSearch.value=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(customer.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text(mobile+" · Baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
            Text("Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
           }
@@ -924,33 +937,33 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
           Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(jamaSelectedCustomer.optString("customer_name"),fontWeight=FontWeight.Bold);Text(mobile+" · Current baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-          TextButton(onClick={khataJamaQuickSelectedMobile="";khataJamaQuickSearch=""}){Text("Change")}
+          TextButton(onClick={khataQuickState.jamaSelectedMobile.value="";khataQuickState.jamaSearch.value=""}){Text("Change")}
          }
          Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataJamaQuickAmount==amount,onClick={khataJamaQuickAmount=amount},label={Text("₹"+amount)})}
+          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataQuickState.jamaAmount.value==amount,onClick={khataQuickState.jamaAmount.value=amount},label={Text("₹"+amount)})}
          }
-         OutlinedTextField(khataJamaQuickAmount,{khataJamaQuickAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Jama amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-          OutlinedTextField(khataJamaQuickDescription,{khataJamaQuickDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Payment detail (Optional)")},placeholder={Text("Jaise UPI, Cash, PhonePe, Google Pay")},singleLine=true)
-         Button(enabled=!khataJamaQuickSaving&&(khataJamaQuickAmount.toDoubleOrNull()?:0.0)>0.0&&(khataJamaQuickAmount.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
-          val amount=khataJamaQuickAmount.toDoubleOrNull()?:0.0
+         OutlinedTextField(khataQuickState.jamaAmount.value,{khataQuickState.jamaAmount.value=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Jama amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+          OutlinedTextField(khataQuickState.jamaDescription.value,{khataQuickState.jamaDescription.value=it.take(240)},Modifier.fillMaxWidth(),label={Text("Payment detail (Optional)")},placeholder={Text("Jaise UPI, Cash, PhonePe, Google Pay")},singleLine=true)
+         Button(enabled=!khataQuickState.jamaSaving.value&&(khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0)>0.0&&(khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
+          val amount=khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0
           val customerName=jamaSelectedCustomer.optString("customer_name").trim()
           val customerMobile=jamaSelectedCustomer.optString("customer_mobile")
           val ss=session
           if(ss==null||customerName.length<2||customerMobile.length!=10||!amount.isFinite()||amount<=0.0||amount>10000000.0){khataAdminMessage="Customer aur valid Jama amount check karein.";return@Button}
           scope.launch{
-           khataJamaQuickSaving=true
+           khataQuickState.jamaSaving.value=true
            try{
             val clientRequestId=java.util.UUID.randomUUID().toString()
-            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","payment").put("p_amount",amount).put("p_description",khataJamaQuickDescription.trim().ifBlank{"Quick Jama"}))}
+            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","payment").put("p_amount",amount).put("p_description",khataQuickState.jamaDescription.value.trim().ifBlank{"Quick Jama"}))}
             val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull()
             khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein jama ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
-            khataJamaQuickAmount=""
-             khataJamaQuickDescription=""
+            khataQuickState.jamaAmount.value=""
+             khataQuickState.jamaDescription.value=""
             khataAdminRefresh++
            }catch(e:Exception){khataAdminMessage=e.message?:"Quick Jama save nahi hua."}
-           finally{khataJamaQuickSaving=false}
+           finally{khataQuickState.jamaSaving.value=false}
           }
-         },modifier=Modifier.fillMaxWidth()){Text(if(khataJamaQuickSaving)"Saving…" else "＋ Add Jama ₹"+(khataJamaQuickAmount.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
+         },modifier=Modifier.fillMaxWidth()){Text(if(khataQuickState.jamaSaving.value)"Saving…" else "＋ Add Jama ₹"+(khataQuickState.jamaAmount.value.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
         }
        }}
       }
