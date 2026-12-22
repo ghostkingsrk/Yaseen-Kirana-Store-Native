@@ -678,3 +678,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Home brand panel now uses a compact store glyph beside a single-line `YASEEN KIRANA STORE` heading. Admin-controlled tagline and header note remain below and wrap naturally; the panel has no fixed height so future text changes can expand it without clipping/overlap.
 - Existing home content order remains brand panel → search/photo/voice search → Brand/Budget filters → product count → offers/categories/catalog. Business logic and settings/API fields are unchanged.
 - Release workflow and physical-device screenshot/rotation/font-size QA are pending. Do not claim device-tested until checked on phone.
+
+
+## 2026-12-22 — Customer Home Wishlist + Monthly Ration shortcuts
+- Source commit: `916cf7c5dba8681e5943f8c207d05db324bb3ab0` on `main`.
+- Added two responsive premium shortcut cards to the Customer Home feed after search/brand/budget controls: My Wishlist (live saved-item count) and Monthly Ration (live list count).
+- Taps route to existing wishlist view and existing Monthly Ration tab; no duplicated feature screens, no changes to persistence/cart/order/price logic. Existing bottom navigation and full feature pages remain available.
+- Native release workflow pending at handover; physical device visual/navigation QA pending.
