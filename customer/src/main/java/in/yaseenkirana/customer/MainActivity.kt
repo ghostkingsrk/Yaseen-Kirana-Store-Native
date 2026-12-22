@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             StoreTheme {
                 Box(Modifier.fillMaxSize()) {
-                    StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"), intent.getStringExtra("product_id"), intent.getStringExtra("notification_title"), intent.getStringExtra("notification_body")) }
+                    StoreScreenEntrance { CustomerScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"), intent.getStringExtra("product_id"), intent.getStringExtra("notification_title"), intent.getStringExtra("notification_body"), intent.getBooleanExtra("open_khata", false)) }
                     if (showNotificationHelp) {
                         AlertDialog(
                             onDismissRequest = {
@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: String? = null, initialProductId: String? = null, initialNotificationTitle: String? = null, initialNotificationBody: String? = null) {
+private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: String? = null, initialProductId: String? = null, initialNotificationTitle: String? = null, initialNotificationBody: String? = null, initialOpenKhata: Boolean = false) {
     val context = LocalContext.current
     val storeMotion = LocalStoreMotion.current
     val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -374,7 +374,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var photoSearchMessage by remember { mutableStateOf("") }
     val photoResultsRequester = remember { BringIntoViewRequester() }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else if (!initialFeedbackId.isNullOrBlank()) 5 else 0) }
+    var activeTab by remember { mutableIntStateOf(if (initialOpenKhata) 6 else if (!initialOrderId.isNullOrBlank()) 2 else if (!initialFeedbackId.isNullOrBlank()) 5 else 0) }
     LaunchedEffect(activeTab, khataSessionToken, khataRefresh) {
         if (activeTab == 6 && khataSessionToken.isNotBlank()) refreshCustomerKhata()
     }
@@ -550,7 +550,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }
     }
     var cartLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { val options = JSONObject(prefs.getString("cart_options", "{}") ?: "{}"); options.keys().forEach { selectedOptions[it] = options.optString(it) } }; runCatching { val weights = JSONObject(prefs.getString("cart_weights", "{}") ?: "{}"); weights.keys().forEach { customWeights[it] = weights.optString(it) } }; val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> val quantity = obj.optInt(key).coerceAtLeast(0); if (quantity > 0) { val migratedKey = if (key.contains("::")) key else { val option = selectedOptions[key]; val weight = customWeights[key]; "$key::${if (!option.isNullOrBlank()) "option:$option" else if (!weight.isNullOrBlank()) "weight:$weight" else "default"}" }; cart[migratedKey] = quantity } } }; cartLoaded = true; if (!initialOrderId.isNullOrBlank()) activeTab = 2 else if (!initialFeedbackId.isNullOrBlank()) activeTab = 5 }
+    LaunchedEffect(Unit) { runCatching { val options = JSONObject(prefs.getString("cart_options", "{}") ?: "{}"); options.keys().forEach { selectedOptions[it] = options.optString(it) } }; runCatching { val weights = JSONObject(prefs.getString("cart_weights", "{}") ?: "{}"); weights.keys().forEach { customWeights[it] = weights.optString(it) } }; val saved = prefs.getString("cart", null); if (!saved.isNullOrBlank()) runCatching { val obj = JSONObject(saved); obj.keys().forEach { key -> val quantity = obj.optInt(key).coerceAtLeast(0); if (quantity > 0) { val migratedKey = if (key.contains("::")) key else { val option = selectedOptions[key]; val weight = customWeights[key]; "$key::${if (!option.isNullOrBlank()) "option:$option" else if (!weight.isNullOrBlank()) "weight:$weight" else "default"}" }; cart[migratedKey] = quantity } } }; cartLoaded = true; if (initialOpenKhata) activeTab = 6 else if (!initialOrderId.isNullOrBlank()) activeTab = 2 else if (!initialFeedbackId.isNullOrBlank()) activeTab = 5 }
     LaunchedEffect(cart.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart", JSONObject().apply { cart.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     LaunchedEffect(selectedOptions.toMap(), customWeights.toMap(), cartLoaded) { if (cartLoaded) prefs.edit().putString("cart_options", JSONObject().apply { selectedOptions.forEach { (k,v) -> put(k,v) } }.toString()).putString("cart_weights", JSONObject().apply { customWeights.forEach { (k,v) -> put(k,v) } }.toString()).apply() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2 } }
