@@ -246,7 +246,7 @@ class MainActivity:ComponentActivity(){
   setContent{
    StoreTheme{
     Box(Modifier.fillMaxSize()){
-     StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"))}
+     AdminScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"))
      if(showNotificationHelp){
       AlertDialog(
        onDismissRequest={
@@ -287,7 +287,7 @@ class MainActivity:ComponentActivity(){
   setContent{
    StoreTheme{
     Box(Modifier.fillMaxSize()){
-     StoreScreenEntrance{AdminScreen(intent.getStringExtra("order_id"),intent.getStringExtra("feedback_id"))}
+     AdminScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"))
      if(showNotificationHelp){
       AlertDialog(
        onDismissRequest={showNotificationHelp=false},
