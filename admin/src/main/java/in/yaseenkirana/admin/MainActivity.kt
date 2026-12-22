@@ -1,8 +1,11 @@
 package com.yaseen.kirana.admin
 
 import android.Manifest
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -377,9 +380,33 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
   fun persistHeldCounterBills(){val arr=JSONArray();heldCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_held_bills",0).edit().putString("held_bills",arr.toString()).apply()}
   var showCounterCustomQr by remember{mutableStateOf(false)};var report by remember{mutableStateOf<JSONObject?>(null)};var reportLoading by remember{mutableStateOf(false)};var reportError by remember{mutableStateOf(false)};var reportErrorMessage by remember{mutableStateOf("")};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
  val counterReceiptLogo=remember(context){BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo)}
-  val counterBeep=remember(context){ToneGenerator(AudioManager.STREAM_MUSIC,100)}
-  DisposableEffect(counterBeep){onDispose{counterBeep.release()}}
-  fun playCounterScanBeep(success:Boolean=true){runCatching{counterBeep.startTone(if(success)ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_NACK,if(success)190 else 380)}}
+  fun playCounterScanBeep(success:Boolean=true){
+   runCatching{
+    val sampleRate=44100
+    val samples=mutableListOf<Short>()
+    fun appendTone(frequency:Int,durationMs:Int,level:Double){
+     val count=sampleRate*durationMs/1000
+     for(i in 0 until count){
+      val attack=(i/(sampleRate*.006)).coerceIn(0.0,1.0)
+      val release=((count-i)/(sampleRate*.025)).coerceIn(0.0,1.0)
+      val envelope=minOf(attack,release)
+      val wave=if((i.toDouble()*frequency/sampleRate)%1.0<.5)1.0 else -1.0
+      samples.add((wave*level*envelope*32767.0).toInt().coerceIn(-32768,32767).toShort())
+     }
+    }
+    if(success)appendTone(2450,190,.78) else {appendTone(780,160,.65);repeat(sampleRate*60/1000){samples.add(0)};appendTone(560,220,.65)}
+    val pcm=ShortArray(samples.size){samples[it]}
+    val format=AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+    val attributes=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+    val track=AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format).setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size*2).build()
+    if(track.state==AudioTrack.STATE_INITIALIZED){
+     track.setVolume(1f)
+     track.write(pcm,0,pcm.size)
+     track.play()
+     Handler(Looper.getMainLooper()).postDelayed({runCatching{track.release()}},pcm.size*1000L/sampleRate+150L)
+    }else track.release()
+   }
+  }
   suspend fun processCounterBarcode(code:String){
    val product=products.firstOrNull{it.optBoolean("is_available",true)&&it.optString("sku").trim().equals(code,true)}
    if(product!=null){
