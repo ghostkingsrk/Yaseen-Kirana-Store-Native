@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import android.net.Uri
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -27,7 +29,26 @@ class StoreMessagingService : FirebaseMessagingService() {
             val mobile = prefs.getString("mobile", null)?.filter(Char::isDigit)
             val orderId = prefs.getString("last_order_id", null)
             val accessKey = prefs.getString("order_access_key", null)
-            if (!mobile.isNullOrBlank() && !orderId.isNullOrBlank() && !accessKey.isNullOrBlank()) {
+            val khataPrefs = runCatching {
+                val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                EncryptedSharedPreferences.create(this, "customer_khata_session", key,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            }.getOrNull()
+            val khataSession = khataPrefs?.getString("session_token", null)
+            val khataMobile = khataPrefs?.getString("customer_mobile", null)?.filter(Char::isDigit)
+            if (!khataSession.isNullOrBlank() && !khataMobile.isNullOrBlank()) {
+                Thread {
+                    runCatching {
+                        StoreApi().registerFcmToken(token, role = "customer", customerMobile = khataMobile,
+                            khataSessionToken = khataSession)
+                    }.onSuccess {
+                        prefs.edit().putString("registered_fcm_token", token)
+                            .putLong("fcm_registered_at", System.currentTimeMillis())
+                            .remove("pending_fcm_token").apply()
+                    }
+                }.start()
+            } else if (!mobile.isNullOrBlank() && !orderId.isNullOrBlank() && !accessKey.isNullOrBlank()) {
                 Thread {
                     runCatching {
                         StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile,
