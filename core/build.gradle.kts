@@ -18,5 +18,6 @@ dependencies {
  implementation("androidx.compose.material3:material3")
  implementation("com.squareup.okhttp3:okhttp:4.12.0")
  implementation("com.google.firebase:firebase-messaging:24.1.1")
+ implementation("androidx.security:security-crypto:1.1.0")
  implementation("androidx.core:core-ktx:1.15.0")
 }
