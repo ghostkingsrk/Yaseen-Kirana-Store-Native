@@ -2056,6 +2056,34 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         }
                     }
                 }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StorePremiumSurface(
+                            Modifier.weight(1f).clickable { wishlistOnly = true; selectedCategory = null },
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("♡", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("My Wishlist", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text("${wishlistIds.size} saved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
+                        }
+                        StorePremiumSurface(
+                            Modifier.weight(1f).clickable { activeTab = 4; selectedCategory = null; wishlistOnly = false },
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("📝", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Monthly Ration", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text("${rationItems.size} items in list", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
                 item { AnimatedContent(targetState = info, transitionSpec = { (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(220))) togetherWith fadeOut(animationSpec = tween(120)) }, label = "customer-feedback-message-secondary") { feedback -> Text(feedback, style = MaterialTheme.typography.bodySmall) } }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if (catalogError && !loading) item {
