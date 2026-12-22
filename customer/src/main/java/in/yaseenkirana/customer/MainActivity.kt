@@ -2408,7 +2408,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     },
                                     modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                                     shape = RoundedCornerShape(14.dp)
-                                ) { Text(if (p.id in wishlistIds) "♥ Saved" else "♡ Save", maxLines = 1) }
+                                ) { AnimatedContent(targetState = p.id in wishlistIds, label = "product-card-wishlist") { saved -> Text(if (saved) "♥ Saved" else "♡ Save", maxLines = 1) } }
                             }
                             val cardCartKey = cartKey(p.id)
                             val cardCartQty = cart[cardCartKey] ?: 0
