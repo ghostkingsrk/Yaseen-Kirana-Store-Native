@@ -1,5 +1,12 @@
 # Yaseen Kirana Store Native — Project Handover
 
+
+## 2026-12-22 — Admin dashboard UI polish continuation
+- Latest visual-only source commit: `65bdd20706d7f0ce97ebe96268c6354f99c8a767` — Admin dashboard overview card and metric/shortcut cards now use Compose `animateContentSize()`; the six order-status counts use the existing `AnimatedContent` API for value transitions.
+- Scope is limited to `admin/src/main/java/in/yaseenkirana/admin/MainActivity.kt`. Existing tabs, click destinations, filters, business calculations, API calls, and data models are unchanged.
+- Source diff reviewed. GitHub Actions lookup for this commit returned no associated workflow run yet; build/CI and physical-device visual verification are pending. Do not treat this UI batch as release-ready until the signed Release workflow is checked.
+- Next: continue Customer APK home/product-card visual polish using existing motion infrastructure, then return to Admin order/stock/upload feedback. Keep all changes visual-only and reuse existing components.
+
 Last updated: 2026-12-06
 Active repository: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native
 Active branch: `main`
