@@ -1224,7 +1224,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Image(painterResource(com.yaseen.kirana.core.R.drawable.yaseen_main_logo), contentDescription = null, modifier = Modifier.size(42.dp)); Column { Text("Yaseen Kirana Store", fontWeight = FontWeight.Bold); Text("Daily essentials • Home delivery", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) } } }, actions = {
+        topBar = { TopAppBar(title = {}, actions = {
             IconButton(
                 onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null },
                 modifier = Modifier.semantics { contentDescription = "Wishlist, ${wishlistIds.size} items" }
@@ -1973,23 +1973,31 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             shape = RoundedCornerShape(24.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(18.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(54.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                        Text("🛍", style = MaterialTheme.typography.headlineSmall)
+                                        Text("🏪", style = MaterialTheme.typography.titleMedium)
                                     }
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("YASEEN KIRANA STORE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                    // The Admin-controlled tagline is the only secondary brand line.
-                                    // Keep it absent (and consume no layout space) until settings load and it is enabled.
+                                    Text(
+                                        "YASEEN KIRANA STORE",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    // Admin-controlled heading/tagline and note wrap naturally and resize this
+                                    // header surface; no fixed height, clipped text, or overlapping sections.
                                     if (siteThemeLoaded && siteTheme.optBoolean("headerTaglineEnabled", false)) {
                                         Text(
                                             siteTheme.optString("headerTagline").ifBlank { "Har din ki zaroorat, ek hi jagah" },
@@ -1999,7 +2007,11 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         )
                                     }
                                     if (siteThemeLoaded && siteTheme.optBoolean("headerNoteEnabled", false) && siteTheme.optString("headerNote").isNotBlank()) {
-                                        Text(siteTheme.optString("headerNote"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                        Text(
+                                            siteTheme.optString("headerNote"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
                                     }
                                 }
                             }
