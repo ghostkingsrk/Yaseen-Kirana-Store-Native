@@ -3144,3 +3144,18 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         document.close()
     }
 }
+
+// Customer home/catalog premium visual refinement. UI-only modifier helpers; state and checkout logic unchanged.
+private fun customerPremiumCardModifier(): Modifier = Modifier
+    .clip(RoundedCornerShape(22.dp))
+    .border(1.dp, Color(0xFFE4E9DF), RoundedCornerShape(22.dp))
+    .background(Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF7F8F2))))
+
+private fun customerPremiumActionModifier(): Modifier = Modifier
+    .clip(RoundedCornerShape(14.dp))
+    .border(1.dp, Color(0xFFDCE5DA), RoundedCornerShape(14.dp))
+
+private fun customerPremiumSectionModifier(): Modifier = Modifier
+    .clip(RoundedCornerShape(18.dp))
+    .background(Color(0xFFF7F8F3))
+    .border(1.dp, Color(0xFFE8EAE1), RoundedCornerShape(18.dp))
