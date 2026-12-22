@@ -127,9 +127,13 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
   Unit
  }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Text("Supplier Khata · Original Bills",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-  Text("Har supplier ka alag Khata. AI sirf supplier name suggest karega. Original photo/PDF byte-for-byte unchanged save hogi; stock, purchase, supplier balance ya cashbook auto-update nahi honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-  Card{Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+  StoreGlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){
+   Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+    Text("Supplier Khata · Original Bills",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+    Text("Har supplier ka alag Khata. AI sirf supplier name suggest karega. Original photo/PDF byte-for-byte unchanged save hogi; stock, purchase, supplier balance ya cashbook auto-update nahi honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   }
+  }
+  StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
     Button(onClick=cameraAction,enabled=!scanning&&!saving,modifier=Modifier.weight(1f)){Text("📷 Scan Bill")}
     OutlinedButton(onClick={galleryLauncher.launch("*/*")},enabled=!scanning&&!saving,modifier=Modifier.weight(1f)){Text("Choose Photo / PDF")}
@@ -194,7 +198,9 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    }
    OutlinedButton(onClick={photoUri=null;newSupplierName="";supplierNameSuggestion="";setStatus("Ready. Agla original supplier bill scan karein.")},enabled=!saving,modifier=Modifier.fillMaxWidth()){Text("Clear")}
   }}
-  Text(status,color=if(statusError)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,style=MaterialTheme.typography.bodySmall)
+  StoreGlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){
+   Text(status,modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),color=if(statusError)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,style=MaterialTheme.typography.bodySmall)
+  }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(activeSupplierId.isBlank())"Supplier Khata List" else "Supplier Bills",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(enabled=!loading,onClick={scope.launch{runCatching{refreshWorkspace()}.onFailure{setStatus(it.message?: "Refresh failed.",true)}}}){Text("Refresh")}}
   if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
   if(activeSupplierId.isNotBlank()){
@@ -204,7 +210,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    val rows=history.filter{it.optString("supplier_id")==activeSupplierId}
    if(rows.isEmpty())Text("Is supplier ka abhi koi bill save nahi hai.",style=MaterialTheme.typography.bodySmall)
    rows.forEach{row->
-    Card{Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
      Column(Modifier.weight(1f)){Text(row.optString("original_file_name"),fontWeight=FontWeight.Bold);Text(row.optString("created_at").take(10),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);Text(row.optString("mime_type"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}
      Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
       OutlinedButton(onClick={scope.launch{runCatching{val url=withContext(Dispatchers.IO){api.supplierBillSignedUrl(row.optString("storage_path"),session)};context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{setStatus(it.message?: "Original bill open nahi hua.",true)}}}){Text("View Original")}
@@ -226,7 +232,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    if(suppliers.isEmpty()&&!loading)Text("Abhi koi supplier nahi hai. Pehla bill scan karke supplier add karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
    suppliers.forEach{supplier->
     val id=supplier.optString("id");val count=history.count{it.optString("supplier_id")==id}
-    Card(onClick={activeSupplierId=id}){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween){
+    Card(onClick={activeSupplierId=id},shape=RoundedCornerShape(18.dp),elevation=CardDefaults.cardElevation(defaultElevation=3.dp)){Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween){
      Column(Modifier.weight(1f)){Text(supplier.optString("name"),fontWeight=FontWeight.Bold);Text("$count original bills",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
      Text("›",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
     }}
