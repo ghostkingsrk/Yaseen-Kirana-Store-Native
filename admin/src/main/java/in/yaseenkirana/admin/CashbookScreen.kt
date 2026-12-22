@@ -15,6 +15,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.yaseen.kirana.core.StoreApi
 import com.yaseen.kirana.core.StoreSession
+import com.yaseen.kirana.core.StorePremiumSurface
+import com.yaseen.kirana.core.StoreGlassSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -123,7 +125,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                StorePremiumSurface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Opening galla", style = MaterialTheme.typography.labelMedium)
                         Text(money.format(opening), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -182,7 +184,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
             ) { Text(if (saving) "Saving…" else "Save Closing Cash") }
         }
         item {
-            ElevatedCard(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)) {
+            StoreGlassSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Cash movement (calculated)", style = MaterialTheme.typography.labelLarge)
                     AnimatedContent(targetState=actualSale,label="cashbook-cash-movement"){amount->Text(amount?.let { money.format(it) } ?: "Closing cash save karne ke baad calculate hogi", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)}
@@ -191,7 +193,15 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
             }
         }
         item {
-            Text("Add cashbook entry", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("DAILY CASH CONTROL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Add cashbook entry", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Income aur expense alag record honge. Void karne par audit record safe rahega.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+        }
+        item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { entryType = "expense" }, modifier = Modifier.weight(1f)) { Text(if (entryType == "expense") "✓ Expense" else "Expense") }
                 OutlinedButton(onClick = { entryType = "income" }, modifier = Modifier.weight(1f)) { Text(if (entryType == "income") "✓ Income" else "Income") }
@@ -230,7 +240,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
         }
         if (entries.isEmpty()) item { Text("Is date par abhi koi expense entry nahi hai.", color = MaterialTheme.colorScheme.secondary) }
         items(entries, key = { it.optString("id") }) { entry ->
-            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(entry.optString("category"), fontWeight = FontWeight.SemiBold)
