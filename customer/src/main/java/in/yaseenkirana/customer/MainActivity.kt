@@ -2186,7 +2186,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         modifier = (if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier)
                             .animateItem()
                             .fillMaxWidth()
-                            .animateContentSize(),
+                            .animateContentSize()
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(24.dp)),
                         shape = RoundedCornerShape(24.dp)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -2194,7 +2195,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 AsyncImage(
                                     model = p.imageUrl,
                                     contentDescription = p.nameHi.ifBlank { p.nameEn },
-                                    modifier = Modifier.size(112.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).clickable { selectedProductDetail = p },
+                                    modifier = Modifier.size(112.dp).shadow(9.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp)).clickable { selectedProductDetail = p },
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                 )
                             } else {
