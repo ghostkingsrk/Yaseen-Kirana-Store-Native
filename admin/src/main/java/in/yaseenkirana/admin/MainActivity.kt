@@ -5,7 +5,6 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
-import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
@@ -382,24 +381,29 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
   fun persistHeldCounterBills(){val arr=JSONArray();heldCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_held_bills",0).edit().putString("held_bills",arr.toString()).apply()}
   var showCounterCustomQr by remember{mutableStateOf(false)};var report by remember{mutableStateOf<JSONObject?>(null)};var reportLoading by remember{mutableStateOf(false)};var reportError by remember{mutableStateOf(false)};var reportErrorMessage by remember{mutableStateOf("")};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
  val counterReceiptLogo=remember(context){BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo)}
-  val counterBeepFallback=remember(context){ToneGenerator(AudioManager.STREAM_MUSIC,100)}
-  DisposableEffect(counterBeepFallback){onDispose{counterBeepFallback.release()}}
   fun playCounterScanBeep(success:Boolean=true){
-   var played=false
-   try{
+   runCatching{
     val sampleRate=44100
     val samples=ArrayList<Short>()
-    fun appendTone(frequency:Int,durationMs:Int,level:Double){
+    fun appendWebsiteTone(frequency:Int,durationMs:Int,level:Double){
      val count=sampleRate*durationMs/1000
+     val duration=durationMs/1000.0
+     val attackSeconds=.006
+     val releaseSeconds=.025
+     val holdUntil=duration-releaseSeconds
      for(i in 0 until count){
-      val attack=(i/(sampleRate*.006)).coerceIn(0.0,1.0)
-      val release=((count-i)/(sampleRate*.025)).coerceIn(0.0,1.0)
-      val envelope=minOf(attack,release)
-      val wave=if((i.toDouble()*frequency/sampleRate)%1.0<.5)1.0 else -1.0
-      samples.add((wave*level*envelope*32767.0).toInt().coerceIn(-32768,32767).toShort())
+      val time=i.toDouble()/sampleRate
+      val envelope=when{
+       time<attackSeconds->.0001*Math.pow(level/.0001,time/attackSeconds)
+       time<holdUntil->level
+       else->level*Math.pow(.0001/level,((time-holdUntil)/releaseSeconds).coerceIn(0.0,1.0))
+      }
+      val phase=(time*frequency)%1.0
+      val wave=if(phase<.5)1.0 else -1.0
+      samples.add((wave*envelope*32767.0).toInt().coerceIn(-32768,32767).toShort())
      }
     }
-    if(success)appendTone(2450,190,.78) else {appendTone(780,160,.65);repeat(sampleRate*60/1000){samples.add(0)};appendTone(560,220,.65)}
+    if(success)appendWebsiteTone(2450,190,.78) else {appendWebsiteTone(780,160,.65);repeat(sampleRate*60/1000){samples.add(0)};appendWebsiteTone(560,220,.65)}
     val pcm=ShortArray(samples.size){samples[it]}
     val format=AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
     val attributes=AudioAttributes.Builder().setLegacyStreamType(AudioManager.STREAM_MUSIC).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -407,11 +411,10 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
     if(track.state==AudioTrack.STATE_INITIALIZED){
      track.setVolume(1f)
      val written=track.write(pcm,0,pcm.size,AudioTrack.WRITE_BLOCKING)
-     if(written==pcm.size){track.play();played=true;Handler(Looper.getMainLooper()).postDelayed({runCatching{track.release()}},pcm.size*1000L/sampleRate+250L)}
+     if(written==pcm.size){track.play();Handler(Looper.getMainLooper()).postDelayed({runCatching{track.release()}},pcm.size*1000L/sampleRate+250L)}
      else track.release()
     }else track.release()
-   }catch(_:Exception){}
-   if(!played)runCatching{counterBeepFallback.startTone(if(success)ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_NACK,if(success)220 else 380)}
+   }
   }
   suspend fun processCounterBarcode(code:String){
    val product=products.firstOrNull{it.optBoolean("is_available",true)&&it.optString("sku").trim().equals(code,true)}
