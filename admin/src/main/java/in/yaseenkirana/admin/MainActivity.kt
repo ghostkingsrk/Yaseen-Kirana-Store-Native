@@ -1756,15 +1756,18 @@ private fun AdminBusinessSnapshot(orders:List<JSONObject>,counterSales:List<JSON
  val counterRevenue=counterSales.sumOf{it.optDouble("subtotal",0.0)}
  val uniqueCustomers=orders.map{it.optString("customer_mobile")}.filter{it.isNotBlank()}.distinct().size
  val averageCompleted=if(completedOrders.isEmpty())0.0 else completedRevenue/completedOrders.size
- Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-  Text("Business snapshot",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-   StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Today's orders",style=MaterialTheme.typography.labelMedium);Text(todayOrders.size.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
-   StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Customers",style=MaterialTheme.typography.labelMedium);Text(uniqueCustomers.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
+ Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+   Text("Business snapshot",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+   Text(today.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy",java.util.Locale.ENGLISH)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
   }
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-   StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Completed order sales",style=MaterialTheme.typography.labelMedium);Text(money.format(completedRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
-   StorePremiumSurface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text("Recent counter sales (last 30 bills)",style=MaterialTheme.typography.labelMedium);Text(money.format(counterRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+   StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("Today's orders",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.secondary);Text(todayOrders.size.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
+   StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("Customers",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.secondary);Text(uniqueCustomers.toString(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
+  }
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
+   StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("Completed order sales",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.secondary);Text(money.format(completedRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
+   StorePremiumSurface(Modifier.weight(1f).animateContentSize(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("Recent counter sales (last 30 bills)",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.secondary);Text(money.format(counterRevenue),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
   }
   StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(12.dp)){Text("Average completed order value",style=MaterialTheme.typography.labelMedium);Text(money.format(averageCompleted),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Based on ${completedOrders.size} completed orders. Counter sales shown separately.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
  }
