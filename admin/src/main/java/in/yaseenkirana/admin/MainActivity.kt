@@ -246,7 +246,7 @@ class MainActivity:ComponentActivity(){
   setContent{
    StoreTheme{
     Box(Modifier.fillMaxSize()){
-     AdminScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"))
+     AdminScreen()
      if(showNotificationHelp){
       AlertDialog(
        onDismissRequest={
@@ -287,7 +287,7 @@ class MainActivity:ComponentActivity(){
   setContent{
    StoreTheme{
     Box(Modifier.fillMaxSize()){
-     AdminScreen(intent.getStringExtra("order_id"), intent.getStringExtra("feedback_id"))
+     AdminScreen()
      if(showNotificationHelp){
       AlertDialog(
        onDismissRequest={showNotificationHelp=false},
@@ -353,8 +353,12 @@ private fun adminQuickSearchMatches(destination:String,query:String):Boolean{
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AdminScreen(initialOrderId:String?, initialFeedbackId:String?){
- val context=LocalContext.current;
+private fun AdminScreen(){
+ val context=LocalContext.current
+ // Read notification deep links from Activity; keep composable signature parameter-free.
+ val launchActivity=context as? MainActivity
+ val initialOrderId=launchActivity?.intent?.getStringExtra("order_id")
+ val initialFeedbackId=launchActivity?.intent?.getStringExtra("feedback_id");
  val storeMotion=LocalStoreMotion.current
  val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};var selectedFestivalImageUri by remember{mutableStateOf<Uri?>(null)};val festivalImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedFestivalImageUri=uri};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ }
  val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
