@@ -1844,3 +1844,18 @@ private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArr
 @Composable private fun SimpleAdminList(rows:List<JSONObject>,primary:String,secondary:String,onToggle:(JSONObject)->Unit){
  LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(rows){x->StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text(x.optString(primary).ifBlank{x.optString(secondary)},fontWeight=FontWeight.Bold);if(x.has(secondary))Text(x.optString(secondary),style=MaterialTheme.typography.bodySmall);Text(if(x.optBoolean("is_active",true))"Active" else "Inactive",style=MaterialTheme.typography.labelSmall)};if(x.has("is_active"))TextButton(onClick={onToggle(x)}){Text(if(x.optBoolean("is_active"))"Deactivate" else "Activate")}}}}}
 }
+
+// Reusable premium Admin workspace surfaces. Visual helpers only; data/actions remain untouched.
+private fun adminPremiumPanelModifier(): Modifier = Modifier
+    .clip(RoundedCornerShape(20.dp))
+    .border(1.dp, Color(0xFFE3E8DE), RoundedCornerShape(20.dp))
+    .background(Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF7F9F3))))
+
+private fun adminPremiumRowModifier(): Modifier = Modifier
+    .clip(RoundedCornerShape(15.dp))
+    .border(1.dp, Color(0xFFE5E9DF), RoundedCornerShape(15.dp))
+    .background(Color(0xFFFCFDF9))
+
+private fun adminPremiumActionModifier(): Modifier = Modifier
+    .clip(RoundedCornerShape(13.dp))
+    .border(1.dp, Color(0xFFDCE5DA), RoundedCornerShape(13.dp))
