@@ -301,10 +301,12 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }.getOrNull()
     }
     var khataSessionToken by remember { mutableStateOf(khataSecurePrefs?.getString("session_token", null).orEmpty()) }
-    var khataRegisterMode by remember { mutableStateOf(false) }
+    var khataRegisterMode by remember { mutableStateOf(true) }
     var khataNameInput by remember { mutableStateOf("") }
     var khataMobileInput by remember { mutableStateOf("") }
     var khataPinInput by remember { mutableStateOf("") }
+    var khataDeviceSecretHash by remember { mutableStateOf(khataSecurePrefs?.getString("device_secret_hash", null).orEmpty()) }
+    var khataDeviceSessionToken by remember { mutableStateOf(khataSecurePrefs?.getString("device_session_token", null).orEmpty()) }
     var khataAmountInput by remember { mutableStateOf("") }
     var khataDescriptionInput by remember { mutableStateOf("") }
     var khataMessage by remember { mutableStateOf("Apna personal udhaar account yahan kholein.") }
@@ -375,6 +377,46 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var activeTab by remember { mutableIntStateOf(if (!initialOrderId.isNullOrBlank()) 2 else if (!initialFeedbackId.isNullOrBlank()) 5 else 0) }
     LaunchedEffect(activeTab, khataSessionToken, khataRefresh) {
         if (activeTab == 6 && khataSessionToken.isNotBlank()) refreshCustomerKhata()
+    }
+    LaunchedEffect(khataDeviceSecretHash, khataDeviceSessionToken) {
+        if (khataSessionToken.isNotBlank() || khataDeviceSecretHash.isBlank() || khataDeviceSessionToken.isBlank()) return@LaunchedEffect
+        while (true) {
+            delay(5000)
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    api.customerKhata("claim-access", JSONObject().put("device_secret_hash", khataDeviceSecretHash).put("session_token", khataDeviceSessionToken))
+                }
+                when (result.optString("status")) {
+                    "approved" -> {
+                        khataSessionToken = result.optString("session_token")
+                        khataSecurePrefs?.edit()?.putString("session_token", khataSessionToken)?.putString("customer_mobile", result.optString("customer_mobile"))?.remove("device_secret_hash")?.remove("device_session_token")?.apply()
+                        khataDeviceSecretHash = ""
+                        khataDeviceSessionToken = ""
+                        khataMessage = "Khata approve ho gaya. Aapka account khul raha hai…"
+                        khataRefresh++
+                        break
+                    }
+                    "rejected", "expired" -> {
+                        khataSecurePrefs?.edit()?.remove("device_secret_hash")?.remove("device_session_token")?.apply()
+                        khataDeviceSecretHash = ""
+                        khataDeviceSessionToken = ""
+                        khataMessage = result.optString("error", "Khata access request approve nahi hui.")
+                        break
+                    }
+                    else -> khataMessage = "Admin approval ka intezar hai. Approve hote hi Khata khul jayega."
+                }
+            } catch (error: Exception) {
+                khataMessage = error.message ?: "Approval status check nahi ho paya. Internet check karein."
+            }
+        }
+    }
+    LaunchedEffect(khataSessionToken) {
+        if (khataSessionToken.isNotBlank()) {
+            val mobile = khataSecurePrefs?.getString("customer_mobile", null).orEmpty()
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = mobile, khataSessionToken = khataSessionToken) } }.start()
+            }
+        }
     }
     var wishlistOnly by remember { mutableStateOf(false) }
     var moreActionsExpanded by remember { mutableStateOf(false) }
@@ -1264,23 +1306,31 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     item {
                         StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(if (khataRegisterMode) "Naya Khata Banayein" else "Apna Khata Kholein", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Text(if (khataRegisterMode) "Pehli baar registration karein. Admin approval ke baad login kar sakenge." else "Registered mobile aur 6-digit PIN se login karein. OTP ki zaroorat nahi.", style = MaterialTheme.typography.bodySmall)
+                                Text(if (khataRegisterMode) "Apna Khata Kholein" else "Purana Khata Login", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(if (khataRegisterMode) "Naam aur mobile number dalein. Dukaan par Admin saamne verify karke approve karega." else "Pehle se PIN wala Khata hai to purane 6-digit PIN se login karein.", style = MaterialTheme.typography.bodySmall)
                                 if (khataRegisterMode) OutlinedTextField(khataNameInput, { khataNameInput = it }, Modifier.fillMaxWidth(), label = { Text("Aapka naam") }, singleLine = true)
                                 OutlinedTextField(khataMobileInput, { khataMobileInput = it.filter(Char::isDigit).take(10) }, Modifier.fillMaxWidth(), label = { Text("10-digit mobile number") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
-                                OutlinedTextField(khataPinInput, { khataPinInput = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text("6-digit PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
-                                Button(enabled = !khataLoading && khataMobileInput.length == 10 && khataPinInput.length == 6 && (!khataRegisterMode || khataNameInput.trim().length >= 2), onClick = {
+                                if (!khataRegisterMode) OutlinedTextField(khataPinInput, { khataPinInput = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text("Purana 6-digit PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
+                                Button(enabled = !khataLoading && khataMobileInput.length == 10 && (if (khataRegisterMode) khataNameInput.trim().length >= 2 else khataPinInput.length == 6), onClick = {
                                     scope.launch {
                                         khataLoading = true
                                         try {
                                             if (khataRegisterMode) {
-                                                val result = withContext(Dispatchers.IO) { api.customerKhata("register", JSONObject().put("customer_name", khataNameInput.trim()).put("customer_mobile", khataMobileInput).put("pin", khataPinInput)) }
-                                                khataMessage = if (result.optBoolean("ok")) "Registration Admin approval ke liye bhej diya gaya hai. Approval ke baad login karein." else result.optString("error", "Registration submit nahi hua.")
+                                                val deviceHash = java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")
+                                                val sessionToken = java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")
+                                                val result = withContext(Dispatchers.IO) {
+                                                    api.customerKhata("request-access", JSONObject().put("customer_name", khataNameInput.trim()).put("customer_mobile", khataMobileInput).put("device_secret_hash", deviceHash).put("platform", "android").put("device_label", android.os.Build.MODEL))
+                                                }
+                                                if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Khata request submit nahi hui."))
+                                                khataSecurePrefs?.edit()?.putString("device_secret_hash", deviceHash)?.putString("device_session_token", sessionToken)?.apply()
+                                                khataDeviceSecretHash = deviceHash
+                                                khataDeviceSessionToken = sessionToken
+                                                khataMessage = "Request bhej di. Admin approval ka intezar karein; approve hote hi Khata apne aap khul jayega."
                                             } else {
                                                 val result = withContext(Dispatchers.IO) { api.customerKhata("login", JSONObject().put("customer_mobile", khataMobileInput).put("pin", khataPinInput)) }
                                                 if (result.optBoolean("ok") && result.optString("session_token").isNotBlank()) {
                                                     khataSessionToken = result.optString("session_token")
-                                                    khataSecurePrefs?.edit()?.putString("session_token", khataSessionToken)?.apply()
+                                                    khataSecurePrefs?.edit()?.putString("session_token", khataSessionToken)?.putString("customer_mobile", khataMobileInput)?.apply()
                                                     khataPinInput = ""
                                                     khataRefresh++
                                                     khataMessage = "Login successful."
@@ -1289,16 +1339,16 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         } catch (error: Exception) { khataMessage = error.message ?: "Khata request fail hui." }
                                         finally { khataLoading = false }
                                     }
-                                }, modifier = Modifier.fillMaxWidth()) { Text(if (khataLoading) "Please wait…" else if (khataRegisterMode) "Registration bhejein" else "Login karein") }
-                                TextButton(onClick = { khataRegisterMode = !khataRegisterMode; khataMessage = if (khataRegisterMode) "Apna Khata login karein." else "Pehli baar registration karein." }) {
-                                    Text(if (khataRegisterMode) "Pehle se Khata hai? Login" else "Naya Khata banana hai? Register")
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (khataLoading) "Please wait…" else if (khataRegisterMode) "Khata Access Request Bhejein" else "Login karein") }
+                                TextButton(onClick = { khataRegisterMode = !khataRegisterMode; khataMessage = if (khataRegisterMode) "Purana PIN login chunein." else "Naam aur mobile se Admin approval request bhejein." }) {
+                                    Text(if (khataRegisterMode) "Pehle se PIN wala Khata? Purana Login" else "PIN-free approval login par wapas jaayein")
                                 }
                                 Text(khataMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                                Text("PIN bhoolne par dukaan ke Admin se reset karwayein.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                Text(if (khataRegisterMode) "OTP/PIN nahi. Admin approval ke baad isi device par automatic login rahega." else "Purane PIN account ki compatibility login.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                             }
                         }
                     }
-                } else {
+                }                } else {
                     item {
                         StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
