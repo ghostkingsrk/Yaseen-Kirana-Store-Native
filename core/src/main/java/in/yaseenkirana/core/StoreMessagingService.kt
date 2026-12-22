@@ -177,6 +177,7 @@ class StoreMessagingService : FirebaseMessagingService() {
             if (orderId.isNotBlank()) putExtra("order_id", orderId)
             if (feedbackId.isNotBlank()) putExtra("feedback_id", feedbackId)
             if (productId.isNotBlank()) putExtra("product_id", productId)
+            if (!isAdmin && targetUri.getQueryParameter("open") == "khata") putExtra("open_khata", true)
             putExtra("notification_title", title)
             putExtra("notification_body", body)
             if (targetUrl.isNotBlank()) putExtra("notification_url", targetUrl)
