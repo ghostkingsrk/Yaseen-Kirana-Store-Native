@@ -873,8 +873,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           scope.launch{
            khataQuickSaving=true
            try{
-            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",java.util.UUID.randomUUID().toString()).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","debit").put("p_amount",amount).put("p_description",khataQuickDescription.trim().ifBlank{"Quick Udhar"}))}
-            khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein add ho gaya."
+            val clientRequestId=java.util.UUID.randomUUID().toString()
+            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","debit").put("p_amount",amount).put("p_description",khataQuickDescription.trim().ifBlank{"Quick Udhar"}))}
+            val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull()
+            khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein add ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
             khataQuickAmount=""
              khataQuickDescription=""
             khataAdminRefresh++
@@ -923,8 +925,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           scope.launch{
            khataJamaQuickSaving=true
            try{
-            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",java.util.UUID.randomUUID().toString()).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","payment").put("p_amount",amount).put("p_description",khataJamaQuickDescription.trim().ifBlank{"Quick Jama"}))}
-            khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein jama ho gaya."
+            val clientRequestId=java.util.UUID.randomUUID().toString()
+            withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","payment").put("p_amount",amount).put("p_description",khataJamaQuickDescription.trim().ifBlank{"Quick Jama"}))}
+            val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull()
+            khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein jama ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
             khataJamaQuickAmount=""
              khataJamaQuickDescription=""
             khataAdminRefresh++
@@ -943,7 +947,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=khataManualType=="debit",onClick={khataManualType="debit"},label={Text("Udhaar +")});FilterChip(selected=khataManualType=="payment",onClick={khataManualType="payment"},label={Text("Jama −")})}
         OutlinedTextField(khataManualAmount,{khataManualAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
         OutlinedTextField(khataManualDescription,{khataManualDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Details")},singleLine=true)
-        Button(enabled=khataManualName.trim().length>=2&&khataManualMobile.length==10&&(khataManualAmount.toDoubleOrNull()?:0.0)>0.0&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",java.util.UUID.randomUUID().toString()).put("p_customer_name",khataManualName.trim()).put("p_customer_mobile",khataManualMobile).put("p_entry_type",khataManualType).put("p_amount",khataManualAmount.toDouble()).put("p_description",khataManualDescription.ifBlank{"Shopkeeper entry"}))};khataAdminMessage="Manual Khata entry save ho gayi.";khataManualAmount="";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Khata entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Khata Entry")}
+        Button(enabled=khataManualName.trim().length>=2&&khataManualMobile.length==10&&(khataManualAmount.toDoubleOrNull()?:0.0)>0.0&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val clientRequestId=java.util.UUID.randomUUID().toString();withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",khataManualName.trim()).put("p_customer_mobile",khataManualMobile).put("p_entry_type",khataManualType).put("p_amount",khataManualAmount.toDouble()).put("p_description",khataManualDescription.ifBlank{"Shopkeeper entry"}))};val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull();khataAdminMessage="Manual Khata entry save ho gayi."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.");khataManualAmount="";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Khata entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Khata Entry")}
        }}
       }
       item{Text("Outstanding Customer Ledger",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
