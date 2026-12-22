@@ -98,12 +98,15 @@ class StoreApi {
   if(orderId!=null) payload.put("order_id",orderId)
   if(accessKey!=null) payload.put("access_key",accessKey)
   if(feedbackId!=null) payload.put("feedback_id",feedbackId)
+  if(khataSessionToken!=null) payload.put("khata_session_token",khataSessionToken)
   return JSONObject(call("functions/v1/yaseen-fcm",session?.accessToken,"POST",payload.toString()))
  }
  fun sendFeedbackCreatedNotification(feedbackId:String):JSONObject =
   JSONObject(call("functions/v1/yaseen-fcm",method="POST",body=JSONObject().put("action","feedback-created").put("feedback_id",feedbackId).toString()))
  fun sendFeedbackReplyNotification(feedbackId:String,session:StoreSession):JSONObject =
   JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","feedback-reply").put("feedback_id",feedbackId).toString()))
+ fun sendKhataEntryNotification(clientRequestId:String,session:StoreSession):JSONObject =
+  JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","khata-entry").put("client_request_id",clientRequestId).toString()))
  fun signIn(email:String,password:String):StoreSession {
   val o=JSONObject(call("auth/v1/token?grant_type=password",method="POST",body=JSONObject().put("email",email).put("password",password).toString()))
   return StoreSession(o.getString("access_token"),o.optString("refresh_token"),o.getJSONObject("user").getString("id"))
