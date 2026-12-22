@@ -1455,9 +1455,25 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }
             }
             3 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item { Text("Your Cart", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-                item { Text(if (cartLines.isEmpty()) "Your selected items will appear here." else "${cartLines.size} product line(s) in your basket", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (cartLines.isEmpty()) item { Text("Cart abhi khaali hai. Home se products add karein.") }
+                item {
+                    StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("YOUR BASKET", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text("Your Cart", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(if (cartLines.isEmpty()) "Your selected items will appear here." else "${cartLines.size} product line(s) ready for checkout", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (cartLines.isEmpty()) item {
+                    StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("🛍️", style = MaterialTheme.typography.displaySmall)
+                            Text("Your basket is waiting", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Cart abhi khaali hai. Home se products add karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+                            OutlinedButton(onClick = { activeTab = 0 }) { Text("Explore Products") }
+                        }
+                    }
+                }
                 items(cartLines, key = { it.key }) { line ->
                     StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
