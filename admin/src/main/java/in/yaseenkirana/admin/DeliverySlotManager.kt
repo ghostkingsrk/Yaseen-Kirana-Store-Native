@@ -11,6 +11,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.yaseen.kirana.core.StoreApi
 import com.yaseen.kirana.core.StoreSession
+import com.yaseen.kirana.core.StorePremiumSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,7 +61,7 @@ fun DeliverySlotManager(api: StoreApi, session: StoreSession, onMessage: (String
 
     LaunchedEffect(session.userId, session.accessToken) { loadSlots() }
 
-    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+    StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Delivery & Pickup Time Slots", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Customer checkout par available slot select karega. Capacity full hone par slot automatically unavailable ho jayega.", style = MaterialTheme.typography.bodySmall)
