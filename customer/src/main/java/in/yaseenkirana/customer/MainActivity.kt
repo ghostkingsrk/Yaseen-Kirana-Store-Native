@@ -1348,7 +1348,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             }
                         }
                     }
-                }                } else {
+                } else {
                     item {
                         StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
