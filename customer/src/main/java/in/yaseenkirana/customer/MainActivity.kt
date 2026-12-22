@@ -2654,10 +2654,22 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
                         }
                     }
-                    Text("Choose fulfilment", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (homeDeliveryAvailable) FilterChip(selected = orderType == "home_delivery", onClick = { orderType = "home_delivery" }, label = { Text("Home delivery") })
-                        if (pickupAvailable) FilterChip(selected = orderType == "pickup", onClick = { orderType = "pickup" }, label = { Text("Pickup") })
+                    StoreGlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("Choose fulfilment", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (homeDeliveryAvailable) FilterChip(selected = orderType == "home_delivery", onClick = { orderType = "home_delivery" }, label = { Text("Home delivery") })
+                                if (pickupAvailable) FilterChip(selected = orderType == "pickup", onClick = { orderType = "pickup" }, label = { Text("Pickup") })
+                            }
+                            Text(
+                                if (orderType == "home_delivery") "Delivery address aur location neeche confirm karein." else "Pickup select hai — delivery address ki zaroorat nahi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
                     }
                     if (orderType == "home_delivery") {
                         OutlinedTextField(deliveryAddress, { deliveryAddress = it; selectedAddressLatitude = null; selectedAddressLongitude = null }, Modifier.fillMaxWidth(), label = { Text("Full delivery address") }, minLines = 2)
