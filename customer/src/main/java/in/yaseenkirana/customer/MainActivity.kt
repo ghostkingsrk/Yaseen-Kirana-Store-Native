@@ -1671,7 +1671,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 order.optString("payment_status"), paymentSettings.optString("upi_id"),
                                 paymentSettings.optString("payee_name"), paymentSettings.optBoolean("upi_enabled", true)
                             ) {
-                                if (order.optString("payment_status") != "paid" &&
+                                if (!order.optString("payment_status").equals("paid", ignoreCase = true) &&
                                     paymentSettings.optBoolean("upi_enabled", true)
                                 ) createUpiPaymentPayload(
                                     paymentSettings.optString("upi_id"),
@@ -1700,7 +1700,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     }
                                 }
                             }
-                            if (order.optString("payment_status") != "paid" && upiPayload != null) {
+                            if (!order.optString("payment_status").equals("paid", ignoreCase = true) && upiPayload != null) {
                                 OutlinedButton(onClick = {
                                     val uri = Uri.parse(upiPayload)
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -1751,7 +1751,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; pdf.append(line.optString("product_name")).append(" x ").append(line.optString("quantity")).append(" = Rs. ").append(line.optString("line_total")).append("\\n") }
                                 pdf.append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you for shopping with us!")
                                 pendingInvoicePdf = pdf.toString()
-                                val invoiceUpiPayload = if (paymentSettings.optBoolean("upi_enabled", true)) createUpiPaymentPayload(
+                                val invoiceUpiPayload = if (paymentSettings.optBoolean("upi_enabled", false)) createUpiPaymentPayload(
                                     paymentSettings.optString("upi_id"),
                                     paymentSettings.optString("payee_name", "Yaseen Kirana Store"),
                                     orderTotal,
