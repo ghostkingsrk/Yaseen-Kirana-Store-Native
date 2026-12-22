@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
