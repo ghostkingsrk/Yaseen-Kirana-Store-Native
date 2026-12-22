@@ -2842,16 +2842,30 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Payment method", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("Payment method", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("SECURE CHECKOUT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, label = { Text("Cash") })
                                 if (upiAvailable) FilterChip(selected = paymentMethod == "upi", onClick = { paymentMethod = "upi" }, label = { Text("UPI") })
                             }
-                            if (paymentMethod == "upi") Text(
-                                paymentSettings.optString("upi_id") + " • " + paymentSettings.optString("payee_name"),
+                            Text(
+                                if (paymentMethod == "upi") "UPI selected • Payment details will be shown for this order."
+                                else "Cash selected • Pay at delivery or store pickup.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (paymentMethod == "upi") Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            ) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(paymentSettings.optString("payee_name"), fontWeight = FontWeight.SemiBold)
+                                    Text(paymentSettings.optString("upi_id"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                     OutlinedTextField(customerNote, { customerNote = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 1)
@@ -2861,7 +2875,10 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Order summary", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("Order summary", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                                Text("\${cartLines.size} product line(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
+                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Items total", color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(money.format(payableCartTotal), color = MaterialTheme.colorScheme.onPrimaryContainer)
