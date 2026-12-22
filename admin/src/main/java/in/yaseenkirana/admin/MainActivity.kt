@@ -56,7 +56,11 @@ import androidx.security.crypto.MasterKey
 import coil.compose.AsyncImage
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -1848,14 +1852,14 @@ private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArr
 // Reusable premium Admin workspace surfaces. Visual helpers only; data/actions remain untouched.
 private fun adminPremiumPanelModifier(): Modifier = Modifier
     .clip(RoundedCornerShape(20.dp))
-    .border(1.dp, Color(0xFFE3E8DE), RoundedCornerShape(20.dp))
-    .background(Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF7F9F3))))
+    .border(1.dp, ComposeColor(0xFFE3E8DE), RoundedCornerShape(20.dp))
+    .background(Brush.linearGradient(listOf(ComposeColor(0xFFFFFFFF), ComposeColor(0xFFF7F9F3))))
 
 private fun adminPremiumRowModifier(): Modifier = Modifier
     .clip(RoundedCornerShape(15.dp))
-    .border(1.dp, Color(0xFFE5E9DF), RoundedCornerShape(15.dp))
-    .background(Color(0xFFFCFDF9))
+    .border(1.dp, ComposeColor(0xFFE5E9DF), RoundedCornerShape(15.dp))
+    .background(ComposeColor(0xFFFCFDF9))
 
 private fun adminPremiumActionModifier(): Modifier = Modifier
     .clip(RoundedCornerShape(13.dp))
-    .border(1.dp, Color(0xFFDCE5DA), RoundedCornerShape(13.dp))
+    .border(1.dp, ComposeColor(0xFFDCE5DA), RoundedCornerShape(13.dp))
