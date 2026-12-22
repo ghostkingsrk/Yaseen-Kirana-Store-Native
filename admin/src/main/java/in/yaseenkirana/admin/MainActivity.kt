@@ -745,6 +745,26 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        }}
       }
       item{
+       val accessRows=khataAdminData.optJSONArray("access_requests")?:JSONArray()
+       val pendingAccess=(0 until accessRows.length()).mapNotNull{accessRows.optJSONObject(it)}.filter{it.optString("status")=="pending"}
+       Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("Customer Khata Access Requests · ${pendingAccess.size}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        Text("Customer ke phone se aayi request. Customer ko saamne verify karke hi us device ko approve karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        if(pendingAccess.isEmpty())Text("Koi pending device approval nahi hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        items(pendingAccess,key={it.optString("id")}){request->
+         StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+          Text(request.optString("customer_name"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+          Text(request.optString("customer_mobile")+" · "+request.optString("platform").uppercase()+" · "+request.optString("device_label"),style=MaterialTheme.typography.bodySmall)
+          Text("Requested: "+request.optString("created_at").take(16).replace("T"," "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
+          Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+           Button(enabled=!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-review-access",JSONObject().put("request_id",request.optString("id")).put("decision","approve"),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Access approval fail hui."));khataAdminMessage="Customer device approve ho gaya.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Approve nahi hua."}}}){Text("Approve Device")}
+           OutlinedButton(enabled=!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-access",JSONObject().put("request_id",request.optString("id")).put("decision","reject"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Reject nahi hua."}}}){Text("Reject")}
+          }
+         }}
+        }
+       }
+      }
+      item{
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Create Customer Khata",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text("Admin yahan account banaye. Customer QR scan karke isi mobile aur PIN se isi account mein login karega; duplicate account nahi banega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
