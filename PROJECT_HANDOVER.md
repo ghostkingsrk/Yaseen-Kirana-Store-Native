@@ -658,3 +658,8 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Native Admin supplier bill screen uses `store_suppliers.name` for supplier master records and `store_supplier_bill_scans.supplier_name` for each bill's required name snapshot. The save flow resolves the selected supplier name from the master list and rejects blank names before upload/metadata insert. Customer APK intentionally unchanged.
 - Fixed supplier-name Edge Function Bearer token parsing and redeployed `supplier-bill-name` as Active v4.
 - Website UI/Edge checks and native release build are pending; no physical-device scan/share test has been performed. Gemini extraction accuracy has not been verified with a real sample. PDF supplier-name AI extraction remains manual; PDF original archiving is supported.
+
+## 2026-12-22 — Customer product-card feedback polish
+- Visual-only commit: `fce18087dbf8c4dced278bfe8bfe340946107638` — the Customer APK product-card wishlist label now uses the existing Compose `AnimatedContent` to transition between “♡ Save” and “♥ Saved”.
+- Scope: `customer/src/main/java/in/yaseenkirana/customer/MainActivity.kt` only. Wishlist state mutation, product selection, cart, pack pricing, stock checks, and APIs are unchanged.
+- Previous Admin dashboard UI release workflow #1167 completed successfully (compile, signed APK build, signature/package verification, artifact publishing). This new Customer UI commit still requires its own release build and physical-device visual check.
