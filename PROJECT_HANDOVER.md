@@ -670,3 +670,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Source commit: `fce18087dbf8c4dced278bfe8bfe340946107638`; handover record commit before this note: `d243d547c2446b5db50615d650a0563d80b7242d`.
 - This is CI/build verification only; no physical-device visual or interaction test is claimed.
 - Admin Orders and Inventory screens were inspected: both already use premium surfaces and motion (order cards use animated entry/content sizing; inventory cards use animated list placement and animated stock-count transitions). Avoid layering duplicate animations; next UI work should focus on the Website Admin/customer parity and actual gaps found in the markup/source audit.
+
+
+## 2026-12-22 — Customer Home brand header responsive cleanup
+- Customer APK source commit: `a35f66d4159d0e5d3c650b56aba492e5fcb0e3ba` on existing `main`.
+- Removed the duplicate logo image + static shop-name/tagline from the top app bar; existing top-bar action icons remain.
+- Home brand panel now uses a compact store glyph beside a single-line `YASEEN KIRANA STORE` heading. Admin-controlled tagline and header note remain below and wrap naturally; the panel has no fixed height so future text changes can expand it without clipping/overlap.
+- Existing home content order remains brand panel → search/photo/voice search → Brand/Budget filters → product count → offers/categories/catalog. Business logic and settings/API fields are unchanged.
+- Release workflow and physical-device screenshot/rotation/font-size QA are pending. Do not claim device-tested until checked on phone.
