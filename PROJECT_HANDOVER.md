@@ -663,3 +663,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Visual-only commit: `fce18087dbf8c4dced278bfe8bfe340946107638` — the Customer APK product-card wishlist label now uses the existing Compose `AnimatedContent` to transition between “♡ Save” and “♥ Saved”.
 - Scope: `customer/src/main/java/in/yaseenkirana/customer/MainActivity.kt` only. Wishlist state mutation, product selection, cart, pack pricing, stock checks, and APIs are unchanged.
 - Previous Admin dashboard UI release workflow #1167 completed successfully (compile, signed APK build, signature/package verification, artifact publishing). This new Customer UI commit still requires its own release build and physical-device visual check.
+
+
+## 2026-12-22 — Customer product card polish Release verification
+- Native Android Release workflow #1168 (run `51030695952`) completed successfully after the Customer product-card wishlist `AnimatedContent` polish. Both Customer and Admin release variants compiled, signed APKs were created, package/version/Firebase/signature checks passed, and artifacts were uploaded and public APK downloads published.
+- Source commit: `fce18087dbf8c4dced278bfe8bfe340946107638`; handover record commit before this note: `d243d547c2446b5db50615d650a0563d80b7242d`.
+- This is CI/build verification only; no physical-device visual or interaction test is claimed.
+- Admin Orders and Inventory screens were inspected: both already use premium surfaces and motion (order cards use animated entry/content sizing; inventory cards use animated list placement and animated stock-count transitions). Avoid layering duplicate animations; next UI work should focus on the Website Admin/customer parity and actual gaps found in the markup/source audit.
