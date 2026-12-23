@@ -839,3 +839,12 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Commits: `076400b48a5b065c3451c5d73e364c0c78150092`, `c7f3cf50471fcc4aa66ed1b408335d0981326cba` (and small safe compile dependency adjustment `e70039030d0ed1cda186370af9ca1e117be96ad2`).
 - Customer Step 2 latest commit `e70039030d0ed1cda186370af9ca1e117be96ad2` release #1216 (run `51355813756`) passed; prior #1215 failed, but newer #1216 passed.
 - Admin Step 3 changes are committed on `main`; release build verification pending. UI-only, no stock/order/financial API behavior intentionally changed.
+
+
+## 2026-12-23 — Admin APK Step 3 remaining empty-state polish
+- Confirmed Native Android Release #1219 (run `51359233783`) passed for Admin `TextAlign` import fix commit `82d8771cfc14568ae397f2f3615b5ab0874c43a2`; this verifies the prior Admin Orders/Products/Complaints and Customer Step 2 changes included in that main head.
+- Admin UI-only follow-up source commit `5e1519da2e622a071c91cf72cf1d4c59dc7f3190` introduces one reusable `AdminEmptyState` premium surface and applies it to Customer Directory, Khata device approvals, registrations, udhaar requests, approved customers, quick udhaar/jama search, product reviews, customer feedback, notification history and inventory restock requests.
+- Follow-up UI-only source commit `04fb8c074c9ae9a03716ace3d496890471fdeab2` extends the same reusable empty-state treatment to Dashboard quick-feature search, Categories, Banners, Offers and Reports top-product/daily breakdown states.
+- Existing actions, navigation, filtering, order/stock/financial calculations, API calls, single-active-offer behavior, supplier/purchase/Khata records and permissions are unchanged. No new feature or duplicate screen was added.
+- Release build for these two latest source commits is required; do not call Step 3 build-verified until the exact latest main head passes compile, signing, APK/package/Firebase verification and artifact publishing.
+- Step 3 source polish is substantially covered, but final completion still requires latest-head CI pass plus visual/interaction verification on the actual Admin phone. CI does not prove screen layout, font scaling, touch targets, scrolling or long-form behavior.
