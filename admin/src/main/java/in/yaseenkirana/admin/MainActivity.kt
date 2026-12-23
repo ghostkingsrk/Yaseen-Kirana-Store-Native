@@ -740,7 +740,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   Scaffold(modifier=Modifier.fillMaxSize(),topBar={TopAppBar(modifier=Modifier.border(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.8f),RoundedCornerShape(bottomStart=16.dp,bottomEnd=16.dp)),colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.98f),titleContentColor=MaterialTheme.colorScheme.onSurface,actionIconContentColor=MaterialTheme.colorScheme.primary),title={Column{Text("Yaseen Kirana Store",fontWeight=FontWeight.Bold);Text("ADMIN CONTROL PANEL",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}},actions={TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Refresh")};TextButton(onClick={secureSessionPrefs?.edit()?.clear()?.apply();session=null;password="";passwordVisible=false}){Text("Logout")}})},bottomBar={NavigationBar(modifier=Modifier.border(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.85f),RoundedCornerShape(topStart=18.dp,topEnd=18.dp)),containerColor=MaterialTheme.colorScheme.surface.copy(alpha=0.98f),tonalElevation=10.dp){adminTabs.take(5).forEach{t->NavigationBarItem(selected=tab==t,onClick={tab=t;if(t=="Products")session?.let{refreshAdminProducts(it)}},colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=0.12f),unselectedIconColor=MaterialTheme.colorScheme.onSurfaceVariant,unselectedTextColor=MaterialTheme.colorScheme.onSurfaceVariant),icon={Text(when(t){"Dashboard"->"⌂";"Orders"->"▣";"Products"->"▤";"Categories"->"▦";else->"★"})},label={Text(t)})}}}){pad->
    Column(Modifier.fillMaxSize().padding(pad)){
     if(adminDataLoading)LinearProgressIndicator(Modifier.fillMaxWidth())
-    LazyRow(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(adminTabs.drop(5)){t->FilterChip(selected=tab==t,onClick={tab=t;if(t=="Inventory"||t=="Counter")session?.let{refreshAdminProducts(it)}},label={Text(t)})}}
+    LazyRow(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(horizontal=2.dp)){items(adminTabs.drop(5),key={it}){t->FilterChip(selected=tab==t,onClick={tab=t;if(t=="Inventory"||t=="Counter")session?.let{refreshAdminProducts(it)}},label={Text(t)})}}
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=2.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
      AnimatedContent(targetState=if(activeDataFailures.isNotEmpty()) "$tab data adhura hai: ${activeDataFailures.joinToString()}. Retry karein." else message,label="admin-action-feedback"){feedback->Text(feedback,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=if(activeDataFailures.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,maxLines=2)}
      if(activeDataFailures.isNotEmpty()||loadFailed)TextButton(onClick={loadAll(session!!)},enabled=!adminDataLoading){Text(if(adminDataLoading)"Loading…" else "Retry $tab")}
@@ -1027,7 +1027,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           horizontalArrangement=Arrangement.spacedBy(5.dp),
           contentPadding=PaddingValues(horizontal=2.dp)
          ) {
-          items(listOf("all","new","accepted","processing","out_for_delivery","completed","cancelled")) { status ->
+          items(listOf("all","new","accepted","processing","out_for_delivery","completed","cancelled"), key = { it }) { status ->
            FilterChip(
             selected=orderStatusFilter==status,
             onClick={orderStatusFilter=status},
@@ -1045,7 +1045,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           horizontalArrangement=Arrangement.spacedBy(5.dp),
           contentPadding=PaddingValues(horizontal=2.dp)
          ) {
-          items(listOf("all","pending","paid","failed")) { payment ->
+          items(listOf("all","pending","paid","failed"), key = { it }) { payment ->
            FilterChip(
             selected=paymentStatusFilter==payment,
             onClick={paymentStatusFilter=payment},
