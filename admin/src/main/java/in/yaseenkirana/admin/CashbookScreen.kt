@@ -112,6 +112,7 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
             Text("Daily Cashbook", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Website aur Admin APK ka shared hisaab. Roz ka opening galla, income, kharcha aur closing cash. Cash movement = closing + kharcha - income - opening.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
+        if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         item {
             OutlinedTextField(
                 value = businessDate,
@@ -121,6 +122,15 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                 singleLine = true,
                 supportingText = { Text("Date badalne par us din ka saved hisaab load hoga.") }
             )
+        }
+        if (loadError.isNotBlank()) item {
+            StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Cashbook load nahi hua", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                    Text(loadError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    OutlinedButton(onClick = { scope.launch { loadSelectedDate() } }, enabled = !loading) { Text("Retry") }
+                }
+            }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -237,7 +247,14 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                 AnimatedContent(targetState=entries.size,label="cashbook-entry-count"){count->Text(count.toString() + " entries", style = MaterialTheme.typography.labelMedium)}
             }
         }
-        if (entries.isEmpty()) item { Text("Is date par abhi koi expense entry nahi hai.", color = MaterialTheme.colorScheme.secondary) }
+        if (!loading && entries.isEmpty() && loadError.isBlank()) item {
+            StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("No entries for this date", fontWeight = FontWeight.SemiBold)
+                    Text("Income ya expense add karne par entries yahan dikhenगी.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+        }
         items(entries, key = { it.optString("id") }) { entry ->
             StorePremiumSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp).animateContentSize(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -283,7 +300,6 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
             OutlinedButton(enabled = !loading && !saving, onClick = { scope.launch { loadSelectedDate() } }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (loading) "Loading…" else "Refresh Cashbook")
             }
-            if (loadError.isNotBlank()) Text(loadError, color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(12.dp))
         }
     }
