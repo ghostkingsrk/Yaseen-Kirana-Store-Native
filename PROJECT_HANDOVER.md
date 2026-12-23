@@ -822,3 +822,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Both changes are UI-only. No database, authentication, payment, stock, billing, API or business logic was changed. No physical-device test is claimed.
 - Latest source head after these changes: `3ee5438e93ad017294abbad1599a73a56b51e13b`. Verify the Native Android Release workflow for this head before distributing these exact changes; Build #1203 success covers the previous Admin/Customer motion batch, not these two follow-up commits.
 - Build #1203 (run `51334412593`) succeeded: Customer/Admin release variants compiled; signing, package/version/Firebase verification, artifact upload and public download publishing all completed. Artifact: `yaseen-kirana-store-signed-apks` (47,670,214 bytes; expires 2027-03-23).
+
+
+## 2026-12-23 — 5-step UI polish plan: Batch 1 Customer catalogue feedback
+- Native Android Release #1212 (run `51343584497`) passed for Supplier Bill Scan import fix commit `5b5533cf98b29ba67e0374ee813f1a4a7cf4bd9e`; Customer/Admin compile, signing, package/version/Firebase verification and publishing passed.
+- Batch 1 Customer source commit `94025b580fe6f53255d2bac240869458bfe9c6be` upgrades catalogue load failure, pack/weight rate failure and review-load failure into shared premium retry cards; adds a polished no-products/no-search-results empty state and clear-search/filter action where relevant.
+- Existing retry triggers, catalogue/search/filter logic, prices, reviews, cart and order behavior remain unchanged. Visual state only; no API, database, auth, payment, stock or billing changes.
+- Release workflow for Batch 1 commit must be checked before calling this batch build-verified. Device UI/interaction QA remains outstanding.
+- 5-step plan status: Step 1 in progress. This is a batch plan, not a guaranteed 100% production-readiness claim; regressions may require extra fix rounds and real-device QA remains separate.
