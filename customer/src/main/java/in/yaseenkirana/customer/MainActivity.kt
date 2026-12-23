@@ -1224,46 +1224,59 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = {}, actions = {
-            IconButton(
-                onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null },
-                modifier = Modifier.semantics { contentDescription = "Wishlist, ${wishlistIds.size} items" }
-            ) { Text("♡") }
-            IconButton(
-                onClick = { activeTab = 4 },
-                modifier = Modifier.semantics { contentDescription = "Monthly ration" }
-            ) { Text("🧺") }
-            IconButton(
-                onClick = { activeTab = 5 },
-                modifier = Modifier.semantics { contentDescription = "Notifications, " + notificationsUnread + " unread" }
-            ) { Text("🔔") }
-            IconButton(
-                onClick = { activeTab = 3 },
-                modifier = Modifier.semantics { contentDescription = "Shopping bag, " + cartCount + " items" }
-            ) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("🛍️")
-                    AnimatedContent(targetState = cartCount, label = "top-shopping-bag-count") { count ->
-                        if (count > 0) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.secondary) {
-                            Text(count.toString(), modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSecondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        } else Spacer(Modifier.width(0.dp))
+        topBar = {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+                Text(
+                    "Yaseen Kirana Store",
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null },
+                        modifier = Modifier.semantics { contentDescription = "Wishlist, ${wishlistIds.size} items" }
+                    ) { Text("♡") }
+                    IconButton(
+                        onClick = { activeTab = 4 },
+                        modifier = Modifier.semantics { contentDescription = "Monthly ration" }
+                    ) { Text("🧺") }
+                    IconButton(
+                        onClick = { activeTab = 5 },
+                        modifier = Modifier.semantics { contentDescription = "Notifications, " + notificationsUnread + " unread" }
+                    ) { Text("🔔") }
+                    IconButton(
+                        onClick = { activeTab = 3 },
+                        modifier = Modifier.semantics { contentDescription = "Shopping bag, " + cartCount + " items" }
+                    ) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("🛍️")
+                            AnimatedContent(targetState = cartCount, label = "top-shopping-bag-count") { count ->
+                                if (count > 0) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.secondary) {
+                                    Text(count.toString(), modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSecondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                } else Spacer(Modifier.width(0.dp))
+                            }
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { moreActionsExpanded = true }, modifier = Modifier.semantics { contentDescription = "More store options" }) { Text("⋮") }
+                        DropdownMenu(expanded = moreActionsExpanded, onDismissRequest = { moreActionsExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Share feedback") }, onClick = {
+                                moreActionsExpanded = false
+                                feedbackName = customerName; feedbackType = "service"; feedbackRating = 5; feedbackText = ""; feedbackOrderId = ""; showFeedbackDialog = true
+                            }, leadingIcon = { Text("★") })
+                            DropdownMenuItem(text = { Text("WhatsApp support") }, onClick = {
+                                moreActionsExpanded = false
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." }
+                            }, leadingIcon = { Text("☏") })
+                        }
                     }
                 }
             }
-            Box {
-                IconButton(onClick = { moreActionsExpanded = true }, modifier = Modifier.semantics { contentDescription = "More store options" }) { Text("⋮") }
-                DropdownMenu(expanded = moreActionsExpanded, onDismissRequest = { moreActionsExpanded = false }) {
-                    DropdownMenuItem(text = { Text("Share feedback") }, onClick = {
-                        moreActionsExpanded = false
-                        feedbackName = customerName; feedbackType = "service"; feedbackRating = 5; feedbackText = ""; feedbackOrderId = ""; showFeedbackDialog = true
-                    }, leadingIcon = { Text("★") })
-                    DropdownMenuItem(text = { Text("WhatsApp support") }, onClick = {
-                        moreActionsExpanded = false
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." }
-                    }, leadingIcon = { Text("☏") })
-                }
-            }
-        }) },
+        },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), tonalElevation = 8.dp) {
                 listOf("Home", "Categories", "My Orders", "Cart", "Mera Khata").forEachIndexed { index, label ->
@@ -1967,55 +1980,6 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 TextButton(onClick = { wishlistOnly = false }) { Text("Show all") }
                             }
                         }
-                    } else {
-                        StorePremiumSurface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(24.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                        Text("🏪", style = MaterialTheme.typography.titleMedium)
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        "YASEEN KIRANA STORE",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                    )
-                                    // Admin-controlled heading/tagline and note wrap naturally and resize this
-                                    // header surface; no fixed height, clipped text, or overlapping sections.
-                                    if (siteThemeLoaded && siteTheme.optBoolean("headerTaglineEnabled", false)) {
-                                        Text(
-                                            siteTheme.optString("headerTagline").ifBlank { "Har din ki zaroorat, ek hi jagah" },
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    if (siteThemeLoaded && siteTheme.optBoolean("headerNoteEnabled", false) && siteTheme.optString("headerNote").isNotBlank()) {
-                                        Text(
-                                            siteTheme.optString("headerNote"),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
                 item {
@@ -2053,34 +2017,6 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             OutlinedTextField(customBudgetInput, { value -> customBudgetInput = value.filter { it.isDigit() }.take(6) }, Modifier.weight(1f), label = { Text("Custom ₹ budget") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                             Button(onClick = { budgetLimit = customBudgetInput.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0 }, enabled = customBudgetInput.isNotBlank()) { Text("Apply") }
                             TextButton(onClick = { brandFilter = ""; budgetLimit = 0.0; customBudgetInput = "" }) { Text("Clear") }
-                        }
-                    }
-                }
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StorePremiumSurface(
-                            Modifier.weight(1f).clickable { wishlistOnly = true; selectedCategory = null },
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Text("♡", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("My Wishlist", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text("${wishlistIds.size} saved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                }
-                            }
-                        }
-                        StorePremiumSurface(
-                            Modifier.weight(1f).clickable { activeTab = 4; selectedCategory = null; wishlistOnly = false },
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Text("📝", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Monthly Ration", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text("${rationItems.size} items in list", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                }
-                            }
                         }
                     }
                 }
