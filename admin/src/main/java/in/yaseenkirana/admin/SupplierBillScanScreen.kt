@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -210,32 +212,40 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    val rows=history.filter{it.optString("supplier_id")==activeSupplierId}
    if(rows.isEmpty())Text("Is supplier ka abhi koi bill save nahi hai.",style=MaterialTheme.typography.bodySmall)
    rows.forEach{row->
-    StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-     Column(Modifier.weight(1f)){Text(row.optString("original_file_name"),fontWeight=FontWeight.Bold);Text(row.optString("created_at").take(10),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);Text(row.optString("mime_type"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}
-     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-      OutlinedButton(onClick={scope.launch{runCatching{val url=withContext(Dispatchers.IO){api.supplierBillSignedUrl(row.optString("storage_path"),session)};context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{setStatus(it.message?: "Original bill open nahi hua.",true)}}}){Text("View Original")}
-      OutlinedButton(onClick={scope.launch{runCatching{
-       val bytes=withContext(Dispatchers.IO){api.downloadSupplierBill(row.optString("storage_path"),session)}
-       val fileName=row.optString("original_file_name").ifBlank{"supplier-bill"}
-       val safeName=fileName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"supplier-bill"}
-       val file=File(context.cacheDir,"shared-"+UUID.randomUUID()+"-"+safeName)
-       withContext(Dispatchers.IO){file.writeBytes(bytes)}
-       val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file)
-       val mime=row.optString("mime_type").ifBlank{"application/octet-stream"}
-       val send=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);clipData=ClipData.newUri(context.contentResolver,"Original supplier bill",uri)}
-       context.startActivity(Intent.createChooser(send,"Share original bill"))
-      }.onFailure{setStatus(it.message?: "Original bill share nahi hua.",true)}}}){Text("Share Original")}
-     }
-    }}
+    var rowFocused by remember(row.optString("id")){mutableStateOf(false)}
+    Box(Modifier.fillMaxWidth().onFocusChanged{rowFocused=it.hasFocus}){
+     StorePremiumSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+      Column(Modifier.weight(1f)){Text(row.optString("original_file_name"),fontWeight=FontWeight.Bold);Text(row.optString("created_at").take(10),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);Text(row.optString("mime_type"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}
+      Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+       OutlinedButton(onClick={scope.launch{runCatching{val url=withContext(Dispatchers.IO){api.supplierBillSignedUrl(row.optString("storage_path"),session)};context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{setStatus(it.message?: "Original bill open nahi hua.",true)}}}){Text("View Original")}
+       OutlinedButton(onClick={scope.launch{runCatching{
+        val bytes=withContext(Dispatchers.IO){api.downloadSupplierBill(row.optString("storage_path"),session)}
+        val fileName=row.optString("original_file_name").ifBlank{"supplier-bill"}
+        val safeName=fileName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"supplier-bill"}
+        val file=File(context.cacheDir,"shared-"+UUID.randomUUID()+"-"+safeName)
+        withContext(Dispatchers.IO){file.writeBytes(bytes)}
+        val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file)
+        val mime=row.optString("mime_type").ifBlank{"application/octet-stream"}
+        val send=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);clipData=ClipData.newUri(context.contentResolver,"Original supplier bill",uri)}
+        context.startActivity(Intent.createChooser(send,"Share original bill"))
+       }.onFailure{setStatus(it.message?: "Original bill share nahi hua.",true)}}}){Text("Share Original")}
+      }
+     }}
+     if(rowFocused)Box(Modifier.matchParentSize().border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(18.dp)))
+    }
    }
   }else{
    if(suppliers.isEmpty()&&!loading)Text("Abhi koi supplier nahi hai. Pehla bill scan karke supplier add karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
    suppliers.forEach{supplier->
     val id=supplier.optString("id");val count=history.count{it.optString("supplier_id")==id}
-    Card(onClick={activeSupplierId=id},shape=RoundedCornerShape(18.dp),elevation=CardDefaults.cardElevation(defaultElevation=3.dp)){Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween){
-     Column(Modifier.weight(1f)){Text(supplier.optString("name"),fontWeight=FontWeight.Bold);Text("$count original bills",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-     Text("›",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-    }}
+    var supplierFocused by remember(id){mutableStateOf(false)}
+    Box(Modifier.fillMaxWidth().onFocusChanged{supplierFocused=it.hasFocus}){
+     Card(onClick={activeSupplierId=id},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),elevation=CardDefaults.cardElevation(defaultElevation=3.dp)){Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween){
+      Column(Modifier.weight(1f)){Text(supplier.optString("name"),fontWeight=FontWeight.Bold);Text("$count original bills",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+      Text("›",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
+     }}
+     if(supplierFocused)Box(Modifier.matchParentSize().border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(18.dp)))
+    }
    }
   }
  }
