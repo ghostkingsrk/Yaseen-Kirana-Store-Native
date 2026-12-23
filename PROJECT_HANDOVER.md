@@ -752,3 +752,6 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Admin `SimpleAdminList` now applies Compose lazy-item placement animation and animated content-size changes to its existing premium list rows. Existing focus treatment, Active/Inactive labels, and toggle actions are preserved. No API, database, inventory, or business logic changed.
 - New source commit: `14f9486ce53ad86bea858b4790c3bde83e7f80fa`. Check its Native Android Release workflow before describing the new change as build-verified.
 - Next: continue a visual-only batch on Admin order/stock/upload feedback using existing components; then run the full signed release workflow and review the job result. Physical-device verification remains pending unless the user reports it.
+
+- Follow-up visual-only Admin product-list polish committed as `f0779973589fb74931c5c709ab5af2215ce583a2`: product rows now have stable product-ID keys plus lazy-item placement animation and animated content-size changes while search filters/reorders the list. Search matching, product data, edit/save actions, stock/pricing behavior, and upload operations are unchanged.
+- Workflow lookup for the product-list commit did not yet return an associated run at documentation time. Re-check Actions before claiming this follow-up batch is build-verified.
