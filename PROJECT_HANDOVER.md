@@ -711,3 +711,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Added a restrained gold focus outline to existing product cards when keyboard/accessibility focus is within their controls. The normal outline remains unchanged when not focused.
 - Existing product detail, wishlist, pack/weight selection, stock-alert, cart quantity and add-to-cart actions are unchanged. No new controls, features, APIs, or business logic were added.
 - Native release workflow for the final source + handover state must be checked before distributing APKs. Physical keyboard/accessibility focus and touch QA remain pending.
+
+
+## 2026-12-23 — Admin list action-row focus polish
+- Admin APK source commit: `4b26ec570ec29ef30ec8f701262615f542dcd92f` on existing `main`.
+- Added the same restrained gold focus outline to existing reusable `SimpleAdminList` rows when the row's existing Activate/Deactivate control receives keyboard or accessibility focus.
+- Existing activation callback, row content, data, and business rules are unchanged. No new actions or duplicate screens were introduced.
+- Customer product-card focus polish is included in successful release build #1183 for source/handover commit `efd64e20e85d59d5bb0f27f7b83234e0862f03c5`; this new Admin list-row polish is a subsequent change and needs its own release build.
+- Physical keyboard/accessibility and touch-device QA remain pending.
