@@ -200,8 +200,11 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    }
    OutlinedButton(onClick={photoUri=null;newSupplierName="";supplierNameSuggestion="";setStatus("Ready. Agla original supplier bill scan karein.")},enabled=!saving,modifier=Modifier.fillMaxWidth()){Text("Clear")}
   }}
-  StoreGlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){
-   Text(status,modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),color=if(statusError)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,style=MaterialTheme.typography.bodySmall)
+  StoreGlassSurface(modifier=Modifier.fillMaxWidth().animateContentSize(),shape=RoundedCornerShape(16.dp)){
+   Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(status,color=if(statusError)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,style=MaterialTheme.typography.bodySmall)
+    if(statusError) OutlinedButton(onClick={scope.launch{runCatching{refreshWorkspace();setStatus("Supplier Khata aur original bill history refresh ho gayi.")}.onFailure{setStatus(it.message?: "Refresh failed.",true)}}},enabled=!loading,modifier=Modifier.fillMaxWidth()){Text(if(loading)"Refreshing…" else "Retry / Refresh Supplier Data")}
+   }
   }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(activeSupplierId.isBlank())"Supplier Khata List" else "Supplier Bills",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(enabled=!loading,onClick={scope.launch{runCatching{refreshWorkspace()}.onFailure{setStatus(it.message?: "Refresh failed.",true)}}}){Text("Refresh")}}
   if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
