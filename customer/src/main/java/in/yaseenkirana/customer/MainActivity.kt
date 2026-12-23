@@ -66,6 +66,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
@@ -2242,12 +2243,18 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Text("Is photo se catalogue mein koi matching product nahi mila.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
                 items(filtered, key = { it.id }) { p ->
+                    var productCardFocused by remember(p.id) { mutableStateOf(false) }
                     StorePremiumSurface(
                         modifier = (if (photoMatchIds != null && p.id == filtered.firstOrNull()?.id) Modifier.bringIntoViewRequester(photoResultsRequester) else Modifier)
+                            .onFocusChanged { productCardFocused = it.hasFocus }
                             .animateItem()
                             .fillMaxWidth()
                             .animateContentSize()
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(24.dp)),
+                            .border(
+                                if (productCardFocused) 2.dp else 1.dp,
+                                if (productCardFocused) Color(0xFFC9A96E) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                RoundedCornerShape(24.dp)
+                            ),
                         shape = RoundedCornerShape(24.dp)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
