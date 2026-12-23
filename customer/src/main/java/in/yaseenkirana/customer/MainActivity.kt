@@ -1667,7 +1667,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                         Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (ordersLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else Icon(if (ordersError) Icons.Outlined.ErrorOutline else Icons.Outlined.Info, contentDescription = null, tint = if (ordersError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                            else Text(if (ordersError) "⚠️" else "ℹ️")
                             Text(ordersMessage, style = MaterialTheme.typography.bodySmall, color = if (ordersError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
