@@ -2049,7 +2049,28 @@ private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArr
 }
 
 @Composable private fun SimpleAdminList(rows:List<JSONObject>,primary:String,secondary:String,onToggle:(JSONObject)->Unit){
- LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(rows){x->StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text(x.optString(primary).ifBlank{x.optString(secondary)},fontWeight=FontWeight.Bold);if(x.has(secondary))Text(x.optString(secondary),style=MaterialTheme.typography.bodySmall);Text(if(x.optBoolean("is_active",true))"Active" else "Inactive",style=MaterialTheme.typography.labelSmall)};if(x.has("is_active"))TextButton(onClick={onToggle(x)}){Text(if(x.optBoolean("is_active"))"Deactivate" else "Activate")}}}}}
+ LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  items(rows){x->
+   var rowFocused by remember { mutableStateOf(false) }
+   val rowShape = RoundedCornerShape(20.dp)
+   StorePremiumSurface(
+    Modifier.fillMaxWidth().onFocusChanged { rowFocused = it.hasFocus },
+    shape = rowShape
+   ){
+    Box(Modifier.fillMaxWidth()){
+     Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){
+      Column(Modifier.weight(1f)){
+       Text(x.optString(primary).ifBlank{x.optString(secondary)},fontWeight=FontWeight.Bold)
+       if(x.has(secondary))Text(x.optString(secondary),style=MaterialTheme.typography.bodySmall)
+       Text(if(x.optBoolean("is_active",true))"Active" else "Inactive",style=MaterialTheme.typography.labelSmall)
+      }
+      if(x.has("is_active"))TextButton(onClick={onToggle(x)}){Text(if(x.optBoolean("is_active"))"Deactivate" else "Activate")}
+     }
+     if(rowFocused)Box(Modifier.matchParentSize().border(2.dp,ComposeColor(0xFFC9A96E),rowShape))
+    }
+   }
+  }
+ }
 }
 
 // Reusable premium Admin workspace surfaces. Visual helpers only; data/actions remain untouched.
