@@ -1427,7 +1427,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     item { Text("Recent Hisaab", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (khataLedgerRows.isEmpty()) item { Text("Abhi koi purani entry nahi hai.", style = MaterialTheme.typography.bodySmall) }
                     items(khataLedgerRows, key = { it.optString("id") }) { row ->
-                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        StoreGlassSurface(Modifier.fillMaxWidth().animateItem(), shape = RoundedCornerShape(16.dp)) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) { Text(row.optString("description", "Khata entry"), fontWeight = FontWeight.SemiBold); Text(row.optString("created_at").take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
                                 Text((if (row.optString("entry_type") == "debit") "+" else "−") + "₹" + "%.2f".format(Locale.US, row.optDouble("amount")), fontWeight = FontWeight.Bold, color = if (row.optString("entry_type") == "debit") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
@@ -1437,7 +1437,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     item { Text("Meri Requests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (khataRequestRows.isEmpty()) item { Text("Abhi koi request nahi hai.", style = MaterialTheme.typography.bodySmall) }
                     items(khataRequestRows, key = { it.optString("id") }) { row ->
-                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        StoreGlassSurface(Modifier.fillMaxWidth().animateItem(), shape = RoundedCornerShape(16.dp)) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) { Text("₹" + "%.2f".format(Locale.US, row.optDouble("amount")) + " · " + row.optString("description"), fontWeight = FontWeight.SemiBold); Text(row.optString("created_at").take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
                                 AssistChip(onClick = {}, label = { Text(row.optString("status").replaceFirstChar { it.uppercase() }) })
@@ -1498,7 +1498,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (customerNotifications.isEmpty() && customerMobile.length >= 10) item { Text("Naye order updates aur store notifications yahan dikhenge.") }
                 items(customerNotifications, key = { it.optString("id") }) { notification ->
                     val isRead = notification.optBoolean("is_read")
-                    StoreGlassSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
+                    StoreGlassSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(notification.optString("title", "Yaseen Kirana Store"), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
@@ -1938,7 +1938,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     val product = products.firstOrNull { it.id == row.productId }
                     val option = priceOptions[row.productId].orEmpty().firstOrNull { it.id == row.optionId }
                     val unitPrice = option?.price ?: product?.price ?: 0.0
-                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp)) {
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(product?.let { if (it.nameHi.isNotBlank()) it.nameHi else it.nameEn } ?: "Unavailable product", fontWeight = FontWeight.SemiBold)
