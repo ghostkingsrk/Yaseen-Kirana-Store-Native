@@ -313,7 +313,12 @@ class StoreApi {
   val response=JSONObject(call("storage/v1/object/sign/supplier-bills/$encoded",session.accessToken,"POST",JSONObject().put("expiresIn",3600).toString()))
   val signed=response.optString("signedURL")
   if(signed.isBlank())throw IOException("Signed bill URL nahi mili.")
-  return if(signed.startsWith("http"))signed else StoreConfig.SUPABASE_URL+signed
+  return when {
+   signed.startsWith("http") -> signed
+   signed.startsWith("/storage/v1/") -> StoreConfig.SUPABASE_URL+signed
+   signed.startsWith("/") -> StoreConfig.SUPABASE_URL+"/storage/v1"+signed
+   else -> StoreConfig.SUPABASE_URL+"/storage/v1/"+signed.trimStart('/')
+  }
  }
  fun downloadSupplierBill(path:String,session:StoreSession):ByteArray {
   val encoded=path.split("/").joinToString("/") { java.net.URLEncoder.encode(it,"UTF-8").replace("+","%20") }
