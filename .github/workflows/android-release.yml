@@ -3,14 +3,19 @@ name: Native Android Release
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
   group: native-release-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a signed release when a second main-branch update arrives.
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-latest
