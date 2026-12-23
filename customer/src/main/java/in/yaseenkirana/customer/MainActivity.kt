@@ -2156,6 +2156,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         item {
                             Row(Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(220)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 categoryRow.forEachIndexed { categoryIndex, c ->
+                                    var categoryFocused by remember(c.id) { mutableStateOf(false) }
                                     AnimatedVisibility(
                                         modifier = Modifier.weight(1f),
                                         visible = true,
@@ -2164,14 +2165,17 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         label = "customer-category-enter"
                                     ) {
                                     StorePremiumSurface(
-                                        modifier = Modifier.fillMaxWidth().clickable {
-                                            selectedCategory = c.id
-                                            activeTab = 0
-                                            wishlistOnly = false
-                                            info = if (categories.any { it.parentId == c.id }) "Choose a subcategory" else "Showing category products"
-                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                            .onFocusChanged { categoryFocused = it.isFocused }
+                                            .clickable {
+                                                selectedCategory = c.id
+                                                activeTab = 0
+                                                wishlistOnly = false
+                                                info = if (categories.any { it.parentId == c.id }) "Choose a subcategory" else "Showing category products"
+                                            },
                                         shape = RoundedCornerShape(20.dp)
                                     ) {
+                                        Box(Modifier.fillMaxWidth()) {
                                         Column(
                                             Modifier.fillMaxWidth().padding(6.dp),
                                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
@@ -2202,6 +2206,16 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                                 maxLines = 2,
                                                 minLines = 1
                                             )
+                                        }
+                                        if (categoryFocused) {
+                                            Box(
+                                                Modifier.matchParentSize().border(
+                                                    2.dp,
+                                                    Color(0xFFC9A96E),
+                                                    RoundedCornerShape(20.dp)
+                                                )
+                                            )
+                                        }
                                         }
                                     }
                                     }
