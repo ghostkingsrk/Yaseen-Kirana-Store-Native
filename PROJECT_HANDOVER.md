@@ -719,3 +719,18 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Existing activation callback, row content, data, and business rules are unchanged. No new actions or duplicate screens were introduced.
 - Customer product-card focus polish is included in successful release build #1183 for source/handover commit `efd64e20e85d59d5bb0f27f7b83234e0862f03c5`; this new Admin list-row polish is a subsequent change and needs its own release build.
 - Physical keyboard/accessibility and touch-device QA remain pending.
+
+
+## 2026-12-23 — Supplier Khata focus polish and Build #1186 verification
+
+- Native release workflow #1186 (run `51294491025`) completed successfully for main commit `8e886aa648d55464576a3c8d9cea800b8f57fd63`.
+- Both Customer and Admin release variants compiled; signing key decoded; both signed APKs built; package IDs, version, Firebase service and APK signatures verified; release assets published under `android-v1.3.1-build-1186`.
+- Customer APK: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/releases/download/android-v1.3.1-build-1186/customer-release.apk
+- Admin APK: https://github.com/ghostkingsrk/Yaseen-Kirana-Store-Native/releases/download/android-v1.3.1-build-1186/admin-release.apk
+- Build #1184 had been cancelled by the previous `cancel-in-progress: true` workflow concurrency policy; it was not a compiler failure. Workflow was corrected in commit `8e886aa`: documentation-only Markdown pushes are ignored and in-progress signed releases are no longer cancelled by a subsequent main update.
+- Supplier Bill Scan source commit `55c6c256c738be7f1adfa785ec2a491b9b7f3d08` adds the existing gold/primary focus outline to Supplier Khata clickable cards and archived original-bill rows when their existing View/Share controls receive keyboard/accessibility focus.
+- No bill save/share behavior, supplier records, purchases, stock, supplier balance, cashbook, API, database or business logic changed. Customer APK source is unchanged.
+- Native Release workflow #1187 (run `51298600880`) is triggered for this supplier-screen polish; verify its final compile/signature/release result before distributing that source.
+- Latest honest checklist snapshot: `NATIVE_FEATURE_PARITY.md` contains 85 checked and 24 unchecked checklist items. This is a source/parity checklist ratio, not a claim that 78% of the complete product is production-tested. Physical-device end-to-end checks remain outstanding for checkout, notification routing, payment/OTP/live delivery, camera/AI supplier scanning and sharing, screen-size/accessibility, and other listed flows.
+- Website Admin JavaScript syntax workflow #391 and storefront syntax workflow #392 were reported successful for their respective source commits; no live Cloudflare/browser/device verification is claimed by those syntax checks.
+- No physical-device test is claimed for Build #1186 or the new Supplier Khata focus treatment.
