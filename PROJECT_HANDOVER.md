@@ -685,3 +685,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Added two responsive premium shortcut cards to the Customer Home feed after search/brand/budget controls: My Wishlist (live saved-item count) and Monthly Ration (live list count).
 - Taps route to existing wishlist view and existing Monthly Ration tab; no duplicated feature screens, no changes to persistence/cart/order/price logic. Existing bottom navigation and full feature pages remain available.
 - Native release workflow pending at handover; physical device visual/navigation QA pending.
+
+
+## 2026-12-23 — Customer Home header cleanup and release verification
+- Customer APK source commits: `03baa9ae48778c93425b2ba13d99d919531c4627` and follow-up `3217e975197c4f64b52ea2814afdfe7acc826339` on the existing `main` branch.
+- Home header now places the full `Yaseen Kirana Store` name first, preserves the Admin-configured tagline/note, and keeps the existing Wishlist, Monthly Ration, Notifications, Cart and More actions together beneath it. The existing search remains below the header.
+- Removed the duplicate Home feed shortcut cards for Wishlist and Monthly Ration; the original header actions, bottom navigation and feature screens remain the entry points. No new feature screen or business logic was added.
+- Native Android Release workflow #51246914978 passed for `3217e975197c4f64b52ea2814afdfe7acc826339`: Customer and Admin release variants compiled; signed APKs built; package IDs, version, Firebase service and APK signatures verified; artifact uploaded and public downloads published.
+- Physical-device screenshot, font-scale, rotation and interaction QA are still pending. CI success is not a substitute for phone verification.
