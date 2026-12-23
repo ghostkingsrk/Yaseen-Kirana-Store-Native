@@ -1335,7 +1335,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
            }
            Text(if(sale.isNull("packing_verified_at"))"📦 Packing pending · Tap to verify" else "✓ Packing verified · ${sale.optInt("packing_bag_count")} theli/katte",style=MaterialTheme.typography.labelSmall,color=if(sale.isNull("packing_verified_at"))MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
           }
-          if(counterBillFocused)Box(Modifier.matchParentSize().border(2.dp,Color(0xFFC9A96E),RoundedCornerShape(20.dp)))
+          if(counterBillFocused)Box(Modifier.matchParentSize().border(2.dp,ComposeColor(0xFFC9A96E),RoundedCornerShape(20.dp)))
          }
         }
        }
