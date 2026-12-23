@@ -1,5 +1,6 @@
 package com.yaseen.kirana.admin
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -125,26 +126,27 @@ fun DeliverySlotManager(api: StoreApi, session: StoreSession, onMessage: (String
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             if (!loading && slots.isEmpty() && error.isBlank()) Text("Abhi upcoming slots nahi hain.", style = MaterialTheme.typography.bodySmall)
             slots.forEach { slot ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(if (slot.optString("order_type") == "pickup") "Store Pickup" else "Home Delivery", fontWeight = FontWeight.SemiBold)
-                        Text("${slot.optString("slot_date")} • ${slot.optString("start_time").take(5)}–${slot.optString("end_time").take(5)}", style = MaterialTheme.typography.bodySmall)
-                        Text("Capacity: ${slot.optInt("capacity")} • ${if (slot.optBoolean("is_active")) "Active" else "Inactive"}", style = MaterialTheme.typography.labelSmall)
-                    }
-                    TextButton(enabled = !saving, onClick = {
-                        scope.launch {
-                            saving = true
-                            try {
-                                val next = !slot.optBoolean("is_active")
-                                withContext(Dispatchers.IO) { api.adminPatch("store_delivery_slots", slot.optString("id"), JSONObject().put("is_active", next), session) }
-                                onMessage(if (next) "Slot activate ho gaya." else "Slot deactivate ho gaya.")
-                                loadSlots()
-                            } catch (e: Exception) { onMessage(e.message ?: "Slot update nahi hua.") }
-                            finally { saving = false }
+                StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(if (slot.optString("order_type") == "pickup") "Store Pickup" else "Home Delivery", fontWeight = FontWeight.SemiBold)
+                            Text("${slot.optString("slot_date")} • ${slot.optString("start_time").take(5)}–${slot.optString("end_time").take(5)}", style = MaterialTheme.typography.bodySmall)
+                            Text("Capacity: ${slot.optInt("capacity")} • ${if (slot.optBoolean("is_active")) "Active" else "Inactive"}", style = MaterialTheme.typography.labelSmall, color = if (slot.optBoolean("is_active")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
                         }
-                    }) { Text(if (slot.optBoolean("is_active")) "Deactivate" else "Activate") }
+                        TextButton(enabled = !saving, onClick = {
+                            scope.launch {
+                                saving = true
+                                try {
+                                    val next = !slot.optBoolean("is_active")
+                                    withContext(Dispatchers.IO) { api.adminPatch("store_delivery_slots", slot.optString("id"), JSONObject().put("is_active", next), session) }
+                                    onMessage(if (next) "Slot activate ho gaya." else "Slot deactivate ho gaya.")
+                                    loadSlots()
+                                } catch (e: Exception) { onMessage(e.message ?: "Slot update nahi hua.") }
+                                finally { saving = false }
+                            }
+                        }) { Text(if (slot.optBoolean("is_active")) "Deactivate" else "Activate") }
+                    }
                 }
-                HorizontalDivider()
             }
         }
     }
