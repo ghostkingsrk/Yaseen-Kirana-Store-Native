@@ -1235,6 +1235,22 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     maxLines = 1,
                     softWrap = false
                 )
+                if (siteThemeLoaded && siteTheme.optBoolean("headerTaglineEnabled", false)) {
+                    Text(
+                        siteTheme.optString("headerTagline").ifBlank { "Har din ki zaroorat, ek hi jagah" },
+                        modifier = Modifier.padding(start = 16.dp, bottom = 2.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (siteThemeLoaded && siteTheme.optBoolean("headerNoteEnabled", false) && siteTheme.optString("headerNote").isNotBlank()) {
+                    Text(
+                        siteTheme.optString("headerNote"),
+                        modifier = Modifier.padding(start = 16.dp, bottom = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     IconButton(
                         onClick = { wishlistOnly = !wishlistOnly; activeTab = 0; selectedCategory = null },
