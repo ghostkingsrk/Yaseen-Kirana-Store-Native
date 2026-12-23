@@ -2074,7 +2074,7 @@ private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArr
    var rowFocused by remember { mutableStateOf(false) }
    val rowShape = RoundedCornerShape(20.dp)
    StorePremiumSurface(
-    Modifier.fillMaxWidth().onFocusChanged { rowFocused = it.hasFocus },
+    Modifier.fillMaxWidth().onFocusChanged { rowFocused = it.hasFocus }.animateItem().animateContentSize(),
     shape = rowShape
    ){
     Box(Modifier.fillMaxWidth()){
