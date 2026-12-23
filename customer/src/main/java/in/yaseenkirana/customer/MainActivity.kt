@@ -2726,7 +2726,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Your details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             OutlinedTextField(customerName, { customerName = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
-                            OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
+                            OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(10) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, supportingText = { Text("${customerMobile.length}/10 digits") }, singleLine = true)
                         }
                     }
                     StoreGlassSurface(
