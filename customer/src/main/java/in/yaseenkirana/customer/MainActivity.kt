@@ -1560,7 +1560,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                 }
                 items(cartLines, key = { it.key }) { line ->
-                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(if (line.product.nameHi.isNotBlank()) line.product.nameHi else line.product.nameEn, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
@@ -1656,7 +1656,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }
                 item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
                 items(customerOrders, key = { it.optString("id") }) { order ->
-                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(22.dp)) {
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2060,7 +2060,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     Text("Offers & Highlights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(banners, key = { it.id }) { b ->
-                            StorePremiumSurface(Modifier.width(270.dp).animateContentSize(), shape = RoundedCornerShape(18.dp)) {
+                            StorePremiumSurface(Modifier.width(270.dp).animateItem().animateContentSize(), shape = RoundedCornerShape(18.dp)) {
                                 Column {
                                     if (b.mobileImageUrl?.isNotBlank() == true || b.imageUrl.isNotBlank()) AsyncImage(model = b.mobileImageUrl ?: b.imageUrl, contentDescription = b.title, modifier = Modifier.fillMaxWidth().height(120.dp))
                                     Column(Modifier.padding(14.dp)) {
@@ -2099,7 +2099,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         if (campaignProducts.isNotEmpty()) {
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                                                 items(campaignProducts, key = { it.id }) { product ->
-                                                    StorePremiumSurface(Modifier.width(164.dp).animateContentSize().clickable { selectedProductDetail = product }, shape = RoundedCornerShape(18.dp)) {
+                                                    StorePremiumSurface(Modifier.width(164.dp).animateItem().animateContentSize().clickable { selectedProductDetail = product }, shape = RoundedCornerShape(18.dp)) {
                                                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                             if (!product.imageUrl.isNullOrBlank()) {
                                                                 AsyncImage(model = product.imageUrl, contentDescription = product.nameHi.ifBlank { product.nameEn }, modifier = Modifier.fillMaxWidth().height(104.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
