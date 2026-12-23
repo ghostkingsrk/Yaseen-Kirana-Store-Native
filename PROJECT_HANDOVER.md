@@ -1,5 +1,18 @@
 # Yaseen Kirana Store Native — Project Handover
 
+## Latest verified UI bulk progress — 2026-12-23
+- Release #1207 (run 51340537256) passed after the Cashbook loading/error/empty-state polish commit 7fccb262b6cdc9fb2fc7618df0fb0d0286f53afe.
+- Release #1208 (run 51340546514) passed after Delivery/Pickup Slots retry and empty-state polish commit 0e89f11d9d58ef7853300dbf1f2429726f863bac.
+- Supplier Bill Scan / Supplier Khata UI batch 1: commit 2c9a47321dccd0370fdbd97bd55162b937dbad25 adds a clear in-context retry/refresh control for failed workspace loads. Commit 7de7a39f1c03cb8a498261834a09b16ee5374b21 upgrades empty supplier and empty supplier-bill archive states into premium cards. Source-only until newest Release workflow is checked.
+- These changes are presentation and recovery affordances only; they do not create purchases, update stock, supplier balance, or cashbook. Existing original-file scan/save/share behavior remains unchanged.
+- Current overall project estimate: around 70% implementation + UI polish across the full project; the focused UI polish phase is roughly 70% through its planned source/CSS/motion/feedback improvements, not 70% of physical QA or production readiness. Remaining items: systematic screen-by-screen polish and parity audit, build of the newest Supplier Khata changes, responsive/accessibility regression, and user-side physical device + live website checks.
+- Keep all estimates qualified; CI success proves compilation/signing/package checks, not phone interaction, FCM delivery, payment flow, or live Cloudflare appearance.
+
+## Continuation rules
+- Work only on main; inspect latest head/source before each batch.
+- Continue bulk visual-only changes and reuse existing Compose/website design helpers; no duplicate UI features.
+- No database/auth/payment/stock/order/billing business logic edits without explicit user approval. Do not reintroduce JARVIS/voice assistant.
+
 ## Latest UI continuation — 2026-12-23
 - Android release run #1206 (51337947063) completed successfully for Cashbook import fix commit 5f84c1519de88fd76da34abc0330f756c1406e56. Customer and Admin release variants compiled; signed APKs passed signature/package/version/Firebase verification; artifact upload and public APK publishing passed.
 - Admin Cashbook visual-only commit: 7fccb262b6cdc9fb2fc7618df0fb0d0286f53afe — adds a visible loading indicator, an in-context retry card for load failures, and a designed empty state. Cashbook calculations, entries, void/audit behavior, and API calls are unchanged.
