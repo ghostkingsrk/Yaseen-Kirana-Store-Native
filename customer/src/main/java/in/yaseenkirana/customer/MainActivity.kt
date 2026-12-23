@@ -1495,7 +1495,16 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 if (customerMobile.length < 10) item {
                     OutlinedButton(onClick = { activeTab = 2 }, modifier = Modifier.fillMaxWidth()) { Text("My Orders mein mobile number enter karein") }
                 }
-                if (customerNotifications.isEmpty() && customerMobile.length >= 10) item { Text("Naye order updates aur store notifications yahan dikhenge.") }
+                if (customerNotifications.isEmpty() && customerMobile.length >= 10) item {
+                    StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("🔔", style = MaterialTheme.typography.displaySmall)
+                            Text("You’re all caught up", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Naye order updates aur store notifications yahan dikhenge. Refresh karke latest updates check karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                            OutlinedButton(enabled = !notificationsLoading, onClick = { notificationsRetry++ }) { Text("Check notifications") }
+                        }
+                    }
+                }
                 items(customerNotifications, key = { it.optString("id") }) { notification ->
                     val isRead = notification.optBoolean("is_read")
                     StoreGlassSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(20.dp)) {
@@ -1654,7 +1663,25 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else if (ordersError) "Retry loading orders" else if (editingOrdersMobile || customerMobile.filter(Char::isDigit).length != 10) "Save & find my orders" else "Refresh my orders") }
                 }
-                item { Text(ordersMessage, style = MaterialTheme.typography.bodySmall) }
+                item {
+                    StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            if (ordersLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            else Icon(if (ordersError) Icons.Outlined.ErrorOutline else Icons.Outlined.Info, contentDescription = null, tint = if (ordersError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                            Text(ordersMessage, style = MaterialTheme.typography.bodySmall, color = if (ordersError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (customerOrders.isEmpty() && !ordersLoading && !ordersError && customerMobile.filter(Char::isDigit).length == 10) item {
+                    StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("📦", style = MaterialTheme.typography.displaySmall)
+                            Text("Your order history is clear", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Is mobile number par abhi order nahi mila. Naye order ke baad yahan status aur bill dekh sakenge.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                            OutlinedButton(onClick = { activeTab = 0 }) { Text("Browse Store") }
+                        }
+                    }
+                }
                 items(customerOrders, key = { it.optString("id") }) { order ->
                     StorePremiumSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
