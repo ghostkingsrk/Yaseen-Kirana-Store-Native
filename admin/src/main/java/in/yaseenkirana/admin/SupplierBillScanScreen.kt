@@ -213,7 +213,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    TextButton(onClick={activeSupplierId=""}){Text("← All Suppliers")}
    Text(supplier?.optString("name").orEmpty(),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
    val rows=history.filter{it.optString("supplier_id")==activeSupplierId}
-   if(rows.isEmpty())Text("Is supplier ka abhi koi bill save nahi hai.",style=MaterialTheme.typography.bodySmall)
+   if(rows.isEmpty()&&!loading)StorePremiumSurface(modifier=Modifier.fillMaxWidth().animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Abhi koi original bill nahi",fontWeight=FontWeight.SemiBold);Text("Is supplier ka pehla original photo/PDF scan karke save karein. Stock ya purchase auto-update nahi hoga.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
    rows.forEach{row->
     var rowFocused by remember(row.optString("id")){mutableStateOf(false)}
     Box(Modifier.fillMaxWidth().onFocusChanged{rowFocused=it.hasFocus}){
@@ -238,7 +238,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
     }
    }
   }else{
-   if(suppliers.isEmpty()&&!loading)Text("Abhi koi supplier nahi hai. Pehla bill scan karke supplier add karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   if(suppliers.isEmpty()&&!loading)StorePremiumSurface(modifier=Modifier.fillMaxWidth().animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Supplier Khata abhi khaali hai",fontWeight=FontWeight.SemiBold);Text("Pehla bill scan karein, AI supplier naam suggest karega. Confirm karke supplier Khata create ya select kar sakte hain.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
    suppliers.forEach{supplier->
     val id=supplier.optString("id");val count=history.count{it.optString("supplier_id")==id}
     var supplierFocused by remember(id){mutableStateOf(false)}
