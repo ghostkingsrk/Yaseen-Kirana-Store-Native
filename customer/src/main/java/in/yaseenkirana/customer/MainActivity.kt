@@ -2021,7 +2021,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         Text("Brand", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             item { FilterChip(selected = brandFilter.isBlank(), onClick = { brandFilter = "" }, label = { Text("All brands") }) }
-                            items(availableBrands) { brand -> FilterChip(selected = brandFilter.equals(brand, true), onClick = { brandFilter = if (brandFilter.equals(brand, true)) "" else brand }, label = { Text(brand) }) }
+                            items(availableBrands, key = { it }) { brand -> FilterChip(selected = brandFilter.equals(brand, true), onClick = { brandFilter = if (brandFilter.equals(brand, true)) "" else brand }, label = { Text(brand) }) }
                         }
                         Text("Budget", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
