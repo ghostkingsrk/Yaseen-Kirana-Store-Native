@@ -1,5 +1,17 @@
 # Yaseen Kirana Store Native — Project Handover
 
+## Latest UI continuation — 2026-12-23
+- Android release run #1206 (51337947063) completed successfully for Cashbook import fix commit 5f84c1519de88fd76da34abc0330f756c1406e56. Customer and Admin release variants compiled; signed APKs passed signature/package/version/Firebase verification; artifact upload and public APK publishing passed.
+- Admin Cashbook visual-only commit: 7fccb262b6cdc9fb2fc7618df0fb0d0286f53afe — adds a visible loading indicator, an in-context retry card for load failures, and a designed empty state. Cashbook calculations, entries, void/audit behavior, and API calls are unchanged.
+- Admin Delivery/Pickup Slots visual-only commit: 0e89f11d9d58ef7853300dbf1f2429726f863bac — adds an in-context retry card for load failures and a designed empty state. Slot creation, activation, capacity, schedule validation, and API calls are unchanged.
+- Native release workflow #1208 (51340546514) was triggered by the latest Admin UI commit and is pending at the time of this note. Do not call these two latest UI changes build-verified until #1208 completes successfully.
+- Both changes are on main; no new branch. No Supabase schema, auth, payment, inventory, order, billing, or business rules were changed.
+- Physical device QA remains separate; no device screenshots or live interaction test are claimed.
+
+## Continuation rules
+- Continue only on main. Inspect latest source and current workflow before every new batch.
+- Keep changes presentation-only unless the user explicitly approves business-logic or backend changes.
+- Reuse existing shared Compose theme/surface/motion helpers; do not duplicate components or reintroduce JARVIS/voice assistant.
 
 ## 2026-12-22 — Admin dashboard UI polish continuation
 - Latest visual-only source commit: `65bdd20706d7f0ce97ebe96268c6354f99c8a767` — Admin dashboard overview card and metric/shortcut cards now use Compose `animateContentSize()`; the six order-status counts use the existing `AnimatedContent` API for value transitions.
