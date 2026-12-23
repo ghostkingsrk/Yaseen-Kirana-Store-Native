@@ -701,3 +701,6 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - No dashboard metrics, order filters, stock thresholds, billing, reports, APIs, database, authentication or payment logic were changed. No new dashboard cards or duplicate features were added.
 - Native Android Release workflow #51289735746 was triggered for the source commit and was queued when this handover was written. Check its final result and published APK artifacts before calling the build passed.
 - Physical-device keyboard/focus and touch QA remain pending; CI does not replace phone verification.
+
+- Follow-up source commit: `005d9ba9ecec6ee68b3061238ab5625ca5ab8b75` extends the same focus treatment to every existing Dashboard Quick Access feature tile. The search/filter, feature destinations, and Inventory/Counter refresh behavior are unchanged.
+- The earlier release run for the first Dashboard focus commit was superseded/cancelled by the follow-up source update. The final handover commit below triggers the release workflow for the combined source state; verify that run's result.
