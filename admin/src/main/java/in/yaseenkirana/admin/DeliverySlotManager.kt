@@ -123,8 +123,23 @@ fun DeliverySlotManager(api: StoreApi, session: StoreSession, onMessage: (String
                 TextButton(onClick = { loadSlots() }, enabled = !loading) { Text("Refresh") }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-            if (!loading && slots.isEmpty() && error.isBlank()) Text("Abhi upcoming slots nahi hain.", style = MaterialTheme.typography.bodySmall)
+            if (error.isNotBlank()) {
+                StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Slots load nahi hue", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                        Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        OutlinedButton(onClick = { loadSlots() }, enabled = !loading) { Text("Retry") }
+                    }
+                }
+            }
+            if (!loading && slots.isEmpty() && error.isBlank()) {
+                StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("No upcoming slots", fontWeight = FontWeight.SemiBold)
+                        Text("Customer booking ke liye naya delivery ya pickup slot add karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+            }
             slots.forEach { slot ->
                 StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
