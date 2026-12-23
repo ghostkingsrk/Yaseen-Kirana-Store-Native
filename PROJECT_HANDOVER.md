@@ -704,3 +704,10 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 
 - Follow-up source commit: `005d9ba9ecec6ee68b3061238ab5625ca5ab8b75` extends the same focus treatment to every existing Dashboard Quick Access feature tile. The search/filter, feature destinations, and Inventory/Counter refresh behavior are unchanged.
 - The earlier release run for the first Dashboard focus commit was superseded/cancelled by the follow-up source update. The final handover commit below triggers the release workflow for the combined source state; verify that run's result.
+
+
+## 2026-12-23 — Customer product-card focus polish
+- Customer APK source commit: `912d8a6cb48bc4b5e65b9eecd035a911384f9cf4` on the existing `main` branch.
+- Added a restrained gold focus outline to existing product cards when keyboard/accessibility focus is within their controls. The normal outline remains unchanged when not focused.
+- Existing product detail, wishlist, pack/weight selection, stock-alert, cart quantity and add-to-cart actions are unchanged. No new controls, features, APIs, or business logic were added.
+- Native release workflow for the final source + handover state must be checked before distributing APKs. Physical keyboard/accessibility focus and touch QA remain pending.
