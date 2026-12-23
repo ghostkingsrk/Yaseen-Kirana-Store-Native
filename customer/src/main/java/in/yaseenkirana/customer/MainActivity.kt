@@ -2040,20 +2040,30 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 item { AnimatedContent(targetState = info, transitionSpec = { (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(220))) togetherWith fadeOut(animationSpec = tween(120)) }, label = "customer-feedback-message-secondary") { feedback -> Text(feedback, style = MaterialTheme.typography.bodySmall) } }
                 if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if (catalogError && !loading) item {
-                    OutlinedButton(onClick = { catalogRetry++ }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Connection retry karein")
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Store catalogue load nahi hua", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                            Text("Internet check karke products dobara load karein. Cart ya order data is message se affect nahi hota.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            OutlinedButton(onClick = { catalogRetry++ }, modifier = Modifier.fillMaxWidth()) { Text("Retry catalogue") }
+                        }
                     }
                 }
                 if (pricingLoadError && !loading) item {
-                    Text("Kuch products ke pack/weight rates load nahi ho paye. Price confirm karne ke liye dobara load karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { pricingRetry++ }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Retry product prices")
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Pack / weight rates load nahi hue", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                            Text("Price confirm karne se pehle rates dobara load karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            OutlinedButton(onClick = { pricingRetry++ }, modifier = Modifier.fillMaxWidth()) { Text("Retry product prices") }
+                        }
                     }
                 }
                 if (reviewsLoadError && !loading) item {
-                    Text("Product reviews abhi load nahi ho paye. Dobara koshish karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { reviewsRetry++ }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Retry product reviews")
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Product reviews load nahi hue", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                            Text("Reviews dobara load karne ki koshish karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            OutlinedButton(onClick = { reviewsRetry++ }, modifier = Modifier.fillMaxWidth()) { Text("Retry product reviews") }
+                        }
                     }
                 }
                 if (banners.isNotEmpty()) item {
@@ -2471,7 +2481,15 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         }
                     }
                 }
-                if (!loading && filtered.isEmpty()) item { Text("Koi product nahi mila. Search badal kar dekhein.") }
+                if (!loading && filtered.isEmpty()) item {
+                    StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            Text(if (products.isEmpty()) "Abhi products available nahi hain" else "Koi product nahi mila", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            Text(if (products.isEmpty()) "Store catalogue update hone par products yahan dikhne lagenge." else "Search ya filters badal kar dobara dekhein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+                            if (brandFilter.isNotBlank() || budgetLimit > 0.0 || searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = ""; brandFilter = ""; budgetLimit = 0.0; customBudgetInput = "" }) { Text("Search aur filters clear karein") }
+                        }
+                    }
+                }
                 item {
                     if (siteThemeLoaded && siteTheme.optBoolean("homeIntroEnabled", false)) {
                         StorePremiumSurface(
