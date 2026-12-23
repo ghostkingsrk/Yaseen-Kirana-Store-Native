@@ -830,3 +830,12 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Existing retry triggers, catalogue/search/filter logic, prices, reviews, cart and order behavior remain unchanged. Visual state only; no API, database, auth, payment, stock or billing changes.
 - Release workflow for Batch 1 commit must be checked before calling this batch build-verified. Device UI/interaction QA remains outstanding.
 - 5-step plan status: Step 1 in progress. This is a batch plan, not a guaranteed 100% production-readiness claim; regressions may require extra fix rounds and real-device QA remains separate.
+
+
+## Admin APK UI Step 3 bulk — 2026-12-23
+- Admin Orders: polished empty state distinguishes no incoming orders from no filter matches; offers clear search/status/payment filters without changing order data/actions.
+- Admin Products: polished empty catalogue/no matching search results card with clear-search shortcut; existing search logic and product management preserved.
+- Admin Complaints: premium empty-state card explaining where customer submissions and resolution actions appear.
+- Commits: `076400b48a5b065c3451c5d73e364c0c78150092`, `c7f3cf50471fcc4aa66ed1b408335d0981326cba` (and small safe compile dependency adjustment `e70039030d0ed1cda186370af9ca1e117be96ad2`).
+- Customer Step 2 latest commit `e70039030d0ed1cda186370af9ca1e117be96ad2` release #1216 (run `51355813756`) passed; prior #1215 failed, but newer #1216 passed.
+- Admin Step 3 changes are committed on `main`; release build verification pending. UI-only, no stock/order/financial API behavior intentionally changed.
