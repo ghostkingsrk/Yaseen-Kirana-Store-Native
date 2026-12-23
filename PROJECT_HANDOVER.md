@@ -780,3 +780,12 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Customer product catalogue cards already use `.animateItem()`; do not duplicate. Customer brand/budget chips and Admin status/tab chips are selection controls rather than content cards, so no extra card animation was added. Admin `SimpleAdminList` remains an unused helper with no call sites; do not refactor/delete it without a separate cleanup pass.
 - Native Release #1196 for Customer commit `d0e3d2999361f4f32d1ac3dd44fbde0ccc2e1f57` completed successfully. Release #1201 for Customer commit `6e87e032bb9d1c1f9d16f7a5b9b17e0453cd8fd4` was in progress; #1202 for Admin commit `854edc2252b6abb3ef9e9066a032f94cd8ec4023` was pending. Final Admin commit `b6c76f7fe7602e7e683a2a3fd6ae00fb44abf97e` was pushed after #1202 and requires its own/latest-head workflow confirmation. Re-check Actions; do not mark final head build-verified prematurely.
 - No database, authentication, payment, stock, billing, API or business-logic changes. No physical-device testing claimed.
+
+
+## 2026-12-23 — Admin Cashbook and Delivery Slot UI batch
+
+- Admin Cashbook source commit `0fb8a4bedc86bf785687433f5e6fb74c61ec3e64`: the income summary now reuses the shared `StorePremiumSurface` instead of a one-off ElevatedCard, and cashbook entry cards animate their placement/content size using stable entry IDs already present. Amount calculations, entry creation, void/audit behavior and date loading are unchanged.
+- Admin Delivery Slot Manager source commit `3ee5438e93ad017294abbad1599a73a56b51e13b`: upcoming delivery/pickup slots now render in consistent shared premium cards with animated content-size changes and clearer active/inactive status color. Slot validation, capacity, enable/disable actions, API calls and booking rules are unchanged.
+- Both changes are UI-only. No database, authentication, payment, stock, billing, API or business logic was changed. No physical-device test is claimed.
+- Latest source head after these changes: `3ee5438e93ad017294abbad1599a73a56b51e13b`. Verify the Native Android Release workflow for this head before distributing these exact changes; Build #1203 success covers the previous Admin/Customer motion batch, not these two follow-up commits.
+- Build #1203 (run `51334412593`) succeeded: Customer/Admin release variants compiled; signing, package/version/Firebase verification, artifact upload and public download publishing all completed. Artifact: `yaseen-kirana-store-signed-apks` (47,670,214 bytes; expires 2027-03-23).
