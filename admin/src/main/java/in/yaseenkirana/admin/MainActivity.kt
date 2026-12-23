@@ -1148,8 +1148,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        productSearch.isBlank() || productSearch.trim().split(Regex("[\\s,;]+")).filter { it.isNotBlank() }.any { term ->
         listOf(p.optString("name_en"), p.optString("name_hi"), p.optString("sku"), p.optString("search_keywords")).any { field -> field.contains(term, true) }
        }
-      }) { p ->
-       StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape=RoundedCornerShape(20.dp)) {
+      }, key = { it.optString("id") }) { p ->
+       StorePremiumSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape=RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
          Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(12.dp), verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
           if (p.optString("image_url").isNotBlank() && p.optString("image_url") != "null") {
