@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -131,8 +132,8 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
                         Text(money.format(opening), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                 }
-                ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(12.dp)) {
+                StorePremiumSurface(Modifier.weight(1f).animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(12.dp).animateContentSize()) {
                         Text("Total income", style = MaterialTheme.typography.labelMedium)
                         AnimatedContent(targetState=totalIncome,label="cashbook-total-income"){amount->Text(money.format(amount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)}
                         AnimatedContent(targetState=totalExpenses,label="cashbook-total-expenses"){amount->Text("Total kharcha: " + money.format(amount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)}
@@ -240,8 +241,8 @@ fun CashbookScreen(api: StoreApi, session: StoreSession, onMessage: (String) -> 
         }
         if (entries.isEmpty()) item { Text("Is date par abhi koi expense entry nahi hai.", color = MaterialTheme.colorScheme.secondary) }
         items(entries, key = { it.optString("id") }) { entry ->
-            StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            StorePremiumSurface(Modifier.fillMaxWidth().animateItem().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp).animateContentSize(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(entry.optString("category"), fontWeight = FontWeight.SemiBold)
                         Text(entry.optString("description"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
