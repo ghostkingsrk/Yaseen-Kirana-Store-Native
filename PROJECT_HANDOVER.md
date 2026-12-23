@@ -693,3 +693,11 @@ Read this `PROJECT_HANDOVER.md` first, then inspect the latest HEAD, changed fil
 - Removed the duplicate Home feed shortcut cards for Wishlist and Monthly Ration; the original header actions, bottom navigation and feature screens remain the entry points. No new feature screen or business logic was added.
 - Native Android Release workflow #51246914978 passed for `3217e975197c4f64b52ea2814afdfe7acc826339`: Customer and Admin release variants compiled; signed APKs built; package IDs, version, Firebase service and APK signatures verified; artifact uploaded and public downloads published.
 - Physical-device screenshot, font-scale, rotation and interaction QA are still pending. CI success is not a substitute for phone verification.
+
+
+## 2026-12-23 — Admin Dashboard keyboard focus polish
+- Native Admin source commit: `457f40f697bd12383a2e68ccde378a0ccd1c9ce1` on the existing `main` branch.
+- Added a reusable focus-visible treatment to the eight existing Dashboard action/stat cards (Total Orders, Products, Pending Orders, Complaints, Categories, Low Stock, Offline Billing and Sales Report). Keyboard focus now receives a restrained gold outline while pointer/touch behavior and existing click destinations remain unchanged.
+- No dashboard metrics, order filters, stock thresholds, billing, reports, APIs, database, authentication or payment logic were changed. No new dashboard cards or duplicate features were added.
+- Native Android Release workflow #51289735746 was triggered for the source commit and was queued when this handover was written. Check its final result and published APK artifacts before calling the build passed.
+- Physical-device keyboard/focus and touch QA remain pending; CI does not replace phone verification.
