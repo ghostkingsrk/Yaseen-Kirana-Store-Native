@@ -1226,7 +1226,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
 
     Scaffold(
         topBar = {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6F8F3)))).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f), RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))) {
                 Text(
                     "Yaseen Kirana Store",
                     modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp),
@@ -1295,7 +1295,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), tonalElevation = 8.dp) {
+            NavigationBar(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)), containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f), tonalElevation = 10.dp) {
                 listOf("Home", "Categories", "My Orders", "Cart", "Mera Khata").forEachIndexed { index, label ->
                     val targetTab = if (index == 4) 6 else index
                     NavigationBarItem(
