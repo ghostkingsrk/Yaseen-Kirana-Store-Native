@@ -2872,24 +2872,34 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             Text(" Available time slots load ho rahe hain…", style = MaterialTheme.typography.bodySmall)
                         }
                     } else if (slotError.isNotBlank()) {
-                        Text(slotError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = {
-                            scope.launch {
-                                slotLoading = true
-                                slotError = ""
-                                try {
-                                    val result = withContext(Dispatchers.IO) { api.availableSlots(orderType) }
-                                    slotAvailability = result
-                                    if (selectedDeliverySlotId !in result.slots.map { it.id }) selectedDeliverySlotId = null
-                                } catch (e: Exception) { slotError = e.message ?: "Slots load nahi hue." }
-                                finally { slotLoading = false }
+                        StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Time slots load nahi hue", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                                Text(slotError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        slotLoading = true
+                                        slotError = ""
+                                        try {
+                                            val result = withContext(Dispatchers.IO) { api.availableSlots(orderType) }
+                                            slotAvailability = result
+                                            if (selectedDeliverySlotId !in result.slots.map { it.id }) selectedDeliverySlotId = null
+                                        } catch (e: Exception) { slotError = e.message ?: "Slots load nahi hue." }
+                                        finally { slotLoading = false }
+                                    }
+                                }, enabled = !slotLoading, modifier = Modifier.fillMaxWidth()) { Text(if (slotLoading) "Loading…" else "Retry time slots") }
                             }
-                        }) { Text("Retry time slots") }
+                        }
                     } else if (deliverySlotEnabled) {
                         Text("Choose " + (if (orderType == "pickup") "pickup" else "delivery") + " time slot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         val slots = slotAvailability?.slots.orEmpty()
                         if (slots.isEmpty()) {
-                            Text("Abhi koi time slot available nahi hai. Baad mein try karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            StorePremiumSurface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Abhi koi time slot available nahi", fontWeight = FontWeight.SemiBold)
+                                    Text("Store se slots add/enable hone ke baad yahan booking option dikhega. Baad mein dobara check karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
                         } else {
                             slots.forEach { slot ->
                                 FilterChip(
