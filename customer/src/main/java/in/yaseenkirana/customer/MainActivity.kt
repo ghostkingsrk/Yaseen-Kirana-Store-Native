@@ -2486,7 +2486,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                             Text(if (products.isEmpty()) "Abhi products available nahi hain" else "Koi product nahi mila", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                             Text(if (products.isEmpty()) "Store catalogue update hone par products yahan dikhne lagenge." else "Search ya filters badal kar dobara dekhein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
-                            if (brandFilter.isNotBlank() || budgetLimit > 0.0 || searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = ""; brandFilter = ""; budgetLimit = 0.0; customBudgetInput = "" }) { Text("Search aur filters clear karein") }
+                            if (brandFilter.isNotBlank() || budgetLimit > 0.0 || query.isNotBlank()) TextButton(onClick = { query = ""; brandFilter = ""; budgetLimit = 0.0; customBudgetInput = "" }) { Text("Search aur filters clear karein") }
                         }
                     }
                 }
