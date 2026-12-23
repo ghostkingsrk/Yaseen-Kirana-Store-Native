@@ -1,5 +1,13 @@
 # Yaseen Kirana Store Native — Project Handover
 
+## Latest UI bulk progress — 2026-12-23 (follow-up)
+- Release #1207 (run 51340537256) passed for Cashbook loading/error/retry/empty-state UI.
+- Release #1208 (run 51340546514) passed for Delivery/Pickup Slot retry and empty-state UI.
+- Supplier Khata / Original Bill screen: commits 2c9a47321dccd0370fdbd97bd55162b937dbad25 and 7de7a39f1c03cb8a498261834a09b16ee5374b21 add in-place refresh/retry after load errors and polished empty supplier / no-bill archive cards. Latest source needs Release CI; run #1210 (51342476641) was superseded/cancelled by newer main commit.
+- Customer Checkout delivery/pickup slot UI: commit 0d276d7041b84f3bd5cc409dcc8c37d90f10ac5f upgrades slot-load error and no-slots states into premium cards with clear retry/next-step messaging; same API call and slot selection behavior, presentation only. Latest run #1211 (51342557652) is pending.
+- Honest progress estimate: about 70% of the broad UI/engineering polish target is implemented; roughly 30% remains in screen-by-screen finish, cross-platform consistency, final audit and regression. This percentage excludes physical device and live production QA. Production readiness is lower until user tests checkout/order/payment, notification/FCM, Admin flows and visual layouts on devices/browser.
+- No backend/schema/auth/payment/stock/order/business logic changed. Continue only on main; reuse shared Compose surfaces/motion helpers; no duplicate features and no JARVIS/voice assistant.
+
 ## Latest verified UI bulk progress — 2026-12-23
 - Release #1207 (run 51340537256) passed after the Cashbook loading/error/empty-state polish commit 7fccb262b6cdc9fb2fc7618df0fb0d0286f53afe.
 - Release #1208 (run 51340546514) passed after Delivery/Pickup Slots retry and empty-state polish commit 0e89f11d9d58ef7853300dbf1f2429726f863bac.
