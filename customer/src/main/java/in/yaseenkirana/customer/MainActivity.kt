@@ -1436,7 +1436,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     val receiptUrl = if (row.isNull("receipt_url")) "" else row.optString("receipt_url").trim()
                                     val receiptPath = if (row.isNull("receipt_storage_path")) "" else row.optString("receipt_storage_path").trim()
                                     if (receiptUrl.isNotBlank() && receiptUrl != "null" && receiptPath.isNotBlank() && receiptPath != "null") {
-                                        Text("Aapki receipt 30 din tak available rahegi.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Text("Receipt • 30 din tak available", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer) }
                                         TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(receiptUrl))) }.onFailure { khataMessage = "Receipt open nahi hui." } }) { Text("Receipt dekhein") }
                                     } else if (row.optString("receipt_deleted_at").isNotBlank()) {
                                         Text("Receipt photo deleted by Shopkeeper · " + row.optString("receipt_deleted_at").take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
