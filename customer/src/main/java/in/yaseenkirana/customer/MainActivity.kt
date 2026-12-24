@@ -1436,6 +1436,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     if (row.optString("receipt_url").isNotBlank()) {
                                         Text("Aapki receipt 30 din tak available rahegi.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                                         TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(row.optString("receipt_url")))) }.onFailure { khataMessage = "Receipt open nahi hui." } }) { Text("Receipt dekhein") }
+                                    } else if (row.optString("receipt_deleted_at").isNotBlank()) {
+                                        Text("Receipt photo deleted by Shopkeeper · " + row.optString("receipt_deleted_at").take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                                     }
                                 }
                                 Text((if (row.optString("entry_type") == "debit") "+" else "−") + "₹" + "%.2f".format(Locale.US, row.optDouble("amount")), fontWeight = FontWeight.Bold, color = if (row.optString("entry_type") == "debit") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
