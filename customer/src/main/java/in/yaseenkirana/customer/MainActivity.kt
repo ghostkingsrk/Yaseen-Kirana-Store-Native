@@ -784,6 +784,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val cartCount = cart.values.sum()
     val cartTotal = cartLines.sumOf { cartLineTotal(it) }
     val claimedOffer = offers.firstOrNull { it.id == claimedOfferId }
+    val claimedOfferProduct = claimedOffer?.rewardProductId?.let { rewardId -> products.firstOrNull { it.id == rewardId } }
     val payableCartTotal = cartTotal + (claimedOffer?.rewardPrice ?: 0.0)
     val shopSettings = storeSettings.optJSONObject("shop") ?: JSONObject()
     val deliverySettings = storeSettings.optJSONObject("delivery") ?: JSONObject()
@@ -1590,7 +1591,28 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                 }
                 if (cartLines.isNotEmpty()) {
-                    if (claimedOffer != null) item { Text("Claimed offer: ${claimedOffer.title} • Reward price ${money.format(claimedOffer.rewardPrice)}", color = MaterialTheme.colorScheme.primary) }
+                    if (claimedOffer != null && claimedOfferProduct != null) item {
+                        StorePremiumSurface(Modifier.fillMaxWidth().animateItem(), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("🎁 CLAIMED OFFER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
+                                    Surface(color = Color(0xFFE3F5E8), shape = RoundedCornerShape(50.dp)) {
+                                        Text("OFFER ITEM", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Color(0xFF176B3A), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Text(if (claimedOfferProduct.nameHi.isNotBlank()) claimedOfferProduct.nameHi else claimedOfferProduct.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(claimedOffer.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text(if (claimedOffer.rewardPrice <= 0.0) "Offer price: FREE" else "Offer price: ${money.format(claimedOffer.rewardPrice)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                                    if (claimedOffer.rewardPrice < claimedOfferProduct.price) Text("Regular ${money.format(claimedOfferProduct.price)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("This claimed offer item is included in your order total.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+                    if (claimedOffer != null && claimedOfferProduct == null) item {
+                        Text("🎁 Claimed offer: ${claimedOffer.title} • Offer price ${money.format(claimedOffer.rewardPrice)} (product details loading/unavailable)", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                    }
                     item {
                         StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -3021,7 +3043,16 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("Order summary", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
-                                Text("${cartLines.size} product line(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
+                                Text("${cartLines.size} product line(s)${if (claimedOffer != null && claimedOfferProduct != null) " + 1 offer item" else ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
+                            }
+                            if (claimedOffer != null && claimedOfferProduct != null) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("🎁 ${if (claimedOfferProduct.nameHi.isNotBlank()) claimedOfferProduct.nameHi else claimedOfferProduct.nameEn}", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                                        Text("CLAIMED OFFER • ${claimedOffer.title}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(if (claimedOffer.rewardPrice <= 0.0) "FREE" else money.format(claimedOffer.rewardPrice), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                                }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Items total", color = MaterialTheme.colorScheme.onPrimaryContainer)
