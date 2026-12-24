@@ -175,6 +175,8 @@ class StoreApi {
   val body=JSONObject(payload.toString()).put("action",action)
   return JSONObject(call("functions/v1/customer-khata",session?.accessToken,"POST",body.toString()))
  }
+ fun sendKhataReminder(customerId:String,session:StoreSession):JSONObject =
+  JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","khata-reminder").put("customer_id",customerId).toString()))
  fun adminUpdatePaymentStatus(id:String,status:String,session:StoreSession):JSONObject {
   require(id.isNotBlank()) { "Order ID missing hai. Payment status update nahi ho sakta." }
   require(status in setOf("paid","pending")) { "Invalid payment status." }
