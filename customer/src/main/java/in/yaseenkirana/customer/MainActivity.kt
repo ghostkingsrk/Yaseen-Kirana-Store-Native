@@ -1433,7 +1433,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(row.optString("description", "Khata entry"), fontWeight = FontWeight.SemiBold)
                                     Text(row.optString("created_at").take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                    val receiptUrl = if (row.isNull("receipt_url")) "" else row.optString("receipt_url").trim()\n                                    val receiptPath = if (row.isNull("receipt_storage_path")) "" else row.optString("receipt_storage_path").trim()\n                                    if (receiptUrl.isNotBlank() && receiptUrl != "null" && receiptPath.isNotBlank() && receiptPath != "null") {
+                                    val receiptUrl = if (row.isNull("receipt_url")) "" else row.optString("receipt_url").trim()
+                                    val receiptPath = if (row.isNull("receipt_storage_path")) "" else row.optString("receipt_storage_path").trim()
+                                    if (receiptUrl.isNotBlank() && receiptUrl != "null" && receiptPath.isNotBlank() && receiptPath != "null") {
                                         Text("Aapki receipt 30 din tak available rahegi.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                                         TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(receiptUrl))) }.onFailure { khataMessage = "Receipt open nahi hui." } }) { Text("Receipt dekhein") }
                                     } else if (row.optString("receipt_deleted_at").isNotBlank()) {
