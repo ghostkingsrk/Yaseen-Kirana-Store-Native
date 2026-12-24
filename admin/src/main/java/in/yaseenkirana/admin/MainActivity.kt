@@ -1040,9 +1040,61 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Button(enabled=khataManualName.trim().length>=2&&khataManualMobile.length==10&&(khataManualAmount.toDoubleOrNull()?:0.0)>0.0&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val clientRequestId=java.util.UUID.randomUUID().toString();withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",khataManualName.trim()).put("p_customer_mobile",khataManualMobile).put("p_entry_type",khataManualType).put("p_amount",khataManualAmount.toDouble()).put("p_description",khataManualDescription.ifBlank{"Shopkeeper entry"}))};val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull();khataAdminMessage="Manual Khata entry save ho gayi."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.");khataManualAmount="";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Khata entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Khata Entry")}
        }}
       }
+      item{
+       val nameAccounts=khataAdminData.optJSONArray("name_accounts")?:JSONArray()
+       val selectedNameAccount=(0 until nameAccounts.length()).mapNotNull{nameAccounts.optJSONObject(it)}.firstOrNull{it.optString("id")==khataNameAccountSelectedId}
+       StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+        Text("Name-only Khata · Mobile number nahi hai",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        Text("Bina mobile phone wale customer ka account sirf naam se banayein. Har account ka alag ID rahega; same naam hone par bhi hisaab mix nahi hoga.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        OutlinedTextField(khataNameAccountName,{khataNameAccountName=it.take(120)},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
+        Button(enabled=khataNameAccountName.trim().length>=2&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-create-name-account",JSONObject().put("customer_name",khataNameAccountName.trim()),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only Khata create nahi hua."));khataNameAccountSelectedId=result.optJSONObject("account")?.optString("id").orEmpty();khataNameAccountName="";khataAdminMessage="Name-only Khata create ho gaya.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Name-only Khata create nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("＋ Create Name-only Khata")}
+        Text("Existing Name-only Accounts",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
+        if(nameAccounts.length()==0)Text("Abhi koi name-only account nahi hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        for(i in 0 until nameAccounts.length()){
+         val account=nameAccounts.optJSONObject(i)?:continue
+         val accountId=account.optString("id")
+         val balance=khataAdminBalances.firstOrNull{it.optString("manual_account_id")==accountId}?.optDouble("balance",0.0)?:0.0
+         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if(khataNameAccountSelectedId==accountId)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.4f)).clickable{khataNameAccountSelectedId=accountId}.padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+          Column(Modifier.weight(1f)){Text(account.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text("No mobile · #"+accountId.take(8)+" · Baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+          Text(if(khataNameAccountSelectedId==accountId)"Selected" else "Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+         }
+        }
+        if(selectedNameAccount!=null){
+         Text("Entry for "+selectedNameAccount.optString("customer_name"),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
+         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=khataNameEntryType=="debit",onClick={khataNameEntryType="debit"},label={Text("Udhaar +")});FilterChip(selected=khataNameEntryType=="payment",onClick={khataNameEntryType="payment"},label={Text("Jama −")})}
+         OutlinedTextField(khataNameEntryAmount,{khataNameEntryAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+         OutlinedTextField(khataNameEntryDescription,{khataNameEntryDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Details")},singleLine=true)
+         Button(enabled=(khataNameEntryAmount.toDoubleOrNull()?:0.0)>0.0&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val requestId=java.util.UUID.randomUUID().toString();val result=withContext(Dispatchers.IO){api.customerKhata("admin-add-name-entry",JSONObject().put("account_id",khataNameAccountSelectedId).put("client_request_id",requestId).put("entry_type",khataNameEntryType).put("amount",khataNameEntryAmount.toDouble()).put("description",khataNameEntryDescription.ifBlank{"Shopkeeper entry"}),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only entry save nahi hui."));khataNameEntryAmount="";khataAdminMessage="Name-only Khata entry save ho gayi.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Name-only entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Name-only Khata Entry")}
+        }
+       }}
+      }
+      item{Text("Khata Receipt Photos",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Har Udhaar/Jama entry ki photo attach karein. Receipt private rahegi aur upload ke 30 din baad permanently delete hogi. Delete photo se ledger/balance safe rahega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+      val khataReceiptRows=(0 until (khataAdminData.optJSONArray("ledger_entries")?.length()?:0)).mapNotNull{khataAdminData.optJSONArray("ledger_entries")?.optJSONObject(it)}
+      items(khataReceiptRows,key={it.optString("id")}){row->
+       val entryId=row.optString("id")
+       val hasReceipt=row.optString("receipt_storage_path").isNotBlank()
+       var confirmDeleteReceipt by remember(entryId){mutableStateOf(false)}
+       StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Text(row.optString("customer_name")+" · ₹"+String.format(Locale.US,"%.2f",row.optDouble("amount")),fontWeight=FontWeight.Bold)
+        Text((if(row.optString("manual_account_id").isNotBlank())"Name-only account" else "Mobile: "+row.optString("customer_mobile"))+" · "+(if(row.optString("entry_type")=="debit")"Udhaar" else "Jama")+" · "+row.optString("created_at").take(16).replace("T"," "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        Text(if(hasReceipt)"Receipt expires: "+row.optString("receipt_expires_at").take(16).replace("T"," ") else "No receipt attached",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+         if(hasReceipt)TextButton(enabled=!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-view-receipt",JSONObject().put("entry_id",entryId),ss)};val url=result.optString("receipt_url");if(url.isBlank())throw IOException(result.optString("error","Receipt open nahi hui."));context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}catch(e:Exception){khataAdminMessage=e.message?: "Receipt open nahi hui."}}}){Text("View")}
+         TextButton(enabled=!khataAdminLoading,onClick={khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch("image/*")}){Text(if(hasReceipt)"Replace Photo" else "Attach Photo")}
+         if(hasReceipt)TextButton(enabled=!khataAdminLoading,onClick={confirmDeleteReceipt=true}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}
+        }
+       }}
+       if(confirmDeleteReceipt)androidx.compose.material3.AlertDialog(
+        onDismissRequest={confirmDeleteReceipt=false},
+        title={Text("Delete receipt photo?")},
+        text={Text("Sirf photo permanently delete hogi. Ledger entry aur balance safe rahenge.")},
+        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));khataAdminMessage="Receipt photo delete ho gayi; Khata entry safe hai.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
+        dismissButton={TextButton(onClick={confirmDeleteReceipt=false}){Text("Cancel")}}
+       )
+      }
       item{Text("Outstanding Customer Ledger",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
-      items(khataAdminBalances,key={it.optString("customer_mobile")}){balance->
-       StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(balance.optString("customer_name"),fontWeight=FontWeight.Bold);Text(balance.optString("customer_mobile"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Text("₹"+String.format(Locale.US,"%.2f",balance.optDouble("balance")),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.error)}}
+      items(khataAdminBalances,key={if(it.optString("account_type")=="name_only")it.optString("manual_account_id") else it.optString("customer_mobile")}){balance->
+       StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(balance.optString("customer_name"),fontWeight=FontWeight.Bold);Text(if(balance.optString("account_type")=="name_only")"No mobile · Name-only account" else balance.optString("customer_mobile"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Text("₹"+String.format(Locale.US,"%.2f",balance.optDouble("balance")),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.error)}}
       }
       item{Text(khataAdminMessage,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
      }
