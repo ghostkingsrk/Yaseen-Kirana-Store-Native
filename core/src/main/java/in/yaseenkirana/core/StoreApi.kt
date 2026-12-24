@@ -107,6 +107,8 @@ class StoreApi {
   JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","feedback-reply").put("feedback_id",feedbackId).toString()))
  fun sendKhataEntryNotification(clientRequestId:String,session:StoreSession):JSONObject =
   JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","khata-entry").put("client_request_id",clientRequestId).toString()))
+ fun sendKhataReceiptDeletedNotification(entryId:String,session:StoreSession):JSONObject =
+  JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","khata-receipt-deleted").put("entry_id",entryId).toString()))
  fun signIn(email:String,password:String):StoreSession {
   val o=JSONObject(call("auth/v1/token?grant_type=password",method="POST",body=JSONObject().put("email",email).put("password",password).toString()))
   return StoreSession(o.getString("access_token"),o.optString("refresh_token"),o.getJSONObject("user").getString("id"))
