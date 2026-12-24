@@ -1115,12 +1115,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       val khataReceiptRows=(0 until (khataState.khataAdminData.optJSONArray("ledger_entries")?.length()?:0)).mapNotNull{khataState.khataAdminData.optJSONArray("ledger_entries")?.optJSONObject(it)}
       items(khataReceiptRows,key={it.optString("id")}){row->
        val entryId=row.optString("id")
-       val hasReceipt=row.optString("receipt_storage_path").isNotBlank()
+       val hasReceipt=row.optString("receipt_storage_path").isNotBlank()&&runCatching{java.time.Instant.parse(row.optString("receipt_expires_at")).isAfter(java.time.Instant.now())}.getOrDefault(false)
        var confirmDeleteReceipt by remember(entryId){mutableStateOf(false)}
        StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(row.optString("customer_name")+" · ₹"+String.format(Locale.US,"%.2f",row.optDouble("amount")),fontWeight=FontWeight.Bold)
         Text((if(row.optString("manual_account_id").isNotBlank())"Name-only account" else "Mobile: "+row.optString("customer_mobile"))+" · "+(if(row.optString("entry_type")=="debit")"Udhaar" else "Jama")+" · "+row.optString("created_at").take(16).replace("T"," "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-        Text(if(hasReceipt)"Receipt expires: "+row.optString("receipt_expires_at").take(16).replace("T"," ") else "No receipt attached",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
+        Text(if(hasReceipt)"Receipt expires: "+row.optString("receipt_expires_at").take(16).replace("T"," ") else if(row.optString("receipt_deleted_at").isNotBlank())"Deleted by Shopkeeper: "+row.optString("receipt_deleted_at").take(16).replace("T"," ") else "No receipt attached",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
          if(hasReceipt)TextButton(enabled=!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-view-receipt",JSONObject().put("entry_id",entryId),ss)};val url=result.optString("receipt_url");if(url.isBlank())throw IOException(result.optString("error","Receipt open nahi hui."));context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt open nahi hui."}}}){Text("View")}
          TextButton(enabled=!khataState.khataAdminLoading,onClick={khataState.khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch("image/*")}){Text(if(hasReceipt)"Replace Photo" else "Attach Photo")}
@@ -1130,8 +1130,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        if(confirmDeleteReceipt)androidx.compose.material3.AlertDialog(
         onDismissRequest={confirmDeleteReceipt=false},
         title={Text("Delete receipt photo?")},
-        text={Text("Sirf photo permanently delete hogi. Ledger entry aur balance safe rahenge.")},
-        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));khataState.khataAdminMessage="Receipt photo delete ho gayi; Khata entry safe hai.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
+        text={Text("Sirf is entry ki photo delete hogi. Customer history mein deletion status rahega; amount aur balance unchanged rahenge.")},
+        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));val push=runCatching{withContext(Dispatchers.IO){api.sendKhataReceiptDeletedNotification(entryId,ss)}}.getOrNull();khataState.khataAdminMessage=if((push?.optInt("sent")?:0)>0)"Receipt photo delete ho gayi; customer ko notification bhej di." else "Receipt photo delete ho gayi; customer history mein status save hai, push deliver nahi hui ya device linked nahi hai.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
         dismissButton={TextButton(onClick={confirmDeleteReceipt=false}){Text("Cancel")}}
        )
       }
