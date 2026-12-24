@@ -1115,7 +1115,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       val khataReceiptRows=(0 until (khataState.khataAdminData.optJSONArray("ledger_entries")?.length()?:0)).mapNotNull{khataState.khataAdminData.optJSONArray("ledger_entries")?.optJSONObject(it)}
       items(khataReceiptRows,key={it.optString("id")}){row->
        val entryId=row.optString("id")
-       val hasReceipt=row.optString("receipt_storage_path").isNotBlank()&&runCatching{java.time.Instant.parse(row.optString("receipt_expires_at")).isAfter(java.time.Instant.now())}.getOrDefault(false)
+       val receiptPath=if(row.isNull("receipt_storage_path"))"" else row.optString("receipt_storage_path").trim();val hasReceipt=receiptPath.isNotBlank()&&receiptPath!="null"
        var confirmDeleteReceipt by remember(entryId){mutableStateOf(false)}
        StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(row.optString("customer_name")+" · ₹"+String.format(Locale.US,"%.2f",row.optDouble("amount")),fontWeight=FontWeight.Bold)
