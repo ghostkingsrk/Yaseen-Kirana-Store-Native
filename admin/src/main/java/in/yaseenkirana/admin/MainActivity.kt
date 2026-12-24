@@ -1098,7 +1098,27 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         if(customerBalance>0.0){
          Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
           Button(enabled=reminderOn,onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+reminderPhone+"?text="+Uri.encode(reminderText))))}.onFailure{khataState.khataAdminMessage=it.message?: "WhatsApp open nahi hua."}} ,modifier=Modifier.weight(1f)){Text("WhatsApp Reminder")}
-          OutlinedButton(enabled=reminderOn&&!reminderSentToday&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.sendKhataReminder(customerId,ss)};val sent=result.optInt("sent",0);val failed=result.optInt("failed",0);khataState.khataAdminMessage=if(sent>0)"Customer APK par reminder notification bhej diya. ($sent device)"+if(failed>0," · $failed failed","") else result.optString("message").ifBlank{"Customer APK ka active notification device nahi mila. Reminder send nahi hua."};if(sent>0)khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "App reminder send nahi hua."}}},modifier=Modifier.weight(1f)){Text(if(reminderSentToday)"Sent Today" else "Send App Reminder")}
+           OutlinedButton(
+            enabled=reminderOn&&!reminderSentToday&&!khataState.khataAdminLoading,
+            onClick={scope.launch{
+             try{
+              val ss=session?:return@launch
+              val result=withContext(Dispatchers.IO){api.sendKhataReminder(customerId,ss)}
+              val sent=result.optInt("sent",0)
+              val failed=result.optInt("failed",0)
+              val statusMessage=if(sent>0){
+               "Customer APK par reminder notification bhej diya. ($sent device)"+(if(failed>0) " · $failed failed" else "")
+              }else{
+               result.optString("message").ifBlank{"Customer APK ka active notification device nahi mila. Reminder send nahi hua."}
+              }
+              khataState.khataAdminMessage=statusMessage
+              if(sent>0)khataState.khataAdminRefresh++
+             }catch(e:Exception){
+              khataState.khataAdminMessage=e.message?: "App reminder send nahi hua."
+             }
+            }},
+            modifier=Modifier.weight(1f)
+           ){Text(if(reminderSentToday)"Sent Today" else "Send App Reminder")}
          }
          if(lastReminderSent.isNotBlank())Text("Last marked sent: "+lastReminderSent.take(16).replace("T"," "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
         }
