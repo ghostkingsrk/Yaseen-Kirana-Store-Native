@@ -422,6 +422,34 @@ private class AdminKhataQuickState {
  val jamaSaving=mutableStateOf(false)
 }
 
+private class AdminKhataScreenState {
+ var khataAdminData by mutableStateOf(JSONObject())
+ var khataAdminBalances by mutableStateOf(emptyList<JSONObject>())
+ var khataAdminLoading by mutableStateOf(false)
+ var khataAdminMessage by mutableStateOf("")
+ var khataAdminRefresh by mutableIntStateOf(0)
+ val khataQuickState=AdminKhataQuickState()
+ var khataManualName by mutableStateOf("")
+ var khataManualMobile by mutableStateOf("")
+ var khataManualType by mutableStateOf("debit")
+ var khataManualAmount by mutableStateOf("")
+ var khataManualDescription by mutableStateOf("Shopkeeper entry")
+ var khataCreateName by mutableStateOf("")
+ var khataCreateMobile by mutableStateOf("")
+ var khataCreatePin by mutableStateOf("")
+ var khataNameAccountName by mutableStateOf("")
+ var khataNameAccountSelectedId by mutableStateOf("")
+ var khataNameEntryType by mutableStateOf("debit")
+ var khataNameEntryAmount by mutableStateOf("")
+ var khataNameEntryDescription by mutableStateOf("Shopkeeper entry")
+ var khataReceiptPickerEntryId by mutableStateOf("")
+ var khataEntryReceiptUri by mutableStateOf<android.net.Uri?>(null)
+ val khataResetPins=mutableStateMapOf<String,String>()
+ val khataLimitInputs=mutableStateMapOf<String,String>()
+ val khataReminderTimes=mutableStateMapOf<String,String>()
+ val khataReminderEnabled=mutableStateMapOf<String,Boolean>()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @NonRestartableComposable
@@ -441,12 +469,12 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
  var sessionRestoring by remember{mutableStateOf(true)};var sessionRestoreAttempt by remember{mutableStateOf(0)};var canRetrySessionRestore by remember{mutableStateOf(false)}
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var passwordVisible by remember{mutableStateOf(false)};var session by remember{mutableStateOf<StoreSession?>(null)};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
  var adminDataLoading by remember{mutableStateOf(false)};var tab by remember{mutableStateOf("Dashboard")};var adminQuickSearch by remember{mutableStateOf("")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var productSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var paymentStatusFilter by remember{mutableStateOf("all")};var appliedOrderStatusFilter by remember{mutableStateOf("all")};var appliedPaymentStatusFilter by remember{mutableStateOf("all")};var selectedOrderIds by remember{mutableStateOf(setOf<String>())};var busy by remember{mutableStateOf(false)};var loadFailed by remember{mutableStateOf(false)};var failedAdminSections by remember{mutableStateOf(emptySet<String>())};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
- var khataAdminData by remember{mutableStateOf(JSONObject())};var khataAdminBalances by remember{mutableStateOf(emptyList<JSONObject>())};var khataAdminLoading by remember{mutableStateOf(false)};var khataAdminMessage by remember{mutableStateOf("")};var khataAdminRefresh by remember{mutableIntStateOf(0)};val khataQuickState=remember{AdminKhataQuickState()};var khataManualName by remember{mutableStateOf("")};var khataManualMobile by remember{mutableStateOf("")};var khataManualType by remember{mutableStateOf("debit")};var khataManualAmount by remember{mutableStateOf("")};var khataManualDescription by remember{mutableStateOf("Shopkeeper entry")};var khataCreateName by remember{mutableStateOf("")};var khataCreateMobile by remember{mutableStateOf("")};var khataCreatePin by remember{mutableStateOf("")};var khataNameAccountName by remember{mutableStateOf("")};var khataNameAccountSelectedId by remember{mutableStateOf("")};var khataNameEntryType by remember{mutableStateOf("debit")};var khataNameEntryAmount by remember{mutableStateOf("")};var khataNameEntryDescription by remember{mutableStateOf("Shopkeeper entry")};var khataReceiptPickerEntryId by remember{mutableStateOf("")};var khataEntryReceiptUri by remember{mutableStateOf<android.net.Uri?>(null)};val khataResetPins=remember{mutableStateMapOf<String,String>()};val khataLimitInputs=remember{mutableStateMapOf<String,String>()};val khataReminderTimes=remember{mutableStateMapOf<String,String>()};val khataReminderEnabled=remember{mutableStateMapOf<String,Boolean>()};var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var complaintsLoadError by remember{mutableStateOf(false)};var reviews by remember{mutableStateOf(emptyList<JSONObject>())};var customerFeedback by remember{mutableStateOf(emptyList<JSONObject>())};val feedbackReplyDrafts=remember{mutableStateMapOf<String,String>()}
- val khataEntryReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->khataEntryReceiptUri=uri}
+ val khataState=remember{AdminKhataScreenState()};var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var complaintsLoadError by remember{mutableStateOf(false)};var reviews by remember{mutableStateOf(emptyList<JSONObject>())};var customerFeedback by remember{mutableStateOf(emptyList<JSONObject>())};val feedbackReplyDrafts=remember{mutableStateMapOf<String,String>()}
+ val khataEntryReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->khataState.khataEntryReceiptUri=uri}
  val khataReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
-  val entryId=khataReceiptPickerEntryId
+  val entryId=khataState.khataReceiptPickerEntryId
   if(uri!=null&&entryId.isNotBlank())scope.launch{
-   khataAdminLoading=true
+   khataState.khataAdminLoading=true
    try{
     val ss=session?:throw IOException("Admin session expire ho gaya.")
     val mime=context.contentResolver.getType(uri)?: "image/jpeg"
@@ -456,10 +484,10 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
     val encoded=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
     val result=withContext(Dispatchers.IO){api.customerKhata("admin-upload-receipt",JSONObject().put("entry_id",entryId).put("mime_type",mime).put("image_base64",encoded),ss)}
     if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt upload nahi hui."))
-    khataAdminMessage="Receipt photo upload ho gayi. 30 din baad permanently delete hogi."
-    khataAdminRefresh++
-   }catch(e:Exception){khataAdminMessage=e.message?: "Receipt upload nahi hui."}
-   finally{khataAdminLoading=false;khataReceiptPickerEntryId=""}
+    khataState.khataAdminMessage="Receipt photo upload ho gayi. 30 din baad permanently delete hogi."
+    khataState.khataAdminRefresh++
+   }catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt upload nahi hui."}
+   finally{khataState.khataAdminLoading=false;khataState.khataReceiptPickerEntryId=""}
   }
  }
  suspend fun uploadKhataEntryReceipt(entryId:String,uri:android.net.Uri,ss:StoreSession){
@@ -615,18 +643,18 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  }
 
 
- LaunchedEffect(tab,session?.accessToken,khataAdminRefresh){
+ LaunchedEffect(tab,session?.accessToken,khataState.khataAdminRefresh){
   val ss=session
   if(tab=="Khata Management"&&ss!=null){
-   khataAdminLoading=true
+   khataState.khataAdminLoading=true
    try{
     val data=withContext(Dispatchers.IO){api.customerKhata("admin-list",JSONObject(),ss)}
     val balances=withContext(Dispatchers.IO){api.adminDebtorBalances(ss)}
-    khataAdminData=data
-    khataAdminBalances=(0 until balances.length()).mapNotNull{balances.optJSONObject(it)}
-    khataAdminMessage="Khata records updated."
-   }catch(e:Exception){khataAdminMessage=e.message?:"Khata records load nahi hue."}
-   finally{khataAdminLoading=false}
+    khataState.khataAdminData=data
+    khataState.khataAdminBalances=(0 until balances.length()).mapNotNull{balances.optJSONObject(it)}
+    khataState.khataAdminMessage="Khata records updated."
+   }catch(e:Exception){khataState.khataAdminMessage=e.message?:"Khata records load nahi hue."}
+   finally{khataState.khataAdminLoading=false}
   }
  }
  val activeDataFailures=when(tab){
@@ -845,7 +873,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("Common Customer QR",fontWeight=FontWeight.Bold);Text("Ek hi QR sab customers ke liye. Scan karne par Customer Page ka Mera Khata khulega.",style=MaterialTheme.typography.bodySmall);Text("Customer Page → ?open=khata",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}
        }}
       }
-      val accessRows=khataAdminData.optJSONArray("access_requests")?:JSONArray()
+      val accessRows=khataState.khataAdminData.optJSONArray("access_requests")?:JSONArray()
       val pendingAccess=(0 until accessRows.length()).mapNotNull{accessRows.optJSONObject(it)}.filter{it.optString("status")=="pending"}
       item{Column(verticalArrangement=Arrangement.spacedBy(5.dp)){Text("Customer Khata Access Requests · "+pendingAccess.size,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Customer ke phone se aayi request. Customer ko saamne verify karke hi us device ko approve karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
       if(pendingAccess.isEmpty())item{AdminEmptyState("No device approvals pending","Nayi customer device access request aayegi to yahan review ke liye dikhegi.","✓")}
@@ -855,8 +883,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Text(request.optString("customer_mobile")+" · "+request.optString("platform").uppercase()+" · "+request.optString("device_label"),style=MaterialTheme.typography.bodySmall)
         Text("Requested: "+request.optString("created_at").take(16).replace("T"," "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         Button(enabled=!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-review-access",JSONObject().put("request_id",request.optString("id")).put("decision","approve"),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Access approval fail hui."));khataAdminMessage="Customer device approve ho gaya.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Approve nahi hua."}}}){Text("Approve Device")}
-         OutlinedButton(enabled=!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-access",JSONObject().put("request_id",request.optString("id")).put("decision","reject"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Reject nahi hua."}}}){Text("Reject")}
+         Button(enabled=!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-review-access",JSONObject().put("request_id",request.optString("id")).put("decision","approve"),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Access approval fail hui."));khataState.khataAdminMessage="Customer device approve ho gaya.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Approve nahi hua."}}}){Text("Approve Device")}
+         OutlinedButton(enabled=!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-access",JSONObject().put("request_id",request.optString("id")).put("decision","reject"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Reject nahi hua."}}}){Text("Reject")}
         }
        }}
       }
@@ -864,24 +892,24 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Create Customer Khata",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text("Admin yahan account banaye. Customer QR scan karke isi mobile aur PIN se isi account mein login karega; duplicate account nahi banega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-        OutlinedTextField(khataCreateName,{khataCreateName=it},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
-        OutlinedTextField(khataCreateMobile,{khataCreateMobile=it.filter(Char::isDigit).take(10)},Modifier.fillMaxWidth(),label={Text("10-digit mobile")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),singleLine=true)
-        OutlinedTextField(khataCreatePin,{khataCreatePin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("Initial 6-digit PIN")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true)
-        Button(enabled=khataCreateName.trim().length>=2&&khataCreateMobile.length==10&&khataCreatePin.length==6&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-create-customer",JSONObject().put("customer_name",khataCreateName.trim()).put("customer_mobile",khataCreateMobile).put("pin",khataCreatePin),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Is mobile ka account pehle se maujood hai."));khataCreateName="";khataCreateMobile="";khataCreatePin="";khataAdminMessage="Customer Khata create aur approve ho gaya. Customer isi mobile + PIN se login karega.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Customer Khata create nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("Create Approved Khata")}
+        OutlinedTextField(khataState.khataCreateName,{khataState.khataCreateName=it},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
+        OutlinedTextField(khataState.khataCreateMobile,{khataState.khataCreateMobile=it.filter(Char::isDigit).take(10)},Modifier.fillMaxWidth(),label={Text("10-digit mobile")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),singleLine=true)
+        OutlinedTextField(khataState.khataCreatePin,{khataState.khataCreatePin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("Initial 6-digit PIN")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true)
+        Button(enabled=khataState.khataCreateName.trim().length>=2&&khataState.khataCreateMobile.length==10&&khataState.khataCreatePin.length==6&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-create-customer",JSONObject().put("customer_name",khataState.khataCreateName.trim()).put("customer_mobile",khataState.khataCreateMobile).put("pin",khataState.khataCreatePin),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Is mobile ka account pehle se maujood hai."));khataState.khataCreateName="";khataState.khataCreateMobile="";khataState.khataCreatePin="";khataState.khataAdminMessage="Customer Khata create aur approve ho gaya. Customer isi mobile + PIN se login karega.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Customer Khata create nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("Create Approved Khata")}
        }}
       }
-      item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Pending registrations",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(enabled=!khataAdminLoading,onClick={khataAdminRefresh++}){Text("Refresh")}}}
-      val customers=khataAdminData.optJSONArray("customers")?:JSONArray()
+      item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Pending registrations",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(enabled=!khataState.khataAdminLoading,onClick={khataState.khataAdminRefresh++}){Text("Refresh")}}}
+      val customers=khataState.khataAdminData.optJSONArray("customers")?:JSONArray()
       val pendingCustomers=(0 until customers.length()).mapNotNull{customers.optJSONObject(it)}.filter{it.optString("status")=="pending"}
       if(pendingCustomers.isEmpty())item{AdminEmptyState("No registrations pending","Nayi Khata registration request aane par yahan approve ya reject kar sakte hain.","✓")}
       items(pendingCustomers,key={it.optString("id")}){customer->
        StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(customer.optString("customer_name"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text(customer.optString("customer_mobile"),style=MaterialTheme.typography.bodyMedium);Text("Identity dukaan par confirm karne ke baad approve karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","approved"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Approve nahi hua."}}}){Text("Approve")};OutlinedButton(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","rejected"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Reject nahi hua."}}}){Text("Reject")}}
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","approved"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Approve nahi hua."}}}){Text("Approve")};OutlinedButton(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","rejected"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Reject nahi hua."}}}){Text("Reject")}}
        }}
       }
       item{Text("Pending udhaar requests",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
-      val requests=khataAdminData.optJSONArray("requests")?:JSONArray()
+      val requests=khataState.khataAdminData.optJSONArray("requests")?:JSONArray()
       val pendingRequests=(0 until requests.length()).mapNotNull{requests.optJSONObject(it)}.filter{it.optString("status")=="pending"}
       if(pendingRequests.isEmpty())item{AdminEmptyState("No udhaar requests pending","Customer ki nayi udhaar request aayegi to amount aur details yahan review ke liye milengi.","₹")}
       items(pendingRequests,key={it.optString("id")}){request->
@@ -890,7 +918,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Text(customer.optString("customer_name","Customer")+" · ₹"+String.format(Locale.US,"%.2f",request.optDouble("amount")),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text(customer.optString("customer_mobile")+" · "+request.optString("description"),style=MaterialTheme.typography.bodySmall)
         Text(request.optString("created_at").take(16).replace("T"," "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","approve"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Request approve nahi hui."}}}){Text("Approve + Add")};OutlinedButton(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","reject"),ss)};khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Request reject nahi hui."}}}){Text("Reject")}}
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","approve"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Request approve nahi hui."}}}){Text("Approve + Add")};OutlinedButton(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","reject"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Request reject nahi hui."}}}){Text("Reject")}}
        }}
       }
       item{Text("Registered Khata Customers · PIN Recovery",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Customer ka phone badalne ya PIN bhoolne par naya PIN set karein. Reset par purane device sessions revoke honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
@@ -898,12 +926,12 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       if(approvedCustomers.isEmpty())item{AdminEmptyState("No approved Khata customers","Customer ko approve ya create karne ke baad PIN recovery aur reminder controls yahan dikhenge.","♙")}
       items(approvedCustomers,key={it.optString("id")}){customer->
        val customerId=customer.optString("id")
-       val pinValue=khataResetPins[customerId].orEmpty()
+       val pinValue=khataState.khataResetPins[customerId].orEmpty()
        val customerMobile=customer.optString("customer_mobile")
-       val customerBalance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==customerMobile}?.optDouble("balance",0.0)?:0.0
-       val limitText=khataLimitInputs[customerId]?:customer.optString("credit_limit","200").ifBlank{"200"}
-       val reminderTime=khataReminderTimes[customerId]?:customer.optString("reminder_time","19:00").take(5)
-       val reminderOn=khataReminderEnabled[customerId]?:customer.optBoolean("reminder_enabled",true)
+       val customerBalance=khataState.khataAdminBalances.firstOrNull{it.optString("customer_mobile")==customerMobile}?.optDouble("balance",0.0)?:0.0
+       val limitText=khataState.khataLimitInputs[customerId]?:customer.optString("credit_limit","200").ifBlank{"200"}
+       val reminderTime=khataState.khataReminderTimes[customerId]?:customer.optString("reminder_time","19:00").take(5)
+       val reminderOn=khataState.khataReminderEnabled[customerId]?:customer.optBoolean("reminder_enabled",true)
        val creditLimit=customer.optDouble("credit_limit",200.0)
        val lastReminderSent=customer.optString("last_reminder_sent_at")
        val todayReminderDate=java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("Asia/Kolkata")}.format(java.util.Date())
@@ -921,170 +949,170 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
           Column(horizontalAlignment=androidx.compose.ui.Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){Text("CREDIT LIMIT",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer);Text("₹"+String.format(Locale.US,"%.2f",creditLimit),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSecondaryContainer)}
          }
         }
-        OutlinedTextField(limitText,{khataLimitInputs[customerId]=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Udhaari limit ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-        OutlinedTextField(reminderTime,{khataReminderTimes[customerId]=it.filter{ch->ch.isDigit()||ch==':'}.take(5)},Modifier.fillMaxWidth(),label={Text("WhatsApp reminder time (HH:MM IST)")},singleLine=true)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Reminder enabled");Switch(checked=reminderOn,onCheckedChange={khataReminderEnabled[customerId]=it})}
-        Button(enabled=limitText.toDoubleOrNull()!=null&&limitText.toDoubleOrNull()!!>=0.0&&limitText.toDoubleOrNull()!!<=100000.0&&Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(reminderTime)&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-update-customer-settings",JSONObject().put("customer_id",customerId).put("credit_limit",limitText.toDouble()).put("reminder_time",reminderTime).put("reminder_enabled",reminderOn),ss)};khataAdminMessage="Credit limit aur reminder settings save ho gayi.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Khata settings save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Limit & Reminder")}
+        OutlinedTextField(limitText,{khataState.khataLimitInputs[customerId]=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Udhaari limit ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+        OutlinedTextField(reminderTime,{khataState.khataReminderTimes[customerId]=it.filter{ch->ch.isDigit()||ch==':'}.take(5)},Modifier.fillMaxWidth(),label={Text("WhatsApp reminder time (HH:MM IST)")},singleLine=true)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Reminder enabled");Switch(checked=reminderOn,onCheckedChange={khataState.khataReminderEnabled[customerId]=it})}
+        Button(enabled=limitText.toDoubleOrNull()!=null&&limitText.toDoubleOrNull()!!>=0.0&&limitText.toDoubleOrNull()!!<=100000.0&&Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(reminderTime)&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-update-customer-settings",JSONObject().put("customer_id",customerId).put("credit_limit",limitText.toDouble()).put("reminder_time",reminderTime).put("reminder_enabled",reminderOn),ss)};khataState.khataAdminMessage="Credit limit aur reminder settings save ho gayi.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Khata settings save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Limit & Reminder")}
         if(customerBalance>0.0){
          Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-          Button(enabled=reminderOn,onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+reminderPhone+"?text="+Uri.encode(reminderText))))}.onFailure{khataAdminMessage=it.message?: "WhatsApp open nahi hua."}} ,modifier=Modifier.weight(1f)){Text("WhatsApp Reminder")}
-          OutlinedButton(enabled=!reminderSentToday&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-mark-reminder-sent",JSONObject().put("customer_id",customerId),ss)};khataAdminMessage="Reminder sent status save ho gaya.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Reminder status save nahi hua."}}},modifier=Modifier.weight(1f)){Text(if(reminderSentToday)"Sent Today" else "Mark Sent")}
+          Button(enabled=reminderOn,onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+reminderPhone+"?text="+Uri.encode(reminderText))))}.onFailure{khataState.khataAdminMessage=it.message?: "WhatsApp open nahi hua."}} ,modifier=Modifier.weight(1f)){Text("WhatsApp Reminder")}
+          OutlinedButton(enabled=!reminderSentToday&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-mark-reminder-sent",JSONObject().put("customer_id",customerId),ss)};khataState.khataAdminMessage="Reminder sent status save ho gaya.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Reminder status save nahi hua."}}},modifier=Modifier.weight(1f)){Text(if(reminderSentToday)"Sent Today" else "Mark Sent")}
          }
          if(lastReminderSent.isNotBlank())Text("Last marked sent: "+lastReminderSent.take(16).replace("T"," "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
         }
-        OutlinedTextField(pinValue,{khataResetPins[customerId]=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("New 6-digit PIN")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true)
-        Button(enabled=pinValue.length==6&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-reset-pin",JSONObject().put("customer_id",customerId).put("new_pin",pinValue),ss)};khataResetPins[customerId]="";khataAdminMessage="PIN reset ho gaya. Customer ko naya PIN secure tareeke se de dein.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"PIN reset nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("Reset Customer PIN")}
+        OutlinedTextField(pinValue,{khataState.khataResetPins[customerId]=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("New 6-digit PIN")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true)
+        Button(enabled=pinValue.length==6&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-reset-pin",JSONObject().put("customer_id",customerId).put("new_pin",pinValue),ss)};khataState.khataResetPins[customerId]="";khataState.khataAdminMessage="PIN reset ho gaya. Customer ko naya PIN secure tareeke se de dein.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"PIN reset nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("Reset Customer PIN")}
        }}
       }
       item{
-       val quickSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataQuickState.udharSelectedMobile.value}
-       val quickMatches=approvedCustomers.filter{customer->val query=khataQuickState.udharSearch.value.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
+       val quickSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataState.khataQuickState.udharSelectedMobile.value}
+       val quickMatches=approvedCustomers.filter{customer->val query=khataState.khataQuickState.udharSearch.value.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Quick Udhar Entry",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text("Approved customer ka Khata ek baar select karein. Phir sirf amount likhkar udhaar add karein; naam aur mobile dobara nahi bharna padega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         if(quickSelectedCustomer==null){
-         OutlinedTextField(khataQuickState.udharSearch.value,{khataQuickState.udharSearch.value=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
+         OutlinedTextField(khataState.khataQuickState.udharSearch.value,{khataState.khataQuickState.udharSearch.value=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
          if(quickMatches.isEmpty())AdminEmptyState("No matching Khata customer","Pehle customer ka Khata create/approve karein, ya naam/mobile search badlein.","₹")
          quickMatches.forEach{customer->
           val mobile=customer.optString("customer_mobile")
-          val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
-          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataQuickState.udharSelectedMobile.value=mobile;khataQuickState.udharSearch.value=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+          val balance=khataState.khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
+          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataState.khataQuickState.udharSelectedMobile.value=mobile;khataState.khataQuickState.udharSearch.value=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(customer.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text(mobile+" · Baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
            Text("Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
           }
          }
         }else{
          val mobile=quickSelectedCustomer.optString("customer_mobile")
-         val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
+         val balance=khataState.khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
           Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(quickSelectedCustomer.optString("customer_name"),fontWeight=FontWeight.Bold);Text(mobile+" · Current baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-          TextButton(onClick={khataQuickState.udharSelectedMobile.value="";khataQuickState.udharSearch.value=""}){Text("Change")}
+          TextButton(onClick={khataState.khataQuickState.udharSelectedMobile.value="";khataState.khataQuickState.udharSearch.value=""}){Text("Change")}
          }
          Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataQuickState.udharAmount.value==amount,onClick={khataQuickState.udharAmount.value=amount},label={Text("₹$amount")})}
+          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataState.khataQuickState.udharAmount.value==amount,onClick={khataState.khataQuickState.udharAmount.value=amount},label={Text("₹$amount")})}
          }
-         OutlinedTextField(khataQuickState.udharAmount.value,{khataQuickState.udharAmount.value=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount (₹)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-          OutlinedTextField(khataQuickState.udharDescription.value,{khataQuickState.udharDescription.value=it.take(240)},Modifier.fillMaxWidth(),label={Text("Kya samaan diya? (Optional)")},placeholder={Text("Jaise Aata 5kg, Tel 1L, Biscuit")},singleLine=true)
-         TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
-         Button(enabled=!khataQuickState.udharSaving.value&&!khataAdminLoading&&(khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0)>0.0&&(khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
-          val amount=khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0
+         OutlinedTextField(khataState.khataQuickState.udharAmount.value,{khataState.khataQuickState.udharAmount.value=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount (₹)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+          OutlinedTextField(khataState.khataQuickState.udharDescription.value,{khataState.khataQuickState.udharDescription.value=it.take(240)},Modifier.fillMaxWidth(),label={Text("Kya samaan diya? (Optional)")},placeholder={Text("Jaise Aata 5kg, Tel 1L, Biscuit")},singleLine=true)
+         TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataState.khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
+         Button(enabled=!khataState.khataQuickState.udharSaving.value&&!khataState.khataAdminLoading&&(khataState.khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0)>0.0&&(khataState.khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
+          val amount=khataState.khataQuickState.udharAmount.value.toDoubleOrNull()?:0.0
           val customerName=quickSelectedCustomer.optString("customer_name").trim()
           val customerMobile=quickSelectedCustomer.optString("customer_mobile")
           val ss=session
-          if(ss==null||customerName.length<2||customerMobile.length!=10||!amount.isFinite()||amount<=0.0||amount>10000000.0){khataAdminMessage="Customer aur valid amount check karein.";return@Button}
+          if(ss==null||customerName.length<2||customerMobile.length!=10||!amount.isFinite()||amount<=0.0||amount>10000000.0){khataState.khataAdminMessage="Customer aur valid amount check karein.";return@Button}
           scope.launch{
-           khataQuickState.udharSaving.value=true
+           khataState.khataQuickState.udharSaving.value=true
            try{
             val clientRequestId=java.util.UUID.randomUUID().toString()
-            val savedEntry=withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","debit").put("p_amount",amount).put("p_description",khataQuickState.udharDescription.value.trim().ifBlank{"Quick Udhar"}))};khataEntryReceiptUri?.let{uploadKhataEntryReceipt(savedEntry.optString("id"),it,ss)};khataEntryReceiptUri=null;
+            val savedEntry=withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","debit").put("p_amount",amount).put("p_description",khataState.khataQuickState.udharDescription.value.trim().ifBlank{"Quick Udhar"}))};khataState.khataEntryReceiptUri?.let{uploadKhataEntryReceipt(savedEntry.optString("id"),it,ss)};khataState.khataEntryReceiptUri=null;
             val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull()
-            khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein add ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
-            khataQuickState.udharAmount.value=""
-             khataQuickState.udharDescription.value=""
-            khataAdminRefresh++
-           }catch(e:Exception){khataAdminMessage=e.message?:"Quick udhaar add nahi hua."}
-           finally{khataQuickState.udharSaving.value=false}
+            khataState.khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein add ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
+            khataState.khataQuickState.udharAmount.value=""
+             khataState.khataQuickState.udharDescription.value=""
+            khataState.khataAdminRefresh++
+           }catch(e:Exception){khataState.khataAdminMessage=e.message?:"Quick udhaar add nahi hua."}
+           finally{khataState.khataQuickState.udharSaving.value=false}
           }
-         },modifier=Modifier.fillMaxWidth()){Text(if(khataQuickState.udharSaving.value)"Adding…" else "＋ Add Udhar ₹"+(khataQuickState.udharAmount.value.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
+         },modifier=Modifier.fillMaxWidth()){Text(if(khataState.khataQuickState.udharSaving.value)"Adding…" else "＋ Add Udhar ₹"+(khataState.khataQuickState.udharAmount.value.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
         }
        }}
       }
       item{
-       val jamaSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataQuickState.jamaSelectedMobile.value}
-       val jamaMatches=approvedCustomers.filter{customer->val query=khataQuickState.jamaSearch.value.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
+       val jamaSelectedCustomer=approvedCustomers.firstOrNull{it.optString("customer_mobile")==khataState.khataQuickState.jamaSelectedMobile.value}
+       val jamaMatches=approvedCustomers.filter{customer->val query=khataState.khataQuickState.jamaSearch.value.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query)}.take(6)
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Quick Jama Entry",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text("Payment milne par approved customer select karein aur sirf jama amount enter karein. Naam aur mobile dobara nahi bharna padega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         if(jamaSelectedCustomer==null){
-         OutlinedTextField(khataQuickState.jamaSearch.value,{khataQuickState.jamaSearch.value=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
+         OutlinedTextField(khataState.khataQuickState.jamaSearch.value,{khataState.khataQuickState.jamaSearch.value=it},Modifier.fillMaxWidth(),label={Text("Customer naam ya mobile search karein")},singleLine=true)
          if(jamaMatches.isEmpty())AdminEmptyState("No matching Khata customer","Approved customer ka naam ya mobile number search karein.","₹")
          jamaMatches.forEach{customer->
           val mobile=customer.optString("customer_mobile")
-          val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
-          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataQuickState.jamaSelectedMobile.value=mobile;khataQuickState.jamaSearch.value=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+          val balance=khataState.khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
+          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.45f)).clickable{khataState.khataQuickState.jamaSelectedMobile.value=mobile;khataState.khataQuickState.jamaSearch.value=customer.optString("customer_name")}.padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(customer.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text(mobile+" · Baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
            Text("Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
           }
          }
         }else{
          val mobile=jamaSelectedCustomer.optString("customer_mobile")
-         val balance=khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
+         val balance=khataState.khataAdminBalances.firstOrNull{it.optString("customer_mobile")==mobile}?.optDouble("balance",0.0)?:0.0
          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
           Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(jamaSelectedCustomer.optString("customer_name"),fontWeight=FontWeight.Bold);Text(mobile+" · Current baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-          TextButton(onClick={khataQuickState.jamaSelectedMobile.value="";khataQuickState.jamaSearch.value=""}){Text("Change")}
+          TextButton(onClick={khataState.khataQuickState.jamaSelectedMobile.value="";khataState.khataQuickState.jamaSearch.value=""}){Text("Change")}
          }
          Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataQuickState.jamaAmount.value==amount,onClick={khataQuickState.jamaAmount.value=amount},label={Text("₹"+amount)})}
+          listOf("10","20","50","100").forEach{amount->FilterChip(selected=khataState.khataQuickState.jamaAmount.value==amount,onClick={khataState.khataQuickState.jamaAmount.value=amount},label={Text("₹"+amount)})}
          }
-         OutlinedTextField(khataQuickState.jamaAmount.value,{khataQuickState.jamaAmount.value=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Jama amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-          OutlinedTextField(khataQuickState.jamaDescription.value,{khataQuickState.jamaDescription.value=it.take(240)},Modifier.fillMaxWidth(),label={Text("Payment detail (Optional)")},placeholder={Text("Jaise UPI, Cash, PhonePe, Google Pay")},singleLine=true)
-         TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
-         Button(enabled=!khataQuickState.jamaSaving.value&&(khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0)>0.0&&(khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
-          val amount=khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0
+         OutlinedTextField(khataState.khataQuickState.jamaAmount.value,{khataState.khataQuickState.jamaAmount.value=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Jama amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+          OutlinedTextField(khataState.khataQuickState.jamaDescription.value,{khataState.khataQuickState.jamaDescription.value=it.take(240)},Modifier.fillMaxWidth(),label={Text("Payment detail (Optional)")},placeholder={Text("Jaise UPI, Cash, PhonePe, Google Pay")},singleLine=true)
+         TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataState.khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
+         Button(enabled=!khataState.khataQuickState.jamaSaving.value&&(khataState.khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0)>0.0&&(khataState.khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0)<=10000000.0,onClick={
+          val amount=khataState.khataQuickState.jamaAmount.value.toDoubleOrNull()?:0.0
           val customerName=jamaSelectedCustomer.optString("customer_name").trim()
           val customerMobile=jamaSelectedCustomer.optString("customer_mobile")
           val ss=session
-          if(ss==null||customerName.length<2||customerMobile.length!=10||!amount.isFinite()||amount<=0.0||amount>10000000.0){khataAdminMessage="Customer aur valid Jama amount check karein.";return@Button}
+          if(ss==null||customerName.length<2||customerMobile.length!=10||!amount.isFinite()||amount<=0.0||amount>10000000.0){khataState.khataAdminMessage="Customer aur valid Jama amount check karein.";return@Button}
           scope.launch{
-           khataQuickState.jamaSaving.value=true
+           khataState.khataQuickState.jamaSaving.value=true
            try{
             val clientRequestId=java.util.UUID.randomUUID().toString()
-            val savedEntry=withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","payment").put("p_amount",amount).put("p_description",khataQuickState.jamaDescription.value.trim().ifBlank{"Quick Jama"}))};khataEntryReceiptUri?.let{uploadKhataEntryReceipt(savedEntry.optString("id"),it,ss)};khataEntryReceiptUri=null;
+            val savedEntry=withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",customerName).put("p_customer_mobile",customerMobile).put("p_entry_type","payment").put("p_amount",amount).put("p_description",khataState.khataQuickState.jamaDescription.value.trim().ifBlank{"Quick Jama"}))};khataState.khataEntryReceiptUri?.let{uploadKhataEntryReceipt(savedEntry.optString("id"),it,ss)};khataState.khataEntryReceiptUri=null;
             val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull()
-            khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein jama ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
-            khataQuickState.jamaAmount.value=""
-             khataQuickState.jamaDescription.value=""
-            khataAdminRefresh++
-           }catch(e:Exception){khataAdminMessage=e.message?:"Quick Jama save nahi hua."}
-           finally{khataQuickState.jamaSaving.value=false}
+            khataState.khataAdminMessage="₹"+String.format(Locale.US,"%.2f",amount)+" "+customerName+" ke Khata mein jama ho gaya."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.")
+            khataState.khataQuickState.jamaAmount.value=""
+             khataState.khataQuickState.jamaDescription.value=""
+            khataState.khataAdminRefresh++
+           }catch(e:Exception){khataState.khataAdminMessage=e.message?:"Quick Jama save nahi hua."}
+           finally{khataState.khataQuickState.jamaSaving.value=false}
           }
-         },modifier=Modifier.fillMaxWidth()){Text(if(khataQuickState.jamaSaving.value)"Saving…" else "＋ Add Jama ₹"+(khataQuickState.jamaAmount.value.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
+         },modifier=Modifier.fillMaxWidth()){Text(if(khataState.khataQuickState.jamaSaving.value)"Saving…" else "＋ Add Jama ₹"+(khataState.khataQuickState.jamaAmount.value.toDoubleOrNull()?.let{String.format(Locale.US,"%.2f",it)}?:""))}
         }
        }}
       }
       item{Text("Manual Khata Entry",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Customer bhool jaye toh tum yahan se udhaar ya jama add kar sakte ho.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       item{
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedTextField(khataManualName,{khataManualName=it},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
-        OutlinedTextField(khataManualMobile,{khataManualMobile=it.filter(Char::isDigit).take(10)},Modifier.fillMaxWidth(),label={Text("10-digit mobile")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),singleLine=true)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=khataManualType=="debit",onClick={khataManualType="debit"},label={Text("Udhaar +")});FilterChip(selected=khataManualType=="payment",onClick={khataManualType="payment"},label={Text("Jama −")})}
-        OutlinedTextField(khataManualAmount,{khataManualAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-        OutlinedTextField(khataManualDescription,{khataManualDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Details")},singleLine=true)
-        TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
-        Button(enabled=khataManualName.trim().length>=2&&khataManualMobile.length==10&&(khataManualAmount.toDoubleOrNull()?:0.0)>0.0&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val clientRequestId=java.util.UUID.randomUUID().toString();val savedEntry=withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",khataManualName.trim()).put("p_customer_mobile",khataManualMobile).put("p_entry_type",khataManualType).put("p_amount",khataManualAmount.toDouble()).put("p_description",khataManualDescription.ifBlank{"Shopkeeper entry"}))};khataEntryReceiptUri?.let{uploadKhataEntryReceipt(savedEntry.optString("id"),it,ss)};khataEntryReceiptUri=null;val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull();khataAdminMessage="Manual Khata entry save ho gayi."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.");khataManualAmount="";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?:"Khata entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Khata Entry")}
+        OutlinedTextField(khataState.khataManualName,{khataState.khataManualName=it},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
+        OutlinedTextField(khataState.khataManualMobile,{khataState.khataManualMobile=it.filter(Char::isDigit).take(10)},Modifier.fillMaxWidth(),label={Text("10-digit mobile")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),singleLine=true)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=khataState.khataManualType=="debit",onClick={khataState.khataManualType="debit"},label={Text("Udhaar +")});FilterChip(selected=khataState.khataManualType=="payment",onClick={khataState.khataManualType="payment"},label={Text("Jama −")})}
+        OutlinedTextField(khataState.khataManualAmount,{khataState.khataManualAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+        OutlinedTextField(khataState.khataManualDescription,{khataState.khataManualDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Details")},singleLine=true)
+        TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataState.khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
+        Button(enabled=khataState.khataManualName.trim().length>=2&&khataState.khataManualMobile.length==10&&(khataState.khataManualAmount.toDoubleOrNull()?:0.0)>0.0&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val clientRequestId=java.util.UUID.randomUUID().toString();val savedEntry=withContext(Dispatchers.IO){api.adminRpc("admin_add_debtor_ledger_entry",ss,JSONObject().put("p_client_request_id",clientRequestId).put("p_customer_name",khataState.khataManualName.trim()).put("p_customer_mobile",khataState.khataManualMobile).put("p_entry_type",khataState.khataManualType).put("p_amount",khataState.khataManualAmount.toDouble()).put("p_description",khataState.khataManualDescription.ifBlank{"Shopkeeper entry"}))};khataState.khataEntryReceiptUri?.let{uploadKhataEntryReceipt(savedEntry.optString("id"),it,ss)};khataState.khataEntryReceiptUri=null;val push=runCatching{withContext(Dispatchers.IO){api.sendKhataEntryNotification(clientRequestId,ss)}}.getOrNull();khataState.khataAdminMessage="Manual Khata entry save ho gayi."+(if((push?.optInt("sent")?:0)>0)" · FCM ne device ko accept kiya." else " · Customer FCM device abhi linked/available nahi.");khataState.khataManualAmount="";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Khata entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Khata Entry")}
        }}
       }
       item{
-       val nameAccounts=khataAdminData.optJSONArray("name_accounts")?:JSONArray()
-       val selectedNameAccount=(0 until nameAccounts.length()).mapNotNull{nameAccounts.optJSONObject(it)}.firstOrNull{it.optString("id")==khataNameAccountSelectedId}
+       val nameAccounts=khataState.khataAdminData.optJSONArray("name_accounts")?:JSONArray()
+       val selectedNameAccount=(0 until nameAccounts.length()).mapNotNull{nameAccounts.optJSONObject(it)}.firstOrNull{it.optString("id")==khataState.khataNameAccountSelectedId}
        StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Name-only Khata · Mobile number nahi hai",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         Text("Bina mobile phone wale customer ka account sirf naam se banayein. Har account ka alag ID rahega; same naam hone par bhi hisaab mix nahi hoga.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-        OutlinedTextField(khataNameAccountName,{khataNameAccountName=it.take(120)},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
-        Button(enabled=khataNameAccountName.trim().length>=2&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-create-name-account",JSONObject().put("customer_name",khataNameAccountName.trim()),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only Khata create nahi hua."));khataNameAccountSelectedId=result.optJSONObject("account")?.optString("id").orEmpty();khataNameAccountName="";khataAdminMessage="Name-only Khata create ho gaya.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Name-only Khata create nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("＋ Create Name-only Khata")}
+        OutlinedTextField(khataState.khataNameAccountName,{khataState.khataNameAccountName=it.take(120)},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
+        Button(enabled=khataState.khataNameAccountName.trim().length>=2&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-create-name-account",JSONObject().put("customer_name",khataState.khataNameAccountName.trim()),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only Khata create nahi hua."));khataState.khataNameAccountSelectedId=result.optJSONObject("account")?.optString("id").orEmpty();khataState.khataNameAccountName="";khataState.khataAdminMessage="Name-only Khata create ho gaya.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Name-only Khata create nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("＋ Create Name-only Khata")}
         Text("Existing Name-only Accounts",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
         if(nameAccounts.length()==0)Text("Abhi koi name-only account nahi hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         for(i in 0 until nameAccounts.length()){
          val account=nameAccounts.optJSONObject(i)?:continue
          val accountId=account.optString("id")
-         val balance=khataAdminBalances.firstOrNull{it.optString("manual_account_id")==accountId}?.optDouble("balance",0.0)?:0.0
-         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if(khataNameAccountSelectedId==accountId)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.4f)).clickable{khataNameAccountSelectedId=accountId}.padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+         val balance=khataState.khataAdminBalances.firstOrNull{it.optString("manual_account_id")==accountId}?.optDouble("balance",0.0)?:0.0
+         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if(khataState.khataNameAccountSelectedId==accountId)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.4f)).clickable{khataState.khataNameAccountSelectedId=accountId}.padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
           Column(Modifier.weight(1f)){Text(account.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text("No mobile · #"+accountId.take(8)+" · Baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-          Text(if(khataNameAccountSelectedId==accountId)"Selected" else "Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+          Text(if(khataState.khataNameAccountSelectedId==accountId)"Selected" else "Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
          }
         }
         if(selectedNameAccount!=null){
          Text("Entry for "+selectedNameAccount.optString("customer_name"),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
-         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=khataNameEntryType=="debit",onClick={khataNameEntryType="debit"},label={Text("Udhaar +")});FilterChip(selected=khataNameEntryType=="payment",onClick={khataNameEntryType="payment"},label={Text("Jama −")})}
-         OutlinedTextField(khataNameEntryAmount,{khataNameEntryAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-         OutlinedTextField(khataNameEntryDescription,{khataNameEntryDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Details")},singleLine=true)
-         TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
-         Button(enabled=(khataNameEntryAmount.toDoubleOrNull()?:0.0)>0.0&&!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val requestId=java.util.UUID.randomUUID().toString();val result=withContext(Dispatchers.IO){api.customerKhata("admin-add-name-entry",JSONObject().put("account_id",khataNameAccountSelectedId).put("client_request_id",requestId).put("entry_type",khataNameEntryType).put("amount",khataNameEntryAmount.toDouble()).put("description",khataNameEntryDescription.ifBlank{"Shopkeeper entry"}),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only entry save nahi hui."));khataEntryReceiptUri?.let{uploadKhataEntryReceipt(result.optString("id"),it,ss)};khataEntryReceiptUri=null;khataNameEntryAmount="";khataAdminMessage="Name-only Khata entry save ho gayi.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Name-only entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Name-only Khata Entry")}
+         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=khataState.khataNameEntryType=="debit",onClick={khataState.khataNameEntryType="debit"},label={Text("Udhaar +")});FilterChip(selected=khataState.khataNameEntryType=="payment",onClick={khataState.khataNameEntryType="payment"},label={Text("Jama −")})}
+         OutlinedTextField(khataState.khataNameEntryAmount,{khataState.khataNameEntryAmount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},Modifier.fillMaxWidth(),label={Text("Amount ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+         OutlinedTextField(khataState.khataNameEntryDescription,{khataState.khataNameEntryDescription=it.take(240)},Modifier.fillMaxWidth(),label={Text("Details")},singleLine=true)
+         TextButton(onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataState.khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
+         Button(enabled=(khataState.khataNameEntryAmount.toDoubleOrNull()?:0.0)>0.0&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val requestId=java.util.UUID.randomUUID().toString();val result=withContext(Dispatchers.IO){api.customerKhata("admin-add-name-entry",JSONObject().put("account_id",khataState.khataNameAccountSelectedId).put("client_request_id",requestId).put("entry_type",khataState.khataNameEntryType).put("amount",khataState.khataNameEntryAmount.toDouble()).put("description",khataState.khataNameEntryDescription.ifBlank{"Shopkeeper entry"}),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only entry save nahi hui."));khataState.khataEntryReceiptUri?.let{uploadKhataEntryReceipt(result.optString("id"),it,ss)};khataState.khataEntryReceiptUri=null;khataState.khataNameEntryAmount="";khataState.khataAdminMessage="Name-only Khata entry save ho gayi.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Name-only entry save nahi hui."}}},modifier=Modifier.fillMaxWidth()){Text("Save Name-only Khata Entry")}
         }
        }}
       }
       item{Text("Khata Receipt Photos",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Har Udhaar/Jama entry ki photo attach karein. Receipt private rahegi aur upload ke 30 din baad permanently delete hogi. Delete photo se ledger/balance safe rahega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-      val khataReceiptRows=(0 until (khataAdminData.optJSONArray("ledger_entries")?.length()?:0)).mapNotNull{khataAdminData.optJSONArray("ledger_entries")?.optJSONObject(it)}
+      val khataReceiptRows=(0 until (khataState.khataAdminData.optJSONArray("ledger_entries")?.length()?:0)).mapNotNull{khataState.khataAdminData.optJSONArray("ledger_entries")?.optJSONObject(it)}
       items(khataReceiptRows,key={it.optString("id")}){row->
        val entryId=row.optString("id")
        val hasReceipt=row.optString("receipt_storage_path").isNotBlank()
@@ -1094,24 +1122,24 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Text((if(row.optString("manual_account_id").isNotBlank())"Name-only account" else "Mobile: "+row.optString("customer_mobile"))+" · "+(if(row.optString("entry_type")=="debit")"Udhaar" else "Jama")+" · "+row.optString("created_at").take(16).replace("T"," "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         Text(if(hasReceipt)"Receipt expires: "+row.optString("receipt_expires_at").take(16).replace("T"," ") else "No receipt attached",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-         if(hasReceipt)TextButton(enabled=!khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-view-receipt",JSONObject().put("entry_id",entryId),ss)};val url=result.optString("receipt_url");if(url.isBlank())throw IOException(result.optString("error","Receipt open nahi hui."));context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}catch(e:Exception){khataAdminMessage=e.message?: "Receipt open nahi hui."}}}){Text("View")}
-         TextButton(enabled=!khataAdminLoading,onClick={khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch("image/*")}){Text(if(hasReceipt)"Replace Photo" else "Attach Photo")}
-         if(hasReceipt)TextButton(enabled=!khataAdminLoading,onClick={confirmDeleteReceipt=true}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}
+         if(hasReceipt)TextButton(enabled=!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-view-receipt",JSONObject().put("entry_id",entryId),ss)};val url=result.optString("receipt_url");if(url.isBlank())throw IOException(result.optString("error","Receipt open nahi hui."));context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt open nahi hui."}}}){Text("View")}
+         TextButton(enabled=!khataState.khataAdminLoading,onClick={khataState.khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch("image/*")}){Text(if(hasReceipt)"Replace Photo" else "Attach Photo")}
+         if(hasReceipt)TextButton(enabled=!khataState.khataAdminLoading,onClick={confirmDeleteReceipt=true}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}
         }
        }}
        if(confirmDeleteReceipt)androidx.compose.material3.AlertDialog(
         onDismissRequest={confirmDeleteReceipt=false},
         title={Text("Delete receipt photo?")},
         text={Text("Sirf photo permanently delete hogi. Ledger entry aur balance safe rahenge.")},
-        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));khataAdminMessage="Receipt photo delete ho gayi; Khata entry safe hai.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
+        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));khataState.khataAdminMessage="Receipt photo delete ho gayi; Khata entry safe hai.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
         dismissButton={TextButton(onClick={confirmDeleteReceipt=false}){Text("Cancel")}}
        )
       }
       item{Text("Outstanding Customer Ledger",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
-      items(khataAdminBalances,key={if(it.optString("account_type")=="name_only")it.optString("manual_account_id") else it.optString("customer_mobile")}){balance->
+      items(khataState.khataAdminBalances,key={if(it.optString("account_type")=="name_only")it.optString("manual_account_id") else it.optString("customer_mobile")}){balance->
        StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(balance.optString("customer_name"),fontWeight=FontWeight.Bold);Text(if(balance.optString("account_type")=="name_only")"No mobile · Name-only account" else balance.optString("customer_mobile"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)};Text("₹"+String.format(Locale.US,"%.2f",balance.optDouble("balance")),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.error)}}
       }
-      item{Text(khataAdminMessage,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+      item{Text(khataState.khataAdminMessage,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
      }
      "Orders"->LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
       item {
