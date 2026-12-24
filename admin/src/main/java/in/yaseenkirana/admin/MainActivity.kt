@@ -1088,7 +1088,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         onDismissRequest={confirmDeleteReceipt=false},
         title={Text("Delete receipt photo?")},
         text={Text("Sirf photo permanently delete hogi. Ledger entry aur balance safe rahenge.")},
-        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));khataAdminMessage="Receipt photo delete ho gayi; Khata entry safe hai.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
+        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));khataAdminMessage="Receipt photo delete ho gayi; Khata entry safe hai.";khataAdminRefresh++}catch(e:Exception){khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
         dismissButton={TextButton(onClick={confirmDeleteReceipt=false}){Text("Cancel")}}
        )
       }
