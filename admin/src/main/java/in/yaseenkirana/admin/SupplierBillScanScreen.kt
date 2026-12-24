@@ -55,6 +55,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
  var suppliers by remember{mutableStateOf(emptyList<JSONObject>())}
  var history by remember{mutableStateOf(emptyList<JSONObject>())}
  var activeSupplierId by remember{mutableStateOf("")}
+ var archiveSearch by remember{mutableStateOf("")}
  var supplierMenuExpanded by remember{mutableStateOf(false)}
  fun setStatus(value:String,error:Boolean=false){status=value;statusError=error}
  fun normalize(value:String)=value.trim().replace(Regex("\\s+")," ").lowercase(Locale.ROOT)
@@ -208,12 +209,14 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    }
   }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(activeSupplierId.isBlank())"Supplier Khata List" else "Supplier Bills",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(enabled=!loading,onClick={scope.launch{runCatching{refreshWorkspace()}.onFailure{setStatus(it.message?: "Refresh failed.",true)}}}){Text("Refresh")}}
+  OutlinedTextField(value=archiveSearch,onValueChange={archiveSearch=it},modifier=Modifier.fillMaxWidth(),label={Text("Search supplier / original bill")},placeholder={Text("Supplier name, file name, date ya PDF/JPG")},singleLine=true,leadingIcon={Text("⌕")})
   if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
   if(activeSupplierId.isNotBlank()){
    val supplier=suppliers.firstOrNull{it.optString("id")==activeSupplierId}
    TextButton(onClick={activeSupplierId=""}){Text("← All Suppliers")}
    Text(supplier?.optString("name").orEmpty(),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-   val rows=history.filter{it.optString("supplier_id")==activeSupplierId}
+   val query=archiveSearch.trim().lowercase(Locale.ROOT)
+   val rows=history.filter{it.optString("supplier_id")==activeSupplierId&&(query.isBlank()||listOf(it.optString("original_file_name"),it.optString("created_at"),it.optString("mime_type")).any{field->field.lowercase(Locale.ROOT).contains(query)})}
    if(rows.isEmpty()&&!loading)StorePremiumSurface(modifier=Modifier.fillMaxWidth().animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Abhi koi original bill nahi",fontWeight=FontWeight.SemiBold);Text("Is supplier ka pehla original photo/PDF scan karke save karein. Stock ya purchase auto-update nahi hoga.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
    rows.forEach{row->
     var rowFocused by remember(row.optString("id")){mutableStateOf(false)}
@@ -240,7 +243,10 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    }
   }else{
    if(suppliers.isEmpty()&&!loading)StorePremiumSurface(modifier=Modifier.fillMaxWidth().animateContentSize(),shape=RoundedCornerShape(16.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Supplier Khata abhi khaali hai",fontWeight=FontWeight.SemiBold);Text("Pehla bill scan karein, AI supplier naam suggest karega. Confirm karke supplier Khata create ya select kar sakte hain.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
-   suppliers.forEach{supplier->
+   val query=archiveSearch.trim().lowercase(Locale.ROOT)
+   val filteredSuppliers=suppliers.filter{query.isBlank()||it.optString("name").lowercase(Locale.ROOT).contains(query)||history.any{bill->bill.optString("supplier_id")==it.optString("id")&&listOf(bill.optString("original_file_name"),bill.optString("created_at"),bill.optString("mime_type")).any{field->field.lowercase(Locale.ROOT).contains(query)}}}
+   if(filteredSuppliers.isEmpty()&&!loading)Text("Search se match hone wala supplier ya bill nahi mila.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   filteredSuppliers.forEach{supplier->
     val id=supplier.optString("id");val count=history.count{it.optString("supplier_id")==id}
     var supplierFocused by remember(id){mutableStateOf(false)}
     Box(Modifier.fillMaxWidth().onFocusChanged{supplierFocused=it.hasFocus}){
