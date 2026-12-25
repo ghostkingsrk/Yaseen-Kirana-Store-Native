@@ -293,6 +293,17 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     val prefs = remember { context.getSharedPreferences("yaseen_customer", android.content.Context.MODE_PRIVATE) }
+    val customerAccountSecurePrefs = remember(context) {
+        runCatching {
+            val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            EncryptedSharedPreferences.create(context, "customer_shopping_account_session", key,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+        }.getOrNull()
+    }
+    var customerAccountToken by remember { mutableStateOf(customerAccountSecurePrefs?.getString("session_token", null).orEmpty()) }
+    var showCustomerAccountDialog by remember { mutableStateOf(false) }
+    var customerAccountEntryMode by remember { mutableStateOf("login") }
     val khataSecurePrefs = remember(context) {
         runCatching {
             val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
@@ -900,7 +911,29 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var complaintBusy by remember { mutableStateOf(false) }
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersError by remember { mutableStateOf(false) }
-    var ordersMessage by remember { mutableStateOf("Aapke saved mobile se orders yahan automatically dikhenge.") }
+    var ordersMessage by remember { mutableStateOf("Login ke baad aapke orders yahan automatically dikhenge.") }
+    LaunchedEffect(customerAccountToken) {
+        if (customerAccountToken.isNotBlank()) {
+            try {
+                val response = withContext(Dispatchers.IO) { api.customerAccount("me", sessionToken = customerAccountToken) }
+                if (!response.optBoolean("ok")) throw IOException(response.optString("error", "Customer session invalid hai."))
+                val profile = response.optJSONObject("customer") ?: JSONObject()
+                customerName = profile.optString("customer_name")
+                customerMobile = profile.optString("customer_mobile")
+                prefs.edit().putString("mobile", customerMobile).apply()
+            } catch (e: Exception) {
+                val detail = e.message.orEmpty()
+                if (detail.contains("session", true) || detail.contains("expire", true) || detail.contains("invalid", true) || detail.contains("active nahi", true)) {
+                    customerAccountSecurePrefs?.edit()?.remove("session_token")?.apply()
+                    customerAccountToken = ""
+                    customerOrders = emptyList()
+                    ordersMessage = "Session expire ho gaya. Dobara login karein."
+                } else {
+                    ordersMessage = detail.ifBlank { "Account verify nahi ho paya." }
+                }
+            }
+        }
+    }
     var pendingInvoicePdf by remember { mutableStateOf("") }
     var pendingInvoiceQr by remember { mutableStateOf<Bitmap?>(null) }
     var pendingInvoiceQrAmount by remember { mutableStateOf(0.0) }
@@ -930,33 +963,55 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var complaintHistoryLoading by remember { mutableStateOf(false) }
     var complaintHistoryError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(activeTab, customerMobile) {
-        val cleanMobile = customerMobile.filter(Char::isDigit)
-        if (activeTab == 2 && cleanMobile.length == 10) {
-            while (true) {
-                try {
-                    val pendingId = prefs.getString("pending_order_access_binding", null).orEmpty()
-                    val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
-                    if (pendingId.isNotBlank() && pendingMobile == cleanMobile) {
-                        runCatching { withContext(Dispatchers.IO) { api.bindCustomerOrderAccess(pendingId, cleanMobile, customerAccessKey) } }
-                            .onSuccess { prefs.edit().remove("pending_order_access_binding").remove("pending_order_access_mobile").apply() }
+    LaunchedEffect(activeTab, customerAccountToken) {
+        if (activeTab == 2) {
+            if (customerAccountToken.isBlank()) {
+                customerAccountEntryMode = "login"
+                showCustomerAccountDialog = true
+                customerOrders = emptyList()
+                return@LaunchedEffect
+            }
+            ordersLoading = true
+            ordersError = false
+            try {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        api.customerAccount(
+                            "claim-legacy-orders",
+                            JSONObject().put("access_key", customerAccessKey),
+                            sessionToken = customerAccountToken
+                        )
                     }
-                    val raw = withContext(Dispatchers.IO) { api.customerOrders(cleanMobile, customerAccessKey) }
-                    val latestOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
-                        .sortedByDescending { it.optString("id") == initialOrderId }
-                    val ordersChanged = latestOrders.size != customerOrders.size ||
-                        latestOrders.indices.any { latestOrders[it].toString() != customerOrders[it].toString() }
-                    if (ordersChanged) {
-                        customerOrders = latestOrders
-                        if (!initialOrderId.isNullOrBlank()) selectedBillOrder = latestOrders.firstOrNull { it.optString("id") == initialOrderId }
-                    }
-                    ordersError = false
-                    ordersMessage = "Orders updated automatically."
-                } catch (e: Exception) {
-                    ordersError = true
-                    ordersMessage = e.message ?: "Orders refresh nahi ho paye. Retry karein."
                 }
-                delay(15000)
+                while (true) {
+                    try {
+                        val response = withContext(Dispatchers.IO) {
+                            api.customerAccount("orders", sessionToken = customerAccountToken)
+                        }
+                        if (!response.optBoolean("ok")) throw IOException(response.optString("error", "Orders load nahi hue."))
+                        val rows = response.optJSONArray("orders") ?: JSONArray()
+                        val latestOrders = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                            .sortedByDescending { it.optString("id") == initialOrderId }
+                        val ordersChanged = latestOrders.size != customerOrders.size ||
+                            latestOrders.indices.any { latestOrders[it].toString() != customerOrders[it].toString() }
+                        if (ordersChanged) {
+                            customerOrders = latestOrders
+                            if (!initialOrderId.isNullOrBlank()) selectedBillOrder = latestOrders.firstOrNull { it.optString("id") == initialOrderId }
+                        }
+                        ordersError = false
+                        ordersMessage = if (latestOrders.isEmpty()) "Is account par abhi koi eligible order nahi mila." else "${latestOrders.size} orders automatically updated."
+                    } catch (e: Exception) {
+                        ordersError = true
+                        ordersMessage = e.message ?: "Orders refresh nahi ho paye. Retry karein."
+                    } finally {
+                        ordersLoading = false
+                    }
+                    delay(15000)
+                }
+            } catch (e: Exception) {
+                ordersError = true
+                ordersMessage = e.message ?: "Orders load nahi ho paye."
+                ordersLoading = false
             }
         }
     }
@@ -1655,46 +1710,74 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                 }
                 item {
-                    if (customerMobile.filter(Char::isDigit).length == 10) {
-                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Orders linked to this device", fontWeight = FontWeight.SemiBold)
-                                    Text("+91 " + customerMobile.filter(Char::isDigit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (customerAccountToken.isBlank()) "Shopping account login required" else customerName.ifBlank { "Customer account" }, fontWeight = FontWeight.SemiBold)
+                            Text(if (customerAccountToken.isBlank()) "Login ke baad eligible orders yahan automatically dikhenge. Mobile ya order number baar-baar enter nahi karna padega." else "+91 $customerMobile", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        if (customerAccountToken.isBlank()) {
+                                            customerAccountEntryMode = "login"
+                                            showCustomerAccountDialog = true
+                                        } else {
+                                            ordersLoading = true
+                                            ordersError = false
+                                            scope.launch {
+                                                try {
+                                                    val response = withContext(Dispatchers.IO) { api.customerAccount("orders", sessionToken = customerAccountToken) }
+                                                    if (!response.optBoolean("ok")) throw IOException(response.optString("error", "Orders load nahi hue."))
+                                                    val rows = response.optJSONArray("orders") ?: JSONArray()
+                                                    customerOrders = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                                    ordersMessage = if (customerOrders.isEmpty()) "Is account par abhi koi eligible order nahi mila." else "${customerOrders.size} orders mile."
+                                                } catch (e: Exception) {
+                                                    ordersError = true
+                                                    ordersMessage = e.message ?: "Orders refresh nahi ho paye."
+                                                } finally { ordersLoading = false }
+                                            }
+                                        }
+                                    },
+                                    enabled = !ordersLoading
+                                ) { Text(if (customerAccountToken.isBlank()) "Login / Create account" else "Refresh orders") }
+                                if (customerAccountToken.isNotBlank()) {
+                                    TextButton(
+                                        enabled = !ordersLoading,
+                                        onClick = {
+                                            scope.launch {
+                                                runCatching { withContext(Dispatchers.IO) { api.customerAccount("logout", sessionToken = customerAccountToken) } }
+                                                customerAccountSecurePrefs?.edit()?.remove("session_token")?.apply()
+                                                customerAccountToken = ""
+                                                customerOrders = emptyList()
+                                                ordersMessage = "You are logged out."
+                                            }
+                                        }
+                                    ) { Text("Logout") }
                                 }
-                                TextButton(onClick = { editingOrdersMobile = true }) { Text("Change") }
                             }
                         }
                     }
-                    if (customerMobile.filter(Char::isDigit).length != 10 || editingOrdersMobile) {
-                        OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(15) }, Modifier.fillMaxWidth(), label = { Text("Registered mobile number (one-time setup)") }, supportingText = { Text("Number is saved on this device; next time orders load automatically.") }, singleLine = true)
-                    }
                 }
                 item {
-                    Button(enabled = !ordersLoading && customerMobile.filter(Char::isDigit).length == 10, onClick = {
-                        ordersLoading = true
-                        ordersError = false
-                        scope.launch {
-                            try {
-                                val cleanMobile = customerMobile.filter(Char::isDigit)
-                                val pendingId = prefs.getString("pending_order_access_binding", null).orEmpty()
-                                val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
-                                if (pendingId.isNotBlank() && pendingMobile == cleanMobile) {
-                                    runCatching {
-                                        withContext(Dispatchers.IO) { api.bindCustomerOrderAccess(pendingId, cleanMobile, customerAccessKey) }
-                                    }.onSuccess {
-                                        prefs.edit().remove("pending_order_access_binding").remove("pending_order_access_mobile").apply()
-                                    }
-                                }
-                                val raw = withContext(Dispatchers.IO) { api.customerOrders(cleanMobile, customerAccessKey) }
-                                customerOrders = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
-                                prefs.edit().putString("mobile", cleanMobile).apply()
-                                editingOrdersMobile = false
-                                ordersMessage = if (customerOrders.isEmpty()) "Is number par abhi koi order nahi mila." else customerOrders.size.toString() + " orders mile."
-                            } catch (e: Exception) { ordersError = true; ordersMessage = e.message ?: "Orders load nahi ho paye. Retry karein." }
-                            finally { ordersLoading = false }
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (ordersLoading) "Loading..." else if (ordersError) "Retry loading orders" else if (editingOrdersMobile || customerMobile.filter(Char::isDigit).length != 10) "Save & find my orders" else "Refresh my orders") }
+                    Button(
+                        enabled = !ordersLoading && customerAccountToken.isNotBlank(),
+                        onClick = {
+                            ordersLoading = true
+                            ordersError = false
+                            scope.launch {
+                                try {
+                                    val response = withContext(Dispatchers.IO) { api.customerAccount("orders", sessionToken = customerAccountToken) }
+                                    if (!response.optBoolean("ok")) throw IOException(response.optString("error", "Orders load nahi hue."))
+                                    val rows = response.optJSONArray("orders") ?: JSONArray()
+                                    customerOrders = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                    ordersMessage = if (customerOrders.isEmpty()) "Is account par abhi koi eligible order nahi mila." else "${customerOrders.size} orders mile."
+                                } catch (e: Exception) {
+                                    ordersError = true
+                                    ordersMessage = e.message ?: "Orders refresh nahi ho paye."
+                                } finally { ordersLoading = false }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (ordersLoading) "Loading..." else "Refresh my orders") }
                 }
                 item {
                     StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -1705,7 +1788,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         }
                     }
                 }
-                if (customerOrders.isEmpty() && !ordersLoading && !ordersError && customerMobile.filter(Char::isDigit).length == 10) item {
+                if (customerOrders.isEmpty() && !ordersLoading && !ordersError && customerAccountToken.isNotBlank()) item {
                     StorePremiumSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("📦", style = MaterialTheme.typography.displaySmall)
@@ -2817,8 +2900,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Your details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            OutlinedTextField(customerName, { customerName = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
-                            OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(10) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, supportingText = { Text("${customerMobile.length}/10 digits") }, singleLine = true)
+                            OutlinedTextField(customerName, { customerName = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, readOnly = customerAccountToken.isNotBlank(), singleLine = true)
+                            OutlinedTextField(customerMobile, { customerMobile = it.filter(Char::isDigit).take(10) }, Modifier.fillMaxWidth(), label = { Text("Mobile number") }, supportingText = { Text("${customerMobile.length}/10 digits") }, readOnly = customerAccountToken.isNotBlank(), singleLine = true)
                         }
                     }
                     StoreGlassSurface(
@@ -3092,6 +3175,12 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     if (!shopIsOpen) { checkoutMessage = shopAvailability.message; return@Button }
                     if (orderType == "home_delivery" && !homeDeliveryAvailable) { checkoutMessage = "Home delivery abhi available nahi hai."; return@Button }
                     if (orderType == "pickup" && !pickupAvailable) { checkoutMessage = "Pickup abhi available nahi hai."; return@Button }
+                    if (customerAccountToken.isBlank()) {
+                        checkoutMessage = "Order place karne se pehle apne shopping account mein login ya register karein."
+                        customerAccountEntryMode = "login"
+                        showCustomerAccountDialog = true
+                        return@Button
+                    }
                     val cleanName = customerName.trim()
                     val cleanMobile = customerMobile.filter(Char::isDigit)
                     if (cleanName.isBlank()) { checkoutMessage = "Customer name enter karein."; return@Button }
@@ -3133,7 +3222,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     .put("note", if (packingNote.isBlank()) JSONObject.NULL else packingNote.trim()))
                                 .put("p_delivery_slot_id", if (deliverySlotEnabled) selectedDeliverySlotId ?: JSONObject.NULL else JSONObject.NULL)
                             val result = withContext(Dispatchers.IO) {
-                                val placed = api.placeOrder(payload)
+                                val placed = api.placeOrderForAccount(payload, customerAccountToken)
                                 val orderId = placed.optString("order_id")
                                 if (orderId.isNotBlank()) {
                                     // Persist the order ID immediately: a follow-up access-link or push failure
@@ -3181,6 +3270,22 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }) { Text(if (checkoutBusy) "Please wait..." else "Confirm order") }
             },
             dismissButton = { TextButton(onClick = { showCheckout = false }, enabled = !checkoutBusy) { Text("Cancel") } }
+        )
+    }
+    if (showCustomerAccountDialog) {
+        CustomerAccountDialog(
+            api = api,
+            initialMode = customerAccountEntryMode,
+            onDismiss = { showCustomerAccountDialog = false },
+            onAuthenticated = { token, name, mobile ->
+                customerAccountSecurePrefs?.edit()?.putString("session_token", token)?.apply()
+                customerAccountToken = token
+                customerName = name
+                customerMobile = mobile
+                prefs.edit().putString("mobile", mobile).apply()
+                showCustomerAccountDialog = false
+                ordersMessage = "Account login successful. Orders securely load ho rahe hain."
+            }
         )
     }
     if (showAddressMapPicker) {
