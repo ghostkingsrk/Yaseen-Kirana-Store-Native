@@ -8,10 +8,6 @@ import android.content.Intent
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import android.net.Uri
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicBoolean
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -70,90 +66,7 @@ class StoreMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title ?: message.data["title"] ?: "Yaseen Kirana Store"
         val body = message.notification?.body ?: message.data["body"] ?: "Aapke order ka update aaya hai."
         val orderId = message.data["order_id"].orEmpty()
-        val isAdminNewOrder = packageName.endsWith(".admin") &&
-            orderId.isNotBlank() && title.startsWith("New Order #", ignoreCase = true)
-        val jarvisEnabled = getSharedPreferences("jarvis_settings", Context.MODE_PRIVATE)
-            .getBoolean("enabled_v1", false)
-
-        // JARVIS replaces only new-order alerts in the Admin APK when explicitly enabled.
-        // All other admin alerts and all customer alerts retain normal notifications.
-        if (isAdminNewOrder && jarvisEnabled && announceAdminOrder(title, body, orderId)) return
         showNotification(title, body, message.data)
-    }
-
-    private fun announceAdminOrder(title: String, body: String, orderId: String): Boolean {
-        val prefs = getSharedPreferences("jarvis_order_voice", Context.MODE_PRIVATE)
-        val announced = prefs.getStringSet("announced_order_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
-        if (orderId in announced) return true
-
-        val orderNumber = title.substringAfter("New Order #").trim().ifBlank { "naya" }
-        val details = body.split("·", limit = 2)
-        val customer = details.getOrNull(0)?.trim().orEmpty()
-        val amount = details.getOrNull(1)?.trim()?.removePrefix("₹")?.trim().orEmpty()
-        val speech = buildString {
-            append("Hi Shahrukh Bhai, naya order aaya hai. Order number ")
-            append(orderNumber).append(". ")
-            if (customer.isNotBlank()) append(customer).append(" ka order hai. ")
-            if (amount.isNotBlank()) append("Kul bill ").append(amount).append(" rupaye. ")
-            append("Kripya Admin app mein order check kar lijiye.")
-        }
-
-        val fallbackShown = AtomicBoolean(false)
-        fun fallback() {
-            if (fallbackShown.compareAndSet(false, true)) {
-                showNotification(title, body, mapOf("order_id" to orderId, "url" to "/admin/?order=$orderId"))
-            }
-        }
-
-        return try {
-            val engineRef = arrayOfNulls<TextToSpeech>(1)
-            val engine = TextToSpeech(this) { status ->
-                val readyEngine = engineRef[0] ?: return@TextToSpeech
-                if (status != TextToSpeech.SUCCESS) {
-                    fallback()
-                    runCatching { readyEngine.shutdown() }
-                    return@TextToSpeech
-                }
-                val language = runCatching { readyEngine.setLanguage(Locale("hi", "IN")) }
-                    .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
-                runCatching {
-                    val hindiVoices = readyEngine.voices.orEmpty().filter { it.locale.language == "hi" }
-                    val maleHindiVoice = hindiVoices
-                        .filter { it.name.contains("male", true) || it.name.contains("masculine", true) }
-                        .sortedBy { it.isNetworkConnectionRequired }
-                        .firstOrNull()
-                    val hindiFallback = hindiVoices.sortedBy { it.isNetworkConnectionRequired }.firstOrNull()
-                    (maleHindiVoice ?: hindiFallback)?.let { readyEngine.voice = it }
-                    readyEngine.setPitch(0.74f)
-                    readyEngine.setSpeechRate(1.18f)
-                }
-                if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    fallback()
-                    runCatching { readyEngine.shutdown() }
-                    return@TextToSpeech
-                }
-                readyEngine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { runCatching { readyEngine.shutdown() } }
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { fallback(); runCatching { readyEngine.shutdown() } }
-                    override fun onError(utteranceId: String?, errorCode: Int) { fallback(); runCatching { readyEngine.shutdown() } }
-                })
-                val result = readyEngine.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "jarvis_order_$orderId")
-                if (result == TextToSpeech.ERROR) {
-                    fallback()
-                    runCatching { readyEngine.shutdown() }
-                } else {
-                    val updated = (announced + orderId).toList().takeLast(100).toSet()
-                    prefs.edit().putStringSet("announced_order_ids", updated).apply()
-                }
-            }
-            engineRef[0] = engine
-            true
-        } catch (_: Exception) {
-            fallback()
-            false
-        }
     }
 
     private fun showNotification(title: String, body: String, data: Map<String, String>) {
