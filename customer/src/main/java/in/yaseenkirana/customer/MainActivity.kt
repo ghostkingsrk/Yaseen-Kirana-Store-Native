@@ -334,6 +334,24 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val api = remember { StoreApi() }
     fun lastKnownCoordinates(): Pair<Double?, Double?> { return try { val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager; val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED; val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; if(!fine&&!coarse) return Pair(null,null); Configuration.getInstance().userAgentValue=context.packageName; val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{provider->runCatching{lm.getLastKnownLocation(provider)}.getOrNull()}.maxByOrNull{it.time}; Pair(loc?.latitude,loc?.longitude) } catch(_:Exception){Pair(null,null)} }
     val scope = rememberCoroutineScope()
+    suspend fun retryPendingOrderAccessBinding() {
+        val pendingOrderId = prefs.getString("pending_order_access_binding", null).orEmpty()
+        val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
+        if (pendingOrderId.isBlank() || pendingMobile.isBlank()) return
+        if (!Regex("^[0-9a-fA-F-]{36}$").matches(pendingOrderId) ||
+            pendingMobile.filter(Char::isDigit).length !in 10..15) return
+        withContext(Dispatchers.IO) {
+            api.bindCustomerOrderAccess(pendingOrderId, pendingMobile, customerAccessKey)
+        }
+        prefs.edit()
+            .remove("pending_order_access_binding")
+            .remove("pending_order_access_mobile")
+            .apply()
+    }
+    LaunchedEffect(Unit) {
+        runCatching { retryPendingOrderAccessBinding() }
+            .onFailure { android.util.Log.w("CustomerAccount", "Pending order access binding will retry on next app open.", it) }
+    }
     suspend fun refreshCustomerKhata() {
         if (khataSessionToken.isBlank()) return
         khataLoading = true
