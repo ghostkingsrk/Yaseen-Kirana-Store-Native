@@ -18,6 +18,7 @@ import java.net.URI
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.security.MessageDigest
 
 data class StoreSession(val accessToken:String,val refreshToken:String,val userId:String)
 data class StoreDeliverySlot(val id:String,val slotDate:String,val startTime:String,val endTime:String,val capacity:Int,val remaining:Int) {
@@ -171,6 +172,33 @@ class StoreApi {
   JSONObject(call("rest/v1/rpc/$name",session.accessToken,"POST",args.toString()))
  fun adminDebtorBalances(session:StoreSession,mobile:String?=null):JSONArray =
   JSONArray(call("rest/v1/rpc/admin_get_debtor_balances",session.accessToken,"POST",JSONObject().put("p_customer_mobile",mobile?.takeIf{it.isNotBlank()}?:JSONObject.NULL).toString()))
+ fun customerAccount(action:String,payload:JSONObject=JSONObject(),sessionToken:String?=null,adminSession:StoreSession?=null):JSONObject {
+  val body=JSONObject(payload.toString()).put("action",action)
+  if(!sessionToken.isNullOrBlank())body.put("session_token",sessionToken)
+  return JSONObject(call("functions/v1/customer-account",adminSession?.accessToken,"POST",body.toString()))
+ }
+ fun customerAccountSessionHash(sessionToken:String):String {
+  require(sessionToken.length in 40..100) { "Customer session invalid hai." }
+  return MessageDigest.getInstance("SHA-256").digest(sessionToken.toByteArray(Charsets.UTF_8))
+   .joinToString("") { "%02x".format(it) }
+ }
+ fun placeOrderForAccount(payload:JSONObject,sessionToken:String):JSONObject {
+  val args=JSONObject()
+   .put("p_session_hash",customerAccountSessionHash(sessionToken))
+   .put("p_order_type",payload.optString("p_order_type"))
+   .put("p_delivery_address",payload.opt("p_delivery_address")?:JSONObject.NULL)
+   .put("p_pickup_time",payload.opt("p_pickup_time")?:JSONObject.NULL)
+   .put("p_payment_method",payload.optString("p_payment_method"))
+   .put("p_customer_note",payload.opt("p_customer_note")?:JSONObject.NULL)
+   .put("p_items",payload.optJSONArray("p_items")?:JSONArray())
+   .put("p_customer_latitude",payload.opt("p_customer_latitude")?:JSONObject.NULL)
+   .put("p_customer_longitude",payload.opt("p_customer_longitude")?:JSONObject.NULL)
+   .put("p_claim_offer",payload.optBoolean("p_claim_offer",false))
+   .put("p_offer_id",payload.opt("p_offer_id")?:JSONObject.NULL)
+   .put("p_packing_preference",payload.optJSONObject("p_packing_preference")?:JSONObject())
+   .put("p_delivery_slot_id",payload.opt("p_delivery_slot_id")?:JSONObject.NULL)
+  return JSONObject(call("rest/v1/rpc/place_store_order_with_account_and_offer_and_delivery_slot",method="POST",body=args.toString()))
+ }
  fun customerKhata(action:String,payload:JSONObject=JSONObject(),session:StoreSession?=null):JSONObject {
   val body=JSONObject(payload.toString()).put("action",action)
   return JSONObject(call("functions/v1/customer-khata",session?.accessToken,"POST",body.toString()))
