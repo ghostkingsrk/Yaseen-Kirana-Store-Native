@@ -1758,28 +1758,6 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     }
                 }
                 item {
-                    Button(
-                        enabled = !ordersLoading && customerAccountToken.isNotBlank(),
-                        onClick = {
-                            ordersLoading = true
-                            ordersError = false
-                            scope.launch {
-                                try {
-                                    val response = withContext(Dispatchers.IO) { api.customerAccount("orders", sessionToken = customerAccountToken) }
-                                    if (!response.optBoolean("ok")) throw IOException(response.optString("error", "Orders load nahi hue."))
-                                    val rows = response.optJSONArray("orders") ?: JSONArray()
-                                    customerOrders = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                                    ordersMessage = if (customerOrders.isEmpty()) "Is account par abhi koi eligible order nahi mila." else "${customerOrders.size} orders mile."
-                                } catch (e: Exception) {
-                                    ordersError = true
-                                    ordersMessage = e.message ?: "Orders refresh nahi ho paye."
-                                } finally { ordersLoading = false }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (ordersLoading) "Loading..." else "Refresh my orders") }
-                }
-                item {
                     StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                         Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             if (ordersLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
