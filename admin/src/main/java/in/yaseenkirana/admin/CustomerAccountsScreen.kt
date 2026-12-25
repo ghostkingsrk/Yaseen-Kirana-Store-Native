@@ -1,6 +1,7 @@
 package com.yaseen.kirana.admin
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,6 +49,12 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
     var requests by remember { mutableStateOf(JSONArray()) }
     var sessions by remember { mutableStateOf(JSONArray()) }
     var khataLinks by remember { mutableStateOf(JSONArray()) }
+    var khataAccounts by remember { mutableStateOf(JSONArray()) }
+    var selectedCustomerId by remember { mutableStateOf("") }
+    var selectedKhataId by remember { mutableStateOf("") }
+    var customerMenuExpanded by remember { mutableStateOf(false) }
+    var khataMenuExpanded by remember { mutableStateOf(false) }
+    var successMessage by remember { mutableStateOf("") }
     var issuedCode by remember { mutableStateOf("") }
     var issuedFor by remember { mutableStateOf("") }
 
@@ -53,6 +62,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
         scope.launch {
             loading = true
             error = ""
+            successMessage = ""
             try {
                 val result = withContext(Dispatchers.IO) {
                     api.customerAccount("admin-list", adminSession = session)
@@ -63,6 +73,9 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                     requests = result.optJSONArray("reset_requests") ?: JSONArray()
                     sessions = result.optJSONArray("sessions") ?: JSONArray()
                     khataLinks = result.optJSONArray("khata_links") ?: JSONArray()
+                    khataAccounts = result.optJSONArray("khata_accounts") ?: JSONArray()
+                    if (selectedCustomerId.isBlank() && customers.length() > 0) selectedCustomerId = customers.optJSONObject(0)?.optString("id").orEmpty()
+                    if (selectedKhataId.isBlank() && khataAccounts.length() > 0) selectedKhataId = khataAccounts.optJSONObject(0)?.optString("id").orEmpty()
                 }
             } catch (e: Exception) {
                 error = e.message ?: "Customer Account service abhi available nahi hai."
@@ -89,7 +102,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                         issuedCode = result.optString("reset_code")
                         issuedFor = payload.optString("request_id")
                     } else {
-                        error = success
+                        successMessage = success
                     }
                     refresh()
                 }
@@ -133,6 +146,9 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
             }
         }
         if (loading) item { CircularProgressIndicator() }
+        if (successMessage.isNotBlank()) item {
+            Card(Modifier.fillMaxWidth()) { Text(successMessage, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.primary) }
+        }
         if (error.isNotBlank()) item {
             Card(Modifier.fillMaxWidth()) {
                 Text(error, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.error)
@@ -206,6 +222,36 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                     ) { Text("Revoke session") }
                 }
             }
+        }
+        item {
+            Text("Link approved Khata account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Sirf verified shopping account ko existing approved Khata se manually link karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { customerMenuExpanded = true }, enabled = !loading && customers.length() > 0, modifier = Modifier.fillMaxWidth()) {
+                    val selected = (0 until customers.length()).mapNotNull { customers.optJSONObject(it) }.firstOrNull { it.optString("id") == selectedCustomerId }
+                    Text(selected?.let { "Customer: ${it.optString("customer_name")} · ${it.optString("customer_mobile")}" } ?: "Select shopping account")
+                }
+                DropdownMenu(expanded = customerMenuExpanded, onDismissRequest = { customerMenuExpanded = false }) {
+                    (0 until customers.length()).mapNotNull { customers.optJSONObject(it) }.forEach { row ->
+                        DropdownMenuItem(text = { Text("${row.optString("customer_name")} · ${row.optString("customer_mobile")}") }, onClick = { selectedCustomerId = row.optString("id"); customerMenuExpanded = false })
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { khataMenuExpanded = true }, enabled = !loading && khataAccounts.length() > 0, modifier = Modifier.fillMaxWidth()) {
+                    val selected = (0 until khataAccounts.length()).mapNotNull { khataAccounts.optJSONObject(it) }.firstOrNull { it.optString("id") == selectedKhataId }
+                    Text(selected?.let { "Khata: ${it.optString("customer_name")} · ${it.optString("customer_mobile")}" } ?: "Select approved Khata account")
+                }
+                DropdownMenu(expanded = khataMenuExpanded, onDismissRequest = { khataMenuExpanded = false }) {
+                    (0 until khataAccounts.length()).mapNotNull { khataAccounts.optJSONObject(it) }.forEach { row ->
+                        DropdownMenuItem(text = { Text("${row.optString("customer_name")} · ${row.optString("customer_mobile")}") }, onClick = { selectedKhataId = row.optString("id"); khataMenuExpanded = false })
+                    }
+                }
+            }
+            Button(onClick = { perform("admin-link-khata", JSONObject().put("customer_account_id", selectedCustomerId).put("khata_account_id", selectedKhataId), "Khata account successfully linked.") }, enabled = !loading && selectedCustomerId.isNotBlank() && selectedKhataId.isNotBlank()) { Text("Verify & link Khata") }
+            if (khataAccounts.length() == 0) Text("No approved Khata account available for linking.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
         item {
             Text("Khata account links · ${khataLinks.length()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
