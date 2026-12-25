@@ -50,6 +50,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
     var sessions by remember { mutableStateOf(JSONArray()) }
     var khataLinks by remember { mutableStateOf(JSONArray()) }
     var khataAccounts by remember { mutableStateOf(JSONArray()) }
+    var auditLogs by remember { mutableStateOf(JSONArray()) }
     var selectedCustomerId by remember { mutableStateOf("") }
     var selectedKhataId by remember { mutableStateOf("") }
     var customerMenuExpanded by remember { mutableStateOf(false) }
@@ -74,6 +75,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                     sessions = result.optJSONArray("sessions") ?: JSONArray()
                     khataLinks = result.optJSONArray("khata_links") ?: JSONArray()
                     khataAccounts = result.optJSONArray("khata_accounts") ?: JSONArray()
+                    auditLogs = result.optJSONArray("audit_logs") ?: JSONArray()
                     if (selectedCustomerId.isBlank() && customers.length() > 0) selectedCustomerId = customers.optJSONObject(0)?.optString("id").orEmpty()
                     val linkedIds = (0 until khataLinks.length()).mapNotNull { khataLinks.optJSONObject(it)?.optString("khata_account_id") }.toSet()
                     val availableIds = (0 until khataAccounts.length()).mapNotNull { khataAccounts.optJSONObject(it)?.takeIf { row -> row.optString("id") !in linkedIds }?.optString("id") }.toSet()
@@ -104,7 +106,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                         issuedCode = result.optString("reset_code")
                         issuedFor = payload.optString("request_id")
                     } else {
-                        successMessage = success
+                        successMessage = if (result.has("audit_logged") && !result.optBoolean("audit_logged")) "$success Audit log save nahi hua; Admin ko technical check karna hoga." else success
                     }
                     refresh()
                 }
@@ -273,13 +275,27 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
             }
         }
         item {
+            Text("Account activity history · ${auditLogs.length()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Admin actions ka audit record. PIN ya reset code kabhi history mein store nahi hota.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        }
+        items((0 until auditLogs.length()).mapNotNull { auditLogs.optJSONObject(it) }, key = { "audit-" + it.optString("id") }) { entry ->
+            val customer = entry.optJSONObject("customer")
+            val actionLabel = when (entry.optString("action")) {
+                "pin_reset_issued" -> "PIN reset code issued"
+                "pin_reset_rejected" -> "PIN reset request rejected"
+                "session_revoked" -> "Customer device session revoked"
+                "khata_link_created" -> "Khata account linked"
+                else -> "Account action"
+            }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Activity history", fontWeight = FontWeight.Bold)
-                    Text("Detailed account audit-log API/table abhi backend source mein available nahi hai. Isliye yahan fabricated history nahi dikhayi ja rahi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(actionLabel, fontWeight = FontWeight.Bold)
+                    Text(customer?.let { "${it.optString("customer_name")} · ${it.optString("customer_mobile")}" } ?: "Customer record unavailable", style = MaterialTheme.typography.bodySmall)
+                    Text(entry.optString("created_at"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
         }
+        if (auditLogs.length() == 0) item { Text("Abhi koi Admin account activity record nahi hai.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
         item { Spacer(Modifier.height(12.dp)) }
     }
 }
