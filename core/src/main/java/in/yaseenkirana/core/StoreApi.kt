@@ -494,14 +494,6 @@ class StoreApi {
    StorePhotoMatch(o.optString("product_id"),o.optDouble("confidence").coerceIn(0.0,1.0),o.optString("reason").take(160))
   }}.filter { match -> products.any { it.id==match.productId } }.sortedByDescending { it.confidence }.take(6)
  }
- fun jarvisInterpret(transcript:String,session:StoreSession,conversationContext:String=""):JSONObject {
-  require(transcript.isNotBlank()) { "JARVIS command empty hai." }
-  val payload=JSONObject()
-   .put("action","interpret")
-   .put("transcript",transcript.take(1200))
-   .put("conversation_context",conversationContext.take(1200))
-  return JSONObject(call("functions/v1/jarvis-assistant",session.accessToken,"POST",payload.toString()))
- }
  fun adminUpsertSettings(table:String,body:JSONObject,session:StoreSession):JSONObject {
   val response=call("rest/v1/$table?on_conflict=id",session.accessToken,"POST",body.toString(),"resolution=merge-duplicates,return=representation")
   val rows=JSONArray(response)
