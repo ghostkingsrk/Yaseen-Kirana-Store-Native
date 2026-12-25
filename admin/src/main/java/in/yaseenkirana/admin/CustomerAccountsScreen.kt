@@ -58,13 +58,11 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
     var khataMenuExpanded by remember { mutableStateOf(false) }
     var successMessage by remember { mutableStateOf("") }
     var issuedCode by remember { mutableStateOf("") }
-    var issuedFor by remember { mutableStateOf("") }
 
     fun refresh() {
         scope.launch {
             loading = true
             error = ""
-            successMessage = ""
             try {
                 val result = withContext(Dispatchers.IO) {
                     api.customerAccount("admin-list", adminSession = session)
@@ -105,7 +103,6 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                 } else {
                     if (action == "admin-issue-pin-reset") {
                         issuedCode = result.optString("reset_code")
-                        issuedFor = payload.optString("request_id")
                     } else {
                         successMessage = if (result.has("audit_logged") && !result.optBoolean("audit_logged")) "$success Audit log save nahi hua; Admin ko technical check karna hoga." else success
                     }
@@ -129,8 +126,11 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
         }
     val pendingRequests = (0 until requests.length()).mapNotNull { requests.optJSONObject(it) }
         .filter { it.optString("status") == "pending" }
-    val activeSessions = (0 until sessions.length()).mapNotNull { sessions.optJSONObject(it) }
-        .filter { it.isNull("revoked_at") && it.optString("expires_at") > java.time.Instant.now().toString() }
+    val now = java.time.Instant.now()
+    val activeSessionRows = (0 until sessions.length()).mapNotNull { sessions.optJSONObject(it) }
+        .filter { device ->
+            device.isNull("revoked_at") && runCatching { java.time.Instant.parse(device.optString("expires_at")).isAfter(now) }.getOrDefault(false)
+        }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(12.dp),
@@ -142,14 +142,14 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                     Text("Customer Account Center", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Shopping login, PIN recovery aur device sessions ka Admin control.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
-                TextButton(onClick = { refresh() }, enabled = !loading) { Text("Refresh") }
+                TextButton(onClick = { successMessage = ""; refresh() }, enabled = !loading) { Text("Refresh") }
             }
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SummaryCard("Accounts", customers.length().toString(), Modifier.weight(1f))
                 SummaryCard("PIN requests", pendingRequests.size.toString(), Modifier.weight(1f))
-                SummaryCard("Active devices", activeSessions.size.toString(), Modifier.weight(1f))
+                SummaryCard("Active devices", activeSessionRows.size.toString(), Modifier.weight(1f))
             }
         }
         if (loading) item { CircularProgressIndicator() }
@@ -167,7 +167,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                     Text("One-time PIN reset code", fontWeight = FontWeight.Bold)
                     SelectionContainer { Text(issuedCode, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary) }
                     Text("Customer ko verified identity ke baad hi code dein. Code 15 minutes ke liye valid hai; customer new PIN set karega.", style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { issuedCode = ""; issuedFor = "" }) { Text("Hide code") }
+                    TextButton(onClick = { issuedCode = "" }) { Text("Hide code") }
                 }
             }
         }
@@ -217,7 +217,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
             }
         }
         item { Text("Customer device sessions · ${sessions.length()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-        items((0 until sessions.length()).mapNotNull { sessions.optJSONObject(it) }.filter { it.isNull("revoked_at") }, key = { "session-" + it.optString("id") }) { device ->
+        items(activeSessionRows, key = { "session-" + it.optString("id") }) { device ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(device.optString("device_label", "Customer device"), fontWeight = FontWeight.Bold)
