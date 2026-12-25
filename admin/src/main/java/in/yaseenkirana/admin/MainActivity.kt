@@ -337,13 +337,14 @@ private fun buildHindiProductDescription(name:String,unit:String,keywords:String
 }
 
 private data class WhatsAppImportLine(val rawName:String,val productId:String,val quantity:String,val optionId:String="",val grams:String="")
-private val adminTabs=listOf("Dashboard","Orders","Customers","Khata Management","Products","Categories","Banners","Offers","Festivals","WhatsApp Import","Delivery","Counter","Inventory","Reports","Cashbook","Complaints","Reviews","Feedback","Notifications","Settings","Supplier Khata")
+private val adminTabs=listOf("Dashboard","Orders","Customers","Customer Accounts","Khata Management","Products","Categories","Banners","Offers","Festivals","WhatsApp Import","Delivery","Counter","Inventory","Reports","Cashbook","Complaints","Reviews","Feedback","Notifications","Settings","Supplier Khata")
 private fun adminQuickSearchMatches(destination:String,query:String):Boolean{
  val q=query.trim().lowercase()
  if(q.isBlank())return true
  val aliases=when(destination){
   "Orders"->"order booking delivery"
   "Customers"->"customer grahak"
+  "Customer Accounts"->"customer account login pin reset device session recovery"
   "Khata Management"->"khata udhar udhaar mera khata balance"
   "Products"->"product saman maal item"
   "Categories"->"category varg"
@@ -801,6 +802,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
  val activeDataFailures=when(tab){
   "Dashboard"->failedAdminSections.intersect(setOf("Orders","Products","Complaints","Counter history"))
   "Orders","Customers"->failedAdminSections.intersect(setOf("Orders"))
+  "Customer Accounts"->emptySet()
   "Products"->failedAdminSections.intersect(setOf("Products"))
   "Categories"->failedAdminSections.intersect(setOf("Categories"))
   "Banners"->failedAdminSections.intersect(setOf("Banners"))
@@ -1005,6 +1007,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
        if(customerGroups.isEmpty())item{AdminEmptyState(if(customerSearch.isBlank())"No customer history yet" else "No matching customers",if(customerSearch.isBlank())"Customer orders aane par unki purchase history yahan dikhegi." else "Naam ya mobile spelling check karein, ya search clear karke dobara dekhein.","♙")}
       }
      }
+     "Customer Accounts"->{val ss=session;if(ss==null)AdminEmptyState("Admin login required","Customer Account Center kholne ke liye Admin session zaroori hai.","🔐") else CustomerAccountsScreen(api,ss)}
      "Khata Management"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
       item{Text("Khata Management",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Customer udhaar registrations, pending requests aur manual entries.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       item{
