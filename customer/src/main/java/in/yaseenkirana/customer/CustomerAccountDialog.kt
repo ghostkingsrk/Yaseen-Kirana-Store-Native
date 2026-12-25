@@ -3,6 +3,8 @@ package com.yaseen.kirana.customer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -158,7 +161,7 @@ internal fun CustomerAccountDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (mode == "register") {
                     OutlinedTextField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("Full name") }, singleLine = true)
@@ -172,10 +175,10 @@ internal fun CustomerAccountDialog(
                     OutlinedTextField(resetCode, { resetCode = it.filter(Char::isDigit).take(12) }, Modifier.fillMaxWidth(), label = { Text("Admin one-time reset code") }, supportingText = { Text("${resetCode.length}/12 digits") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 }
                 if (mode != "recover") {
-                    OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text(if (mode == "setpin") "New 6-digit PIN" else "6-digit PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
+                    OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text(if (mode == "setpin") "New 6-digit PIN" else "6-digit PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                 }
                 if (mode == "register" || mode == "setpin") {
-                    OutlinedTextField(confirmPin, { confirmPin = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text("Confirm 6-digit PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
+                    OutlinedTextField(confirmPin, { confirmPin = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text("Confirm 6-digit PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), singleLine = true)
                 }
                 if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall, color = if (message.contains("ho gaya") || message.contains("bhej di gayi")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             }
