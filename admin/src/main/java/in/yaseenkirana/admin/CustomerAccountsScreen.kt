@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -164,7 +165,7 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("One-time PIN reset code", fontWeight = FontWeight.Bold)
-                    Text(issuedCode, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                    SelectionContainer { Text(issuedCode, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary) }
                     Text("Customer ko verified identity ke baad hi code dein. Code 15 minutes ke liye valid hai; customer new PIN set karega.", style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { issuedCode = ""; issuedFor = "" }) { Text("Hide code") }
                 }
