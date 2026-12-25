@@ -75,7 +75,9 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
                     khataLinks = result.optJSONArray("khata_links") ?: JSONArray()
                     khataAccounts = result.optJSONArray("khata_accounts") ?: JSONArray()
                     if (selectedCustomerId.isBlank() && customers.length() > 0) selectedCustomerId = customers.optJSONObject(0)?.optString("id").orEmpty()
-                    if (selectedKhataId.isBlank() && khataAccounts.length() > 0) selectedKhataId = khataAccounts.optJSONObject(0)?.optString("id").orEmpty()
+                    val linkedIds = (0 until khataLinks.length()).mapNotNull { khataLinks.optJSONObject(it)?.optString("khata_account_id") }.toSet()
+                    val availableIds = (0 until khataAccounts.length()).mapNotNull { khataAccounts.optJSONObject(it)?.takeIf { row -> row.optString("id") !in linkedIds }?.optString("id") }.toSet()
+                    if (selectedKhataId !in availableIds) selectedKhataId = availableIds.firstOrNull().orEmpty()
                 }
             } catch (e: Exception) {
                 error = e.message ?: "Customer Account service abhi available nahi hai."
@@ -114,6 +116,8 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
         }
     }
 
+    val linkedKhataIds = (0 until khataLinks.length()).mapNotNull { khataLinks.optJSONObject(it)?.optString("khata_account_id") }.toSet()
+    val availableKhataRows = (0 until khataAccounts.length()).mapNotNull { khataAccounts.optJSONObject(it) }.filter { it.optString("id") !in linkedKhataIds }
     val customerRows = (0 until customers.length()).mapNotNull { customers.optJSONObject(it) }
         .filter {
             search.isBlank() ||
@@ -240,18 +244,18 @@ internal fun CustomerAccountsScreen(api: StoreApi, session: StoreSession) {
             }
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { khataMenuExpanded = true }, enabled = !loading && khataAccounts.length() > 0, modifier = Modifier.fillMaxWidth()) {
-                    val selected = (0 until khataAccounts.length()).mapNotNull { khataAccounts.optJSONObject(it) }.firstOrNull { it.optString("id") == selectedKhataId }
+                OutlinedButton(onClick = { khataMenuExpanded = true }, enabled = !loading && availableKhataRows.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                    val selected = availableKhataRows.firstOrNull { it.optString("id") == selectedKhataId }
                     Text(selected?.let { "Khata: ${it.optString("customer_name")} · ${it.optString("customer_mobile")}" } ?: "Select approved Khata account")
                 }
                 DropdownMenu(expanded = khataMenuExpanded, onDismissRequest = { khataMenuExpanded = false }) {
-                    (0 until khataAccounts.length()).mapNotNull { khataAccounts.optJSONObject(it) }.forEach { row ->
+                    availableKhataRows.forEach { row ->
                         DropdownMenuItem(text = { Text("${row.optString("customer_name")} · ${row.optString("customer_mobile")}") }, onClick = { selectedKhataId = row.optString("id"); khataMenuExpanded = false })
                     }
                 }
             }
             Button(onClick = { perform("admin-link-khata", JSONObject().put("customer_account_id", selectedCustomerId).put("khata_account_id", selectedKhataId), "Khata account successfully linked.") }, enabled = !loading && selectedCustomerId.isNotBlank() && selectedKhataId.isNotBlank()) { Text("Verify & link Khata") }
-            if (khataAccounts.length() == 0) Text("No approved Khata account available for linking.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            if (availableKhataRows.isEmpty()) Text("No unlinked approved Khata account available for linking.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
         item {
             Text("Khata account links · ${khataLinks.length()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
