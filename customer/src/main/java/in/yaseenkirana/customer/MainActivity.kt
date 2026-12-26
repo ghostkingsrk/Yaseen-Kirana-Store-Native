@@ -426,8 +426,13 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         runCatching {
             withContext(Dispatchers.IO) {
                 val token = Tasks.await(FirebaseMessaging.getInstance().token)
+                val accountMobile = if (customerAccountToken.isNotBlank()) {
+                    val account = api.customerAccount("me", sessionToken = customerAccountToken)
+                    if (!account.optBoolean("ok")) throw IOException(account.optString("error", "Customer session verify nahi hua."))
+                    account.optJSONObject("customer")?.optString("customer_mobile").orEmpty()
+                } else null
                 val khataMobile = khataSecurePrefs?.getString("customer_mobile", null)
-                val mobile = if (customerAccountToken.isNotBlank()) prefs.getString("mobile", null) else khataMobile
+                val mobile = accountMobile?.takeIf { it.isNotBlank() } ?: khataMobile
                 api.registerFcmToken(
                     token,
                     role = "customer",
