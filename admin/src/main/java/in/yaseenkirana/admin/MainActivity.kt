@@ -742,7 +742,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
         message="Packet ka text clear nahi mila. Roshni badhakar photo dobara lein."
         playCounterScanBeep(false)
        }else{
-        fun normalizeScanText(value:String)=value.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+")," ").trim()
+        fun normalizeScanText(value:String)=value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+")," ").trim()
         val normalized=normalizeScanText(recognized)
         val scanWords=normalized.split(Regex("\\s+")).filter{it.length>=3}.toSet()
         val best=products.filter{it.optBoolean("is_available",true)}.map{p->
