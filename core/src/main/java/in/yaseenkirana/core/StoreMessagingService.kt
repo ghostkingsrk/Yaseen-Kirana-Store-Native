@@ -19,12 +19,14 @@ class StoreMessagingService : FirebaseMessagingService() {
         super.onNewToken(token)
         if (!packageName.endsWith(".admin")) {
             val prefs = getSharedPreferences("yaseen_customer", Context.MODE_PRIVATE)
-            // A customer token is linked only after the device has a valid order-access proof.
-            // Keep rotated tokens pending until that proof is available.
             prefs.edit().putString("pending_fcm_token", token).apply()
-            val mobile = prefs.getString("mobile", null)?.filter(Char::isDigit)
-            val orderId = prefs.getString("last_order_id", null)
-            val accessKey = prefs.getString("order_access_key", null)
+            val accountPrefs = runCatching {
+                val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                EncryptedSharedPreferences.create(this, "customer_shopping_account_session", key,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            }.getOrNull()
+            val accountSession = accountPrefs?.getString("session_token", null)
             val khataPrefs = runCatching {
                 val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
                 EncryptedSharedPreferences.create(this, "customer_khata_session", key,
@@ -32,30 +34,23 @@ class StoreMessagingService : FirebaseMessagingService() {
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
             }.getOrNull()
             val khataSession = khataPrefs?.getString("session_token", null)
-            val khataMobile = khataPrefs?.getString("customer_mobile", null)?.filter(Char::isDigit)
-            if (!khataSession.isNullOrBlank() && !khataMobile.isNullOrBlank()) {
-                Thread {
-                    runCatching {
-                        StoreApi().registerFcmToken(token, role = "customer", customerMobile = khataMobile,
-                            khataSessionToken = khataSession)
-                    }.onSuccess {
-                        prefs.edit().putString("registered_fcm_token", token)
-                            .putLong("fcm_registered_at", System.currentTimeMillis())
-                            .remove("pending_fcm_token").apply()
-                    }
-                }.start()
-            } else if (!mobile.isNullOrBlank() && !orderId.isNullOrBlank() && !accessKey.isNullOrBlank()) {
-                Thread {
-                    runCatching {
-                        StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile,
-                            orderId = orderId, accessKey = accessKey)
-                    }.onSuccess {
-                        prefs.edit().putString("registered_fcm_token", token)
-                            .putLong("fcm_registered_at", System.currentTimeMillis())
-                            .remove("pending_fcm_token").apply()
-                    }
-                }.start()
-            }
+            val mobile = if (!accountSession.isNullOrBlank()) prefs.getString("mobile", null)
+                else khataPrefs?.getString("customer_mobile", null)
+            Thread {
+                runCatching {
+                    StoreApi().registerFcmToken(
+                        token, role = "customer", customerMobile = mobile,
+                        khataSessionToken = khataSession?.takeIf { it.isNotBlank() },
+                        customerAccountSessionToken = accountSession?.takeIf { it.isNotBlank() }
+                    )
+                }.onSuccess {
+                    prefs.edit().putString("registered_fcm_token", token)
+                        .putLong("fcm_registered_at", System.currentTimeMillis())
+                        .remove("pending_fcm_token").apply()
+                }.onFailure {
+                    android.util.Log.w("CustomerFCM", "Rotated FCM token registration will retry when the app opens.", it)
+                }
+            }.start()
         } else {
             getSharedPreferences("store_fcm", Context.MODE_PRIVATE).edit().putString("pending_token", token).apply()
         }
