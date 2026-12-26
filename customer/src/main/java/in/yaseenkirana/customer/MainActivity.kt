@@ -420,17 +420,19 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
         }
     }
-    LaunchedEffect(customerAccountToken) {
+    LaunchedEffect(customerAccountToken, khataSessionToken) {
         // Every installed customer app can receive store-wide campaigns.
         // Only a verified shopping-account session is linked to order-status pushes.
         runCatching {
             withContext(Dispatchers.IO) {
                 val token = Tasks.await(FirebaseMessaging.getInstance().token)
-                val mobile = if (customerAccountToken.isNotBlank()) prefs.getString("mobile", null) else null
+                val khataMobile = khataSecurePrefs?.getString("customer_mobile", null)
+                val mobile = if (customerAccountToken.isNotBlank()) prefs.getString("mobile", null) else khataMobile
                 api.registerFcmToken(
                     token,
                     role = "customer",
                     customerMobile = mobile,
+                    khataSessionToken = khataSessionToken.takeIf { it.isNotBlank() },
                     customerAccountSessionToken = customerAccountToken.takeIf { it.isNotBlank() }
                 )
                 prefs.edit().putString("registered_fcm_token", token)
