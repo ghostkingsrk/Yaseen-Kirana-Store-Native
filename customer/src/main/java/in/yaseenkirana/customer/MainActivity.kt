@@ -930,6 +930,26 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var ordersLoading by remember { mutableStateOf(false) }
     var ordersError by remember { mutableStateOf(false) }
     var ordersMessage by remember { mutableStateOf("Login ke baad aapke orders yahan automatically dikhenge.") }
+    var accountLogoutRequested by remember { mutableStateOf(false) }
+    LaunchedEffect(accountLogoutRequested) {
+        if (!accountLogoutRequested) return@LaunchedEffect
+        val tokenToLogout = customerAccountToken
+        var logoutError: String? = null
+        try {
+            if (tokenToLogout.isNotBlank()) {
+                withContext(Dispatchers.IO) { api.customerAccount("logout", sessionToken = tokenToLogout) }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logoutError = e.message
+        }
+        customerAccountSecurePrefs?.edit()?.remove("session_token")?.apply()
+        customerAccountToken = ""
+        customerOrders = emptyList()
+        ordersMessage = if (logoutError.isNullOrBlank()) "You are logged out." else "Is device se logout ho gaye. Server session revoke confirm nahi hua: $logoutError"
+        accountLogoutRequested = false
+    }
     LaunchedEffect(customerAccountToken) {
         if (customerAccountToken.isNotBlank()) {
             try {
@@ -1760,15 +1780,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 if (customerAccountToken.isNotBlank()) {
                                     TextButton(
                                         enabled = !ordersLoading,
-                                        onClick = {
-                                            scope.launch {
-                                                runCatching { withContext(Dispatchers.IO) { api.customerAccount("logout", sessionToken = customerAccountToken) } }
-                                                customerAccountSecurePrefs?.edit()?.remove("session_token")?.apply()
-                                                customerAccountToken = ""
-                                                customerOrders = emptyList()
-                                                ordersMessage = "You are logged out."
-                                            }
-                                        }
+                                        onClick = { accountLogoutRequested = true }
                                     ) { Text("Logout") }
                                 }
                             }
