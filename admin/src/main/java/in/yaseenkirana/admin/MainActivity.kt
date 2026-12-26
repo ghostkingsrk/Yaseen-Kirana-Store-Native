@@ -73,6 +73,10 @@ import androidx.compose.ui.unit.dp
 import com.yaseen.kirana.core.*
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.common.InputImage
+import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -722,6 +726,39 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
    }
   }
   val upiQrImageSaveLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->val bitmap=shareableUpiQrBitmap;if(uri!=null&&bitmap!=null){runCatching{context.contentResolver.openOutputStream(uri)?.use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}}.onSuccess{upiQrImageMessage="High-quality PNG image saved."}.onFailure{upiQrImageMessage="Image save failed: "+(it.message?:"unknown error")}}};
+   var counterOcrPhotoFile by remember { mutableStateOf<File?>(null) }
+   val counterOcrPhotoLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+    val photoFile=counterOcrPhotoFile
+    if(result.resultCode==android.app.Activity.RESULT_OK&&photoFile!=null&&photoFile.exists()){
+     scope.launch{
+      try{
+       message="Packet text read ho raha hai..."
+       val recognized=withContext(Dispatchers.IO){
+        val recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try{Tasks.await(recognizer.process(InputImage.fromFilePath(context,Uri.fromFile(photoFile)))).text}
+        finally{recognizer.close()}
+       }.trim()
+       if(recognized.isBlank()){
+        message="Packet ka text clear nahi mila. Roshni badhakar photo dobara lein."
+        playCounterScanBeep(false)
+       }else{
+        fun normalizeScanText(value:String)=value.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+")," ").trim()
+        val normalized=normalizeScanText(recognized)
+        val scanWords=normalized.split(Regex("\\s+")).filter{it.length>=3}.toSet()
+        val best=products.filter{it.optBoolean("is_available",true)}.map{p->
+         val name=normalizeScanText(p.optString("name_en")+" "+p.optString("name_hi"))
+         val words=name.split(Regex("\\s+")).filter{it.length>=3}.toSet()
+         val score=(words intersect scanWords).size+(if(name.isNotBlank()&&normalized.contains(name))5 else 0)
+         p to score
+        }.maxByOrNull{it.second}
+        if(best!=null&&best.second>=2){counterProductSearch=best.first.optString("name_en").ifBlank{best.first.optString("name_hi")};counterMenu=true;message="Text se Product match mila: ${best.first.optString("name_en").ifBlank{best.first.optString("name_hi")}}. List se confirm karein."}
+        else{counterProductSearch=recognized.take(100);counterMenu=true;message="Packet text read hua. Catalog list mein matching Product confirm karein."}
+        playCounterScanBeep(true)
+       }
+      }catch(e:Exception){message="Packet text scan fail hua: ${e.message?:"Dobara try karein."}";playCounterScanBeep(false)}
+     }
+    }else if(result.resultCode!=android.app.Activity.RESULT_CANCELED){message="Camera se packet photo nahi mil paayi."}
+   };
   val counterReceiptPdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{context.contentResolver.openOutputStream(uri)?.use{writeAdminReceiptPdf(it,counterReceipt,counterReceiptLogo,counterReceiptQr,counterReceiptQrAmount)}?:throw IOException("PDF file create nahi ho payi.")}.onSuccess{message="Counter receipt PDF saved."}.onFailure{message="PDF save failed: ${it.message?: "Please retry."}"}}};
   val counterReceiptImageLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{val bitmap=createAdminReceiptBitmap(counterReceipt,counterReceiptLogo,counterReceiptQr,counterReceiptQrAmount);try{context.contentResolver.openOutputStream(uri)?.use{if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,it))throw IOException("Receipt image encode nahi hui.")}?:throw IOException("Image destination open nahi hua.")}finally{bitmap.recycle()}}.onSuccess{message="Counter receipt image saved."}.onFailure{message="Image save failed: ${it.message?: "Please retry."}"}}};
    var festivalRows by remember{mutableStateOf(emptyList<JSONObject>())};var festivalLoading by remember{mutableStateOf(false)};var festivalError by remember{mutableStateOf("")};var festivalEditId by remember{mutableStateOf("")};var festivalTitle by remember{mutableStateOf("")};var festivalSubtitle by remember{mutableStateOf("")};var festivalImageUrl by remember{mutableStateOf("")};var festivalStartDate by remember{mutableStateOf("")};var festivalEndDate by remember{mutableStateOf("")};var festivalSortOrder by remember{mutableStateOf("0")};var festivalActive by remember{mutableStateOf(true)};var festivalSelectedProducts by remember{mutableStateOf(setOf<String>())}
@@ -1542,6 +1579,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
             .addOnCanceledListener{message="Barcode scan cancelled."}
             .addOnFailureListener{message=it.message?: "Barcode scanner unavailable."}
     },modifier=Modifier.fillMaxWidth()){Text("Scan product barcode (SKU / saved custom barcode)")}
+        OutlinedButton(onClick={runCatching{val photoFile=File(context.cacheDir,"counter-ocr-${UUID.randomUUID()}.jpg");counterOcrPhotoFile=photoFile;val photoUri=FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",photoFile);val captureIntent=Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,photoUri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION);if(captureIntent.resolveActivity(context.packageManager)==null)throw IOException("Camera app available nahi hai.");counterOcrPhotoLauncher.launch(captureIntent)}.onFailure{message="Camera start nahi hua: ${it.message?:"Retry karein."}"}},modifier=Modifier.fillMaxWidth()){Text("Scan packet text (barcode nahi hai)")}
+        Text("Text scan OCR se packet par likha product name read karke catalog match suggest karega. Result ko bill mein add karne se pehle confirm karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         Text("CUSTOM ITEM & BARCODE",modifier=Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer.copy(alpha=0.38f),RoundedCornerShape(12.dp)).padding(horizontal=12.dp,vertical=10.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
         OutlinedTextField(counterCustomBarcode,{counterCustomBarcode=it},Modifier.fillMaxWidth(),label={Text("Barcode (optional · scan or enter)")},singleLine=true)
         OutlinedTextField(counterCustomName,{counterCustomName=it},Modifier.fillMaxWidth(),label={Text("Custom item name")},singleLine=true)
