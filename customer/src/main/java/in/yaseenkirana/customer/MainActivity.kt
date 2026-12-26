@@ -1390,8 +1390,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         },
         bottomBar = {
             NavigationBar(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)), containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f), tonalElevation = 10.dp) {
-                listOf("Home", "Categories", "My Orders", "Cart", "Mera Khata").forEachIndexed { index, label ->
-                    val targetTab = if (index == 4) 6 else index
+                listOf("Home", "Categories", "My Orders", "Cart", "My Account").forEachIndexed { index, label ->
+                    val targetTab = if (index == 4) 7 else index
                     NavigationBarItem(
                         selected = activeTab == targetTab,
                         onClick = { activeTab = targetTab },
@@ -1404,7 +1404,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         ),
                         icon = {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(listOf("⌂", "▦", "▣", "🛍️", "📒")[index])
+                                Text(listOf("⌂", "▦", "▣", "🛍️", "👤")[index])
                                 if (index == 3) AnimatedContent(targetState = cartCount, label = "cart-navigation-count") { count ->
                                     if (count > 0) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
                                         Text(count.toString(), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -1420,6 +1420,60 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     ) { padding ->
         AnimatedContent(targetState = activeTab, transitionSpec = { if (storeMotion.reducedMotion) fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0)) else (slideInHorizontally(initialOffsetX = { it / 7 }, animationSpec = tween(storeMotion.entranceDurationMs)) + fadeIn(animationSpec = tween(storeMotion.entranceDurationMs))) togetherWith (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1))) + fadeOut(animationSpec = tween((storeMotion.entranceDurationMs * 3 / 4).coerceAtLeast(1)))) }, label = "customer-main-screen-transition") { screen ->
         when (screen) {
+
+            7 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("My Account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(if (customerAccountToken.isNotBlank()) "Namaste, ${customerName.ifBlank { "Customer" }}!" else "Apna shopping account login karein aur apni details ek jagah manage karein.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                            if (customerAccountToken.isNotBlank()) {
+                                Text(customerMobile, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Shopping account active", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Button(onClick = { customerAccountEntryMode = "login"; showCustomerAccountDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Login / Create Account") }
+                            }
+                        }
+                    }
+                }
+                item {
+                    StoreGlassSurface(Modifier.fillMaxWidth().clickable { activeTab = 2 }, shape = RoundedCornerShape(20.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("📦", style = MaterialTheme.typography.headlineMedium)
+                            Column(Modifier.weight(1f)) {
+                                Text("My Orders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Current orders, history aur revised bills", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                item {
+                    StoreGlassSurface(Modifier.fillMaxWidth().clickable { activeTab = 6 }, shape = RoundedCornerShape(20.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("📒", style = MaterialTheme.typography.headlineMedium)
+                            Column(Modifier.weight(1f)) {
+                                Text("My Khata", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(if (khataSessionToken.isNotBlank()) "Balance, udhaar requests aur transaction history" else "Khata access request, approval aur login", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                item {
+                    StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Profile & Support", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(if (customerAccountToken.isNotBlank()) "Name: ${customerName.ifBlank { "Customer" }}\nMobile: $customerMobile" else "Guest shopping ke liye account optional hai. Order/account features ke liye login karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            OutlinedButton(onClick = { activeTab = 5 }, modifier = Modifier.fillMaxWidth()) { Text("Notifications & Feedback") }
+                            if (customerAccountToken.isNotBlank()) OutlinedButton(onClick = { accountLogoutRequested = true }, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
+                            OutlinedButton(onClick = {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("WhatsApp Support") }
+                        }
+                    }
+                }
+            }
 
             6 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
