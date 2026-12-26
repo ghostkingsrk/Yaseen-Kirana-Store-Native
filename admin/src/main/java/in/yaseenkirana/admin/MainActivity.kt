@@ -761,9 +761,9 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
         else{counterProductSearch=recognized.take(100);counterMenu=true;message="Packet text read hua. Catalog list mein matching Product confirm karein."}
         playCounterScanBeep(true)
        }
-      }catch(e:Exception){message="Packet text scan fail hua: ${e.message?:"Dobara try karein."}";playCounterScanBeep(false)}
+      }catch(e:Exception){message="Packet text scan fail hua: ${e.message?:"Dobara try karein."}";playCounterScanBeep(false)}finally{photoFile.delete()}
      }
-    }else if(result.resultCode!=android.app.Activity.RESULT_CANCELED){message="Camera se packet photo nahi mil paayi."}
+    }else if(result.resultCode==android.app.Activity.RESULT_CANCELED){counterOcrPhotoFile?.delete()}else{message="Camera se packet photo nahi mil paayi.";counterOcrPhotoFile?.delete()}
    };
   val counterReceiptPdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{context.contentResolver.openOutputStream(uri)?.use{writeAdminReceiptPdf(it,counterReceipt,counterReceiptLogo,counterReceiptQr,counterReceiptQrAmount)}?:throw IOException("PDF file create nahi ho payi.")}.onSuccess{message="Counter receipt PDF saved."}.onFailure{message="PDF save failed: ${it.message?: "Please retry."}"}}};
   val counterReceiptImageLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->if(uri!=null&&counterReceipt.isNotBlank()){runCatching{val bitmap=createAdminReceiptBitmap(counterReceipt,counterReceiptLogo,counterReceiptQr,counterReceiptQrAmount);try{context.contentResolver.openOutputStream(uri)?.use{if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,it))throw IOException("Receipt image encode nahi hui.")}?:throw IOException("Image destination open nahi hua.")}finally{bitmap.recycle()}}.onSuccess{message="Counter receipt image saved."}.onFailure{message="Image save failed: ${it.message?: "Please retry."}"}}};
