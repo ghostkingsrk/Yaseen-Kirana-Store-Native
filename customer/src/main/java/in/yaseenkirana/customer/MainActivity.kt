@@ -337,11 +337,11 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     suspend fun retryPendingOrderAccessBinding() {
         val pendingOrderId = prefs.getString("pending_order_access_binding", null).orEmpty()
         val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
-        if (pendingOrderId.isBlank() || pendingMobile.isBlank()) return
+        if (pendingOrderId.isBlank() || pendingMobile.isBlank() || customerAccountToken.isBlank()) return
         if (!Regex("^[0-9a-fA-F-]{36}$").matches(pendingOrderId) ||
             pendingMobile.filter(Char::isDigit).length !in 10..15) return
         withContext(Dispatchers.IO) {
-            api.bindCustomerOrderAccess(pendingOrderId, pendingMobile, customerAccessKey)
+            api.bindCustomerOrderAccess(pendingOrderId, pendingMobile, customerAccessKey, api.customerAccountSessionHash(customerAccountToken))
         }
         prefs.edit()
             .remove("pending_order_access_binding")
@@ -1180,7 +1180,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         reviewBusy = true
                         scope.launch {
                             try {
-                                val result = withContext(Dispatchers.IO) { api.submitProductReview(reviewOrderId, reviewProductId, customerMobile, reviewRating, reviewText.trim()) }
+                                val result = withContext(Dispatchers.IO) { api.submitProductReview(reviewOrderId, reviewProductId, customerMobile, reviewRating, reviewText.trim(), api.customerAccountSessionHash(customerAccountToken)) }
                                 reviewMessage = result.optString("message").ifBlank { "Review submit ho gaya. Admin approval ke baad dikhega." }
                                 reviewOrderId = ""
                                 ordersMessage = "Review submitted for admin approval."
@@ -1238,7 +1238,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     scope.launch {
                         try {
                             val result = withContext(Dispatchers.IO) {
-                                api.submitFeedback(feedbackName.trim(), customerMobile.filter(Char::isDigit), feedbackType, feedbackRating, feedbackText.trim(), feedbackOrderId.takeIf { it.isNotBlank() })
+                                api.submitFeedback(feedbackName.trim(), customerMobile.filter(Char::isDigit), feedbackType, feedbackRating, feedbackText.trim(), feedbackOrderId.takeIf { it.isNotBlank() }, feedbackOrderId.takeIf { it.isNotBlank() }?.let { api.customerAccountSessionHash(customerAccountToken) } ?: "")
                             }
                             if (!result.optBoolean("ok")) throw IOException("Feedback server ne confirm nahi kiya.")
                             val feedbackId = result.optString("feedback_id")
@@ -3225,7 +3225,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                     // must never make a successfully created order look like a failed checkout.
                                     prefs.edit().putString("last_order_id", orderId).apply()
                                     runCatching {
-                                        api.bindCustomerOrderAccess(orderId, cleanMobile, customerAccessKey)
+                                        api.bindCustomerOrderAccess(orderId, cleanMobile, customerAccessKey, api.customerAccountSessionHash(customerAccountToken))
                                     }.onFailure {
                                         placed.put("customer_access_pending", true)
                                         prefs.edit()
