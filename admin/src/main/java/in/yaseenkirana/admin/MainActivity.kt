@@ -603,7 +603,7 @@ private class AdminKhataScreenState {
 private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=null){
  val context=LocalContext.current;
  val storeMotion=LocalStoreMotion.current
- val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};var selectedFestivalImageUri by remember{mutableStateOf<Uri?>(null)};val festivalImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedFestivalImageUri=uri};var pendingDeliveryLocationOrderId by remember{mutableStateOf<String?>(null)};var deliveryPermissionResult by remember{mutableStateOf<Boolean?>(null)};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){result->deliveryPermissionResult=result.values.any{it}}
+ val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};var selectedFestivalImageUri by remember{mutableStateOf<Uri?>(null)};val festivalImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedFestivalImageUri=uri};var pendingDeliveryLocationOrderId by remember{mutableStateOf<String?>(null)};var awaitingDeliveryGpsOrderId by remember{mutableStateOf<String?>(null)};var deliveryPermissionResult by remember{mutableStateOf<Boolean?>(null)};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){result->deliveryPermissionResult=result.values.any{it}}
  val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
  val secureSessionPrefs=remember(context){
   runCatching{
@@ -663,6 +663,8 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
      message="Location permission mil gayi. Live location sharing start ho gayi."
      pendingDeliveryLocationOrderId=null
     }else{
+     awaitingDeliveryGpsOrderId=id
+     pendingDeliveryLocationOrderId=null
      message="Phone Location on karein; wapas aate hi delivery sharing automatically start ho jayegi."
      runCatching{context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     }
@@ -673,8 +675,8 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
    deliveryPermissionResult=null
   }
  };
- DisposableEffect(lifecycleOwner,pendingDeliveryLocationOrderId){
-  val orderId=pendingDeliveryLocationOrderId
+ DisposableEffect(lifecycleOwner,awaitingDeliveryGpsOrderId){
+  val orderId=awaitingDeliveryGpsOrderId
   val observer=LifecycleEventObserver{_,event->
    if(event==Lifecycle.Event.ON_RESUME&&orderId!=null){
     val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
@@ -683,7 +685,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
     val enabled=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).any{runCatching{lm.isProviderEnabled(it)}.getOrDefault(false)}
     if((fine||coarse)&&enabled){
      trackingOrderId=orderId
-     pendingDeliveryLocationOrderId=null
+     awaitingDeliveryGpsOrderId=null
      message="Live delivery location automatically start ho gayi."
     }
    }
@@ -962,7 +964,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
    orders=orders.map{row->if(row.optString("id")==id)JSONObject(row.toString()).put("order_status",status) else row}
    val updatedOrder=JSONObject(order.toString()).put("order_status",status)
    selectedOrder?.takeIf{it.optString("id")==id}?.let{selectedOrder=updatedOrder}
-   if(status=="out_for_delivery"&&order.optString("order_type")=="home_delivery"){selectedOrder=updatedOrder;otp="";val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine||coarse){val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager;val enabled=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).any{runCatching{lm.isProviderEnabled(it)}.getOrDefault(false)};if(enabled)trackingOrderId=id else{trackingOrderId=null;pendingDeliveryLocationOrderId=id;message="Phone Location on karein; wapas aate hi delivery sharing automatically start ho jayegi.";runCatching{context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}}else{pendingDeliveryLocationOrderId=id;deliveryLocationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}}else{selectedOrder=null;otp=""}
+   if(status=="out_for_delivery"&&order.optString("order_type")=="home_delivery"){selectedOrder=updatedOrder;otp="";val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine||coarse){val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager;val enabled=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).any{runCatching{lm.isProviderEnabled(it)}.getOrDefault(false)};if(enabled)trackingOrderId=id else{trackingOrderId=null;awaitingDeliveryGpsOrderId=id;message="Phone Location on karein; wapas aate hi delivery sharing automatically start ho jayegi.";runCatching{context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}}else{pendingDeliveryLocationOrderId=id;deliveryLocationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}}else{selectedOrder=null;otp=""}
    val notified=notifyCustomerForStatus(id,status,s)
    if(status!="out_for_delivery"||order.optString("order_type")!="home_delivery")message=if(shouldNotifyCustomerForStatus(status)&&!notified) "Order #${order.optString("order_number")} updated, but customer notification could not be sent." else "Order #${order.optString("order_number")} updated: $status"
    else if(shouldNotifyCustomerForStatus(status)&&!notified)message="Order #${order.optString("order_number")} updated, but customer notification could not be sent."
