@@ -75,6 +75,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.common.InputImage
 import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.Dispatchers
@@ -734,9 +735,14 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
       try{
        message="Packet text read ho raha hai..."
        val recognized=withContext(Dispatchers.IO){
-        val recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        try{Tasks.await(recognizer.process(InputImage.fromFilePath(context,Uri.fromFile(photoFile)))).text}
-        finally{recognizer.close()}
+        val inputImage=InputImage.fromFilePath(context,Uri.fromFile(photoFile))
+        val latinRecognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val devanagariRecognizer=TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        try{
+         val latinText=runCatching{Tasks.await(latinRecognizer.process(inputImage)).text}.getOrDefault("")
+         val devanagariText=runCatching{Tasks.await(devanagariRecognizer.process(inputImage)).text}.getOrDefault("")
+         listOf(latinText,devanagariText).maxByOrNull{it.count{ch->ch.isLetterOrDigit()}}.orEmpty()
+        }finally{latinRecognizer.close();devanagariRecognizer.close()}
        }.trim()
        if(recognized.isBlank()){
         message="Packet ka text clear nahi mila. Roshni badhakar photo dobara lein."
