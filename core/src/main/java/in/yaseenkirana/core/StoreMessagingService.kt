@@ -34,8 +34,12 @@ class StoreMessagingService : FirebaseMessagingService() {
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
             }.getOrNull()
             val khataSession = khataPrefs?.getString("session_token", null)
-            val mobile = if (!accountSession.isNullOrBlank()) prefs.getString("mobile", null)
-                else khataPrefs?.getString("customer_mobile", null)
+            val mobile = if (!accountSession.isNullOrBlank()) {
+                runCatching {
+                    StoreApi().customerAccount("me", sessionToken = accountSession)
+                        .optJSONObject("customer")?.optString("customer_mobile")
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+            } else khataPrefs?.getString("customer_mobile", null)
             Thread {
                 runCatching {
                     StoreApi().registerFcmToken(
