@@ -159,12 +159,12 @@ class StoreApi {
   if(id!=null) payload.put("id",id)
   return JSONObject(call("functions/v1/store-notifications",session.accessToken,"POST",payload.toString()))
  }
- fun bindCustomerOrderAccess(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/bind_customer_order_access",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
+ fun bindCustomerOrderAccess(id:String,mobile:String,accessKey:String,sessionHash:String)=JSONObject(call("rest/v1/rpc/bind_customer_order_access",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).put("p_customer_session_hash",sessionHash).toString()))
  fun customerOrders(mobile:String,accessKey:String)=JSONArray(call("rest/v1/rpc/get_customer_store_orders_secure",method="POST",body=JSONObject().put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun cancelOrder(id:String,mobile:String,accessKey:String)=JSONObject(call("rest/v1/rpc/customer_cancel_store_order_secure",method="POST",body=JSONObject().put("p_order_id",id).put("p_mobile",mobile).put("p_access_key",accessKey).toString()))
  fun placeOrder(payload:JSONObject)=JSONObject(call("rest/v1/rpc/place_store_order_with_offer_and_delivery_slot",method="POST",body=payload.toString()))
- fun submitProductReview(orderId:String,productId:String,mobile:String,rating:Int,review:String):JSONObject =
-  JSONObject(call("rest/v1/rpc/submit_store_product_review",method="POST",body=JSONObject().put("p_order_id",orderId).put("p_product_id",productId).put("p_mobile",mobile).put("p_rating",rating).put("p_review",review).toString()))
+ fun submitProductReview(orderId:String,productId:String,mobile:String,rating:Int,review:String,sessionHash:String):JSONObject =
+  JSONObject(call("rest/v1/rpc/submit_store_product_review",method="POST",body=JSONObject().put("p_order_id",orderId).put("p_product_id",productId).put("p_mobile",mobile).put("p_rating",rating).put("p_review",review).put("p_customer_session_hash",sessionHash).put("p_guest_access_key","").toString()))
  fun subscribeRestockAlert(productId:String,mobile:String):JSONObject =
   JSONObject(call("rest/v1/rpc/subscribe_store_restock_alert",method="POST",body=JSONObject().put("p_product_id",productId).put("p_mobile",mobile).toString()))
 
@@ -413,8 +413,8 @@ class StoreApi {
  }
 
 
- fun submitFeedback(name:String,mobile:String,type:String,rating:Int,message:String,orderId:String?=null):JSONObject =
-  JSONObject(call("rest/v1/rpc/submit_store_customer_feedback",method="POST",body=JSONObject().put("p_customer_name",name).put("p_customer_mobile",if(mobile.isBlank()) JSONObject.NULL else mobile).put("p_feedback_type",type).put("p_rating",rating).put("p_message",message).put("p_order_id",orderId?:JSONObject.NULL).toString()))
+ fun submitFeedback(name:String,mobile:String,type:String,rating:Int,message:String,orderId:String?=null,sessionHash:String=""):JSONObject =
+  JSONObject(call("rest/v1/rpc/submit_store_customer_feedback",method="POST",body=JSONObject().put("p_customer_name",name).put("p_customer_mobile",if(mobile.isBlank()) JSONObject.NULL else mobile).put("p_feedback_type",type).put("p_rating",rating).put("p_message",message).put("p_order_id",orderId?:JSONObject.NULL).put("p_customer_session_hash",sessionHash).put("p_guest_access_key","").toString()))
 
 
  private fun compressCataloguePhoto(url:String):String {
