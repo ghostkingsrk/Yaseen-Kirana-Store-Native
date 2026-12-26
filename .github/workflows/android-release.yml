@@ -40,7 +40,7 @@ jobs:
           python3 -m json.tool admin/google-services.json >/dev/null
           grep -q '"package_name": "in.yaseenkirana.customer"' customer/google-services.json
           grep -q '"package_name": "in.yaseenkirana.admin"' admin/google-services.json
-      # Packet OCR fallback is part of Admin v1.3.2; compile both apps to guard existing Customer/Admin flows.
+      # Packet OCR fallback is part of Admin feature baseline; compile both apps to guard existing Customer/Admin flows.
       - name: Compile Customer and Admin release variants
         run: gradle :customer:assembleRelease :admin:assembleRelease
       - name: Decode new release signing key
@@ -70,8 +70,8 @@ jobs:
           AAPT=$ANDROID_HOME/build-tools/35.0.0/aapt
           $APKSIGNER verify --verbose "$CUSTOMER_APK"
           $APKSIGNER verify --verbose "$ADMIN_APK"
-          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='33' versionName='1.3.2'"
-          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='33' versionName='1.3.2'"
+          $AAPT dump badging "$CUSTOMER_APK" | grep -F "package: name='in.yaseenkirana.customer' versionCode='34' versionName='1.3.3'"
+          $AAPT dump badging "$ADMIN_APK" | grep -F "package: name='in.yaseenkirana.admin' versionCode='34' versionName='1.3.3'"
           CUSTOMER_CERT=$($APKSIGNER verify --print-certs "$CUSTOMER_APK" | grep 'Signer #1 certificate SHA-256 digest')
           ADMIN_CERT=$($APKSIGNER verify --print-certs "$ADMIN_APK" | grep 'Signer #1 certificate SHA-256 digest')
           test -n "$CUSTOMER_CERT" && test "$CUSTOMER_CERT" = "$ADMIN_CERT"
@@ -88,12 +88,12 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.3.2-build-${{ github.run_number }}
-          name: Yaseen Kirana Store Android v1.3.2 (Build ${{ github.run_number }})
+          tag_name: android-v1.3.3-build-${{ github.run_number }}
+          name: Yaseen Kirana Store Android v1.3.3 (Build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           body: |
             Signed Yaseen Kirana Store Customer and Admin Android APKs.
-            Version: 1.3.2 (version code 33).
+            Version: 1.3.3 (version code 34).
             Source commit: ${{ github.sha }}
           files: |
             customer/build/outputs/apk/release/customer-release.apk
