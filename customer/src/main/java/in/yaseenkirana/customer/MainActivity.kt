@@ -348,7 +348,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             .remove("pending_order_access_mobile")
             .apply()
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(customerAccountToken) {
         runCatching { retryPendingOrderAccessBinding() }
             .onFailure { android.util.Log.w("CustomerAccount", "Pending order access binding will retry on next app open.", it) }
     }
