@@ -93,13 +93,14 @@ class StoreApi {
   val o=a.getJSONObject(0)
   return StoreProductPricing(o.optString("pricing_mode","weight"),o.optBoolean("custom_weight_enabled"),if(o.isNull("custom_weight_rate_per_kg"))null else o.optDouble("custom_weight_rate_per_kg"),o.optInt("custom_weight_min_grams",100),if(o.isNull("custom_weight_max_grams"))null else o.optInt("custom_weight_max_grams"),o.optInt("custom_weight_step_grams",50),if(o.isNull("single_unit_price"))null else o.optDouble("single_unit_price"),if(o.isNull("bundle_quantity"))null else o.optInt("bundle_quantity"),if(o.isNull("bundle_price"))null else o.optDouble("bundle_price"))
  }
- fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null,orderId:String?=null,accessKey:String?=null,feedbackId:String?=null,khataSessionToken:String?=null):JSONObject {
+ fun registerFcmToken(token:String,role:String="customer",customerMobile:String?=null,session:StoreSession?=null,orderId:String?=null,accessKey:String?=null,feedbackId:String?=null,khataSessionToken:String?=null,customerAccountSessionToken:String?=null):JSONObject {
   val payload=JSONObject().put("action","register").put("role",role).put("platform","android").put("token",token)
   if(customerMobile!=null) payload.put("customer_mobile",customerMobile)
   if(orderId!=null) payload.put("order_id",orderId)
   if(accessKey!=null) payload.put("access_key",accessKey)
   if(feedbackId!=null) payload.put("feedback_id",feedbackId)
   if(khataSessionToken!=null) payload.put("khata_session_token",khataSessionToken)
+  if(!customerAccountSessionToken.isNullOrBlank()) payload.put("customer_account_session_token",customerAccountSessionToken)
   return JSONObject(call("functions/v1/yaseen-fcm",session?.accessToken,"POST",payload.toString()))
  }
  fun sendFeedbackCreatedNotification(feedbackId:String):JSONObject =
