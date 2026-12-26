@@ -260,28 +260,8 @@ class MainActivity : ComponentActivity() {
                 showNotificationHelp = true
             }
         }
-        val prefs = getSharedPreferences("yaseen_customer", MODE_PRIVATE)
-        val mobile = prefs.getString("mobile", null)?.filter(Char::isDigit)
-        val orderId = prefs.getString("last_order_id", null)
-        val accessKey = prefs.getString("order_access_key", null)
-        if (!mobile.isNullOrBlank() && mobile.length >= 10 && !orderId.isNullOrBlank() && !accessKey.isNullOrBlank()) {
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                val lastToken = prefs.getString("registered_fcm_token", null)
-                val lastAt = prefs.getLong("fcm_registered_at", 0L)
-                if (lastToken != token || System.currentTimeMillis() - lastAt >= 6 * 60 * 60 * 1000L) {
-                    Thread {
-                        runCatching {
-                            StoreApi().registerFcmToken(token, role = "customer", customerMobile = mobile,
-                                orderId = orderId, accessKey = accessKey)
-                        }.onSuccess {
-                            prefs.edit().putString("registered_fcm_token", token)
-                                .putLong("fcm_registered_at", System.currentTimeMillis())
-                                .remove("pending_fcm_token").apply()
-                        }
-                    }.start()
-                }
-            }
-        }
+        // Customer FCM registration is session-aware in CustomerScreen.
+        // Do not re-register from last-order proof here: it would detach the active account session.
     }
 }
 
@@ -440,12 +420,25 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             }
         }
     }
-    LaunchedEffect(khataSessionToken) {
-        if (khataSessionToken.isNotBlank()) {
-            val mobile = khataSecurePrefs?.getString("customer_mobile", null).orEmpty()
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                Thread { runCatching { api.registerFcmToken(token, role = "customer", customerMobile = mobile, khataSessionToken = khataSessionToken) } }.start()
+    LaunchedEffect(customerAccountToken) {
+        // Every installed customer app can receive store-wide campaigns.
+        // Only a verified shopping-account session is linked to order-status pushes.
+        runCatching {
+            withContext(Dispatchers.IO) {
+                val token = Tasks.await(FirebaseMessaging.getInstance().token)
+                val mobile = if (customerAccountToken.isNotBlank()) prefs.getString("mobile", null) else null
+                api.registerFcmToken(
+                    token,
+                    role = "customer",
+                    customerMobile = mobile,
+                    customerAccountSessionToken = customerAccountToken.takeIf { it.isNotBlank() }
+                )
+                prefs.edit().putString("registered_fcm_token", token)
+                    .putLong("fcm_registered_at", System.currentTimeMillis())
+                    .remove("pending_fcm_token").apply()
             }
+        }.onFailure {
+            android.util.Log.w("CustomerFCM", "FCM registration will retry on next app open or account change.", it)
         }
     }
     var wishlistOnly by remember { mutableStateOf(false) }
@@ -3251,17 +3244,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 }
                                 placed
                             }
-                            val registeredOrderId = result.optString("order_id")
-                            if (registeredOrderId.isNotBlank()) {
-                                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                                    Thread {
-                                        runCatching {
-                                            api.registerFcmToken(token, role = "customer", customerMobile = cleanMobile,
-                                                orderId = registeredOrderId, accessKey = customerAccessKey)
-                                        }.onSuccess { prefs.edit().remove("pending_fcm_token").apply() }
-                                    }.start()
-                                }
-                            }
+                            // Session-aware FCM registration is handled by the account-session effect.
+                            // Order creation must not bind a guest/mobile-only token to order pushes.
                             cart.clear()
                             selectedOptions.clear()
                             customWeights.clear()
