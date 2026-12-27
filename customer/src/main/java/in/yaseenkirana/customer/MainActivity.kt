@@ -3500,8 +3500,25 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }, confirmButton = { Button(enabled = !complaintBusy && complaintDescription.trim().length >= 5, onClick = {
             complaintBusy = true
             scope.launch { try {
-                val photoBytes = complaintPhotoUri?.let { uri -> withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("Photo read nahi ho payi.") } }
-                if (photoBytes != null && photoBytes.size > 5 * 1024 * 1024) throw IOException("Photo 5 MB se chhoti honi chahiye.")
+                val photoBytes = complaintPhotoUri?.let { uri -> withContext(Dispatchers.IO) {
+                    val maxPhotoBytes = 5 * 1024 * 1024
+                    val resolver = context.contentResolver
+                    val declaredSize = runCatching { resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L }.getOrDefault(-1L)
+                    if (declaredSize > maxPhotoBytes) throw IOException("Photo 5 MB se chhoti honi chahiye.")
+                    resolver.openInputStream(uri)?.use { input ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > maxPhotoBytes) throw IOException("Photo 5 MB se chhoti honi chahiye.")
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IOException("Photo read nahi ho payi.")
+                } }
                 val photoMime = complaintPhotoUri?.let { context.contentResolver.getType(it) ?: "image/jpeg" } ?: "image/jpeg"
                 if (photoBytes != null && photoMime !in listOf("image/jpeg","image/png","image/webp")) throw IOException("Sirf JPG, PNG ya WEBP photo attach karein.")
                 val result = withContext(Dispatchers.IO) { api.submitComplaint(order.optString("id"), order.optString("order_number"), customerMobile, complaintItemName, complaintType, complaintDescription.trim(), customerAccessKey, photoBytes, photoMime) }
