@@ -355,9 +355,6 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(activeTab, khataSessionToken, khataBiometricEnabled) {
-        if (activeTab != 6 && khataSessionToken.isNotBlank() && khataBiometricEnabled) khataBiometricLocked = true
-    }
     suspend fun retryPendingOrderAccessBinding() {
         val pendingOrderId = prefs.getString("pending_order_access_binding", null).orEmpty()
         val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
@@ -429,6 +426,9 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val photoResultsRequester = remember { BringIntoViewRequester() }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(if (initialOpenKhata) 6 else if (!initialOrderId.isNullOrBlank()) 2 else if (!initialFeedbackId.isNullOrBlank()) 5 else 0) }
+    LaunchedEffect(activeTab, khataSessionToken, khataBiometricEnabled) {
+        if (activeTab != 6 && khataSessionToken.isNotBlank() && khataBiometricEnabled) khataBiometricLocked = true
+    }
     LaunchedEffect(activeTab, khataSessionToken, khataRefresh) {
         if (activeTab == 6 && khataSessionToken.isNotBlank()) refreshCustomerKhata()
     }
