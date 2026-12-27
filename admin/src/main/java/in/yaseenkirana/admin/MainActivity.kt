@@ -1403,6 +1403,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          OutlinedTextField(khataState.khataNameEntryDescription,{khataState.khataNameEntryDescription=it.take(240)},Modifier.fillMaxWidth(),enabled=khataState.khataNameEntryRequestId.isBlank(),label={Text("Details")},singleLine=true)
          TextButton(enabled=khataState.khataNameEntrySavedId.isBlank()&&khataState.khataNameEntryRequestId.isBlank(),onClick={khataEntryReceiptPicker.launch("image/*")}){Text(if(khataState.khataEntryReceiptUri==null)"＋ Add bill photo (optional)" else "✓ Bill photo selected · Change")}
          if(khataState.khataNameEntrySavedId.isNotBlank())Text("Entry save ho chuki hai. Photo retry karein; dobara ledger entry create nahi hogi.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+          if(khataState.khataNameEntrySavedId.isNotBlank())TextButton(onClick={khataState.khataNameEntrySavedId="";khataState.khataEntryReceiptUri=null;khataState.khataNameEntryAmount="";khataState.khataAdminMessage="Ledger entry save hai. Photo baad mein Khata Receipt Photos section se attach kar sakte hain."}){Text("Skip photo for now")}
          Button(enabled=!khataState.khataAdminLoading&&(if(khataState.khataNameEntrySavedId.isNotBlank())khataState.khataEntryReceiptUri!=null else khataState.khataNameAccountSelectedId.isNotBlank()&&(khataState.khataNameEntryAmount.toDoubleOrNull()?:0.0)>0.0),onClick={scope.launch{
           khataState.khataAdminLoading=true
           try{
