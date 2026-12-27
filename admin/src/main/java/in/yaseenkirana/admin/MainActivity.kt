@@ -672,7 +672,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
  }
 
  val khataEntryReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->khataState.khataEntryReceiptUri=uri}
- val khataReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
+ val khataReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
   val entryId=khataState.khataReceiptPickerEntryId
   if(uri!=null&&entryId.isNotBlank())scope.launch{
    khataState.khataAdminLoading=true
@@ -1454,7 +1454,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Surface(shape=RoundedCornerShape(10.dp),color=if(hasReceipt)MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){Text(if(hasReceipt)"Receipt expires: "+row.optString("receipt_expires_at").take(16).replace("T"," ") else if(row.optString("receipt_deleted_at").isNotBlank())"Deleted by Shopkeeper: "+row.optString("receipt_deleted_at").take(16).replace("T"," ") else "No receipt attached",modifier=Modifier.padding(horizontal=10.dp,vertical=7.dp),style=MaterialTheme.typography.labelSmall,color=if(hasReceipt)MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
          if(hasReceipt)TextButton(enabled=!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-view-receipt",JSONObject().put("entry_id",entryId),ss)};val url=result.optString("receipt_url");if(url.isBlank())throw IOException(result.optString("error","Receipt open nahi hui."));context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt open nahi hui."}}}){Text("View")}
-         TextButton(enabled=!khataState.khataAdminLoading,onClick={khataState.khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch("image/*")}){Text(if(hasReceipt)"Replace Bill Photo" else "Attach Bill Only")}
+         TextButton(enabled=!khataState.khataAdminLoading,onClick={khataState.khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch(arrayOf("image/*"))}){Text(if(hasReceipt)"Replace Bill Photo" else "Attach Bill Only")}
          if(hasReceipt)TextButton(enabled=!khataState.khataAdminLoading,onClick={confirmDeleteReceipt=true}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}
         }
        }}
