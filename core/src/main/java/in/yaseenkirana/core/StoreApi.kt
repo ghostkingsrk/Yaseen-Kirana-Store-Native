@@ -211,7 +211,7 @@ class StoreApi {
    .addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
    .post(body.toString().toRequestBody(jsonType))
    .build()
-  khataUploadHttp.newCall(request).execute().use { response ->
+  return khataUploadHttp.newCall(request).execute().use { response ->
    val raw=response.body?.string().orEmpty()
    if(!response.isSuccessful)throw IOException("Khata receipt upload API ${response.code}: $raw")
    if(raw.isBlank())throw IOException("Khata receipt upload ne empty response diya.")
