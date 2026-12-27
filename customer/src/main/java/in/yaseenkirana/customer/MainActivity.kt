@@ -1049,6 +1049,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var complaintHistory by remember { mutableStateOf(emptyList<JSONObject>()) }
     var complaintHistoryLoading by remember { mutableStateOf(false) }
     var complaintHistoryError by remember { mutableStateOf(false) }
+    var complaintHistoryMessage by remember { mutableStateOf("Complaint history load nahi hui.") }
 
     LaunchedEffect(activeTab, customerAccountToken) {
         if (activeTab == 2) {
@@ -2130,14 +2131,14 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         complaintHistoryError = false
                                     } catch (e: Exception) {
                                         // Preserve any previously loaded complaints for this order on refresh failure.
-                                        ordersMessage = e.message ?: "Complaint history load nahi hui."
+                                        complaintHistoryMessage = e.message?.take(240) ?: "Unknown error"
                                         complaintHistoryError = true
                                     } finally { complaintHistoryLoading = false }
                                 }
                             }, modifier = Modifier.fillMaxWidth()) { Text(if (complaintHistoryLoading && complaintHistoryOrderId == order.optString("id")) "Loading complaints…" else "Complaint history") }
                             if (complaintHistoryOrderId == order.optString("id")) {
                                 if (complaintHistoryError && !complaintHistoryLoading) {
-                                    Text("Complaint history load nahi hui. Dobara koshish karein.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    Text("Complaint history load nahi hui: $complaintHistoryMessage", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                     TextButton(onClick = {
                                         complaintHistoryLoading = true
                                         complaintHistoryError = false
@@ -2145,7 +2146,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                             try {
                                                 val rows = withContext(Dispatchers.IO) { api.customerComplaintHistory(customerMobile, order.optString("order_number"), customerAccessKey) }
                                                 complaintHistory = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                                            } catch (e: Exception) { ordersMessage = e.message ?: "Complaint history load nahi hui."; complaintHistoryError = true }
+                                            } catch (e: Exception) { complaintHistoryMessage = e.message?.take(240) ?: "Unknown error"; complaintHistoryError = true }
                                             finally { complaintHistoryLoading = false }
                                         }
                                     }) { Text("Retry complaint history") }
