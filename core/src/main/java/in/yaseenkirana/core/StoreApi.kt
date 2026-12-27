@@ -340,6 +340,17 @@ class StoreApi {
    if(!response.isSuccessful)throw IOException("Original bill upload ${response.code}: $raw")
   }
  }
+ fun deleteSupplierBill(path:String,session:StoreSession) {
+  val encoded=path.split("/").joinToString("/") { java.net.URLEncoder.encode(it,"UTF-8").replace("+","%20") }
+  val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/supplier-bills/$encoded")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer ${session.accessToken}")
+   .delete().build()
+  http.newCall(request).execute().use { response ->
+   val raw=response.body?.string().orEmpty()
+   if(!response.isSuccessful)throw IOException("Uploaded supplier bill cleanup ${response.code}: $raw")
+  }
+ }
  fun saveSupplierBillScan(supplierId:String,supplierName:String,path:String,fileName:String,mimeType:String,session:StoreSession):String {
   val safeSupplierId=supplierId.trim()
   val safeSupplierName=supplierName.trim()
