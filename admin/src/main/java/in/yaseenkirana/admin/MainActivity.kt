@@ -584,6 +584,8 @@ private class AdminKhataScreenState {
  var khataCreateName by mutableStateOf("")
  var khataCreateMobile by mutableStateOf("")
  var khataCreatePin by mutableStateOf("")
+ var khataApprovedSearch by mutableStateOf("")
+ var khataNameAccountSearch by mutableStateOf("")
  var khataNameAccountName by mutableStateOf("")
  var khataNameAccountSelectedId by mutableStateOf("")
  var khataNameEntryType by mutableStateOf("debit")
@@ -1121,13 +1123,6 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      "Customer Accounts"->{val ss=session;if(ss==null)AdminEmptyState("Admin login required","Customer Account Center kholne ke liye Admin session zaroori hai.","🔐") else CustomerAccountsScreen(api,ss)}
      "Khata Management"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
       item{Text("Khata Management",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Customer udhaar registrations, pending requests aur manual entries.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-      item{
-       val qrBitmap=remember{createOrderQrBitmap("https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev/?open=khata")}
-       StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-        if(qrBitmap!=null)Image(qrBitmap.asImageBitmap(),contentDescription="Common Mera Khata QR",modifier=Modifier.size(128.dp))
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("Common Customer QR",fontWeight=FontWeight.Bold);Text("Ek hi QR sab customers ke liye. Scan karne par Customer Page ka Mera Khata khulega.",style=MaterialTheme.typography.bodySmall);Text("Customer Page → ?open=khata",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)}
-       }}
-      }
       val accessRows=khataState.khataAdminData.optJSONArray("access_requests")?:JSONArray()
       val pendingAccess=(0 until accessRows.length()).mapNotNull{accessRows.optJSONObject(it)}.filter{it.optString("status")=="pending"}
       item{Column(verticalArrangement=Arrangement.spacedBy(5.dp)){Text("Customer Khata Access Requests · "+pendingAccess.size,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Customer ke phone se aayi request. Customer ko saamne verify karke hi us device ko approve karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}}
@@ -1176,8 +1171,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","approve"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Request approve nahi hui."}}}){Text("Approve + Add")};OutlinedButton(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-review-request",JSONObject().put("request_id",request.optString("id")).put("decision","reject"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Request reject nahi hui."}}}){Text("Reject")}}
        }}
       }
-      item{Text("Registered Khata Customers · PIN Recovery",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Customer ka phone badalne ya PIN bhoolne par naya PIN set karein. Reset par purane device sessions revoke honge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
-      val approvedCustomers=(0 until customers.length()).mapNotNull{customers.optJSONObject(it)}.filter{it.optString("status")=="approved"}
+      item{Column(verticalArrangement=Arrangement.spacedBy(7.dp)){Text("Registered Khata Customers · PIN Recovery",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("${approvedCustomers.size} approved customers • Search se seedha customer par jaayein",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary);OutlinedTextField(khataState.khataApprovedSearch,{khataState.khataApprovedSearch=it},Modifier.fillMaxWidth(),label={Text("Naam ya mobile se Khata search")},singleLine=true,leadingIcon={Text("⌕")});if(khataState.khataApprovedSearch.isNotBlank())TextButton(onClick={khataState.khataApprovedSearch=""}){Text("Clear search")}}}
+      val approvedCustomers=(0 until customers.length()).mapNotNull{customers.optJSONObject(it)}.filter{it.optString("status")=="approved"}.filter{customer->val query=khataState.khataApprovedSearch.trim();query.isBlank()||customer.optString("customer_name").contains(query,true)||customer.optString("customer_mobile").contains(query,true)}.sortedBy{it.optString("customer_name").lowercase(Locale.ROOT)}
       if(approvedCustomers.isEmpty())item{AdminEmptyState("No approved Khata customers","Customer ko approve ya create karne ke baad PIN recovery aur reminder controls yahan dikhenge.","♙")}
       items(approvedCustomers,key={it.optString("id")}){customer->
        val customerId=customer.optString("id")
@@ -1365,10 +1360,11 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Text("Bina mobile phone wale customer ka account sirf naam se banayein. Har account ka alag ID rahega; same naam hone par bhi hisaab mix nahi hoga.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         OutlinedTextField(khataState.khataNameAccountName,{khataState.khataNameAccountName=it.take(120)},Modifier.fillMaxWidth(),label={Text("Customer name")},singleLine=true)
         Button(enabled=khataState.khataNameAccountName.trim().length>=2&&!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-create-name-account",JSONObject().put("customer_name",khataState.khataNameAccountName.trim()),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only Khata create nahi hua."));khataState.khataNameAccountSelectedId=result.optJSONObject("account")?.optString("id").orEmpty();khataState.khataNameAccountName="";khataState.khataAdminMessage="Name-only Khata create ho gaya.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Name-only Khata create nahi hua."}}},modifier=Modifier.fillMaxWidth()){Text("＋ Create Name-only Khata")}
-        Text("Existing Name-only Accounts",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
-        if(nameAccounts.length()==0)Text("Abhi koi name-only account nahi hai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-        for(i in 0 until nameAccounts.length()){
-         val account=nameAccounts.optJSONObject(i)?:continue
+        Text("Existing Name-only Accounts · ${nameAccounts.length()}",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
+        OutlinedTextField(khataState.khataNameAccountSearch,{khataState.khataNameAccountSearch=it},Modifier.fillMaxWidth(),label={Text("Naam ya account ID se search")},singleLine=true,leadingIcon={Text("⌕")})
+        val filteredNameAccounts=(0 until nameAccounts.length()).mapNotNull{nameAccounts.optJSONObject(it)}.filter{account->val query=khataState.khataNameAccountSearch.trim();query.isBlank()||account.optString("customer_name").contains(query,true)||account.optString("id").contains(query,true)}
+        if(filteredNameAccounts.isEmpty())Text(if(nameAccounts.length()==0)"Abhi koi name-only account nahi hai." else "Is search ka account nahi mila.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+        filteredNameAccounts.forEach{account->
          val accountId=account.optString("id")
          val balance=khataState.khataAdminBalances.firstOrNull{it.optString("manual_account_id")==accountId}?.optDouble("balance",0.0)?:0.0
          Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if(khataState.khataNameAccountSelectedId==accountId)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.4f)).clickable{khataState.khataNameAccountSelectedId=accountId}.padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
