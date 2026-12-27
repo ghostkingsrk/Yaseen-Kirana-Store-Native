@@ -328,7 +328,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         while (activityContext !is FragmentActivity && activityContext is ContextWrapper) activityContext = activityContext.baseContext
         val host = activityContext as? FragmentActivity
         if (host == null) { khataMessage = "Biometric unlock unavailable. PIN se login karein."; return }
-        val authenticators = if (Build.VERSION.SDK_INT >= 30) BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL else BiometricManager.Authenticators.BIOMETRIC_WEAK
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK
         val manager = BiometricManager.from(context)
         if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             khataMessage = "Fingerprint/Face Unlock ya phone screen lock set nahi hai. Khata PIN se continue karein."
@@ -348,7 +348,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             .setTitle("Unlock My Khata")
             .setSubtitle("Apne personal Khata ko secure tareeke se kholein")
             .setAllowedAuthenticators(authenticators)
-        if (Build.VERSION.SDK_INT < 30) promptInfo.setNegativeButtonText("Cancel · Use Khata PIN")
+        promptInfo.setNegativeButtonText("Cancel · Use Khata PIN")
         val info = promptInfo.build()
         prompt.authenticate(info)
     }
