@@ -24,7 +24,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -168,7 +173,7 @@ private fun createUpiPaymentPayload(upiId: String, payeeName: String, amount: Do
 data class MonthlyRationItem(val productId: String, val optionId: String?, val quantity: Int)
 data class CustomerCartLine(val key: String, val product: StoreProduct, val optionId: String?, val customWeightGrams: Int?, val quantity: Int)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private var showNotificationHelp by mutableStateOf(false)
     private var notificationPermissionRequestInFlight = false
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -293,9 +298,11 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }.getOrNull()
     }
     var khataSessionToken by remember { mutableStateOf(khataSecurePrefs?.getString("session_token", null).orEmpty()) }
+    var khataBiometricEnabled by remember { mutableStateOf(khataSecurePrefs?.getBoolean("biometric_enabled", false) == true) }
+    var khataBiometricLocked by remember { mutableStateOf(khataSecurePrefs?.getBoolean("biometric_enabled", false) == true && khataSecurePrefs?.getString("session_token", null).orEmpty().isNotBlank()) }
     var khataRegisterMode by remember { mutableStateOf(true) }
     var khataNameInput by remember { mutableStateOf("") }
-    var khataMobileInput by remember { mutableStateOf("") }
+    var khataMobileInput by remember { mutableStateOf(khataSecurePrefs?.getString("customer_mobile", null).orEmpty()) }
     var khataPinInput by remember { mutableStateOf("") }
     var khataDeviceSecretHash by remember { mutableStateOf(khataSecurePrefs?.getString("device_secret_hash", null).orEmpty()) }
     var khataDeviceSessionToken by remember { mutableStateOf(khataSecurePrefs?.getString("device_session_token", null).orEmpty()) }
@@ -314,6 +321,43 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val api = remember { StoreApi() }
     fun lastKnownCoordinates(): Pair<Double?, Double?> { return try { val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager; val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED; val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; if(!fine&&!coarse) return Pair(null,null); Configuration.getInstance().userAgentValue=context.packageName; val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{provider->runCatching{lm.getLastKnownLocation(provider)}.getOrNull()}.maxByOrNull{it.time}; Pair(loc?.latitude,loc?.longitude) } catch(_:Exception){Pair(null,null)} }
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    fun authenticateKhataBiometric(onSuccess: () -> Unit) {
+        val host = context as? FragmentActivity
+        if (host == null) { khataMessage = "Biometric unlock unavailable. PIN se login karein."; return }
+        val authenticators = if (Build.VERSION.SDK_INT >= 30) BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL else BiometricManager.Authenticators.BIOMETRIC_STRONG
+        val manager = BiometricManager.from(context)
+        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            khataMessage = "Fingerprint/Face Unlock ya phone screen lock set nahi hai. Khata PIN se continue karein."
+            return
+        }
+        val prompt = BiometricPrompt(host, ContextCompat.getMainExecutor(context), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                onSuccess()
+            }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                khataMessage = "Biometric unlock failed: $errString"
+            }
+        })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock My Khata")
+            .setSubtitle("Apne personal Khata ko secure tareeke se kholein")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(info)
+    }
+    DisposableEffect(lifecycleOwner, khataSessionToken, khataBiometricEnabled) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && khataSessionToken.isNotBlank() && khataBiometricEnabled) khataBiometricLocked = true
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(activeTab, khataSessionToken, khataBiometricEnabled) {
+        if (activeTab != 6 && khataSessionToken.isNotBlank() && khataBiometricEnabled) khataBiometricLocked = true
+    }
     suspend fun retryPendingOrderAccessBinding() {
         val pendingOrderId = prefs.getString("pending_order_access_binding", null).orEmpty()
         val pendingMobile = prefs.getString("pending_order_access_mobile", null).orEmpty()
@@ -1513,6 +1557,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                                 val result = withContext(Dispatchers.IO) { api.customerKhata("login", JSONObject().put("customer_mobile", khataMobileInput).put("pin", khataPinInput)) }
                                                 if (result.optBoolean("ok") && result.optString("session_token").isNotBlank()) {
                                                     khataSessionToken = result.optString("session_token")
+                                                    khataBiometricLocked = khataBiometricEnabled
                                                     khataSecurePrefs?.edit()?.putString("session_token", khataSessionToken)?.putString("customer_mobile", khataMobileInput)?.apply()
                                                     khataPinInput = ""
                                                     khataRefresh++
@@ -1531,6 +1576,29 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             }
                         }
                     }
+                } else if (khataBiometricEnabled && khataBiometricLocked) {
+                    item {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("🔒", style = MaterialTheme.typography.displaySmall)
+                                Text("My Khata Locked", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("Personal ledger fingerprint, Face Unlock ya phone screen lock se protected hai.", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                                Button(onClick = { authenticateKhataBiometric { khataBiometricLocked = false; khataMessage = "My Khata securely unlock ho gaya." } }, modifier = Modifier.fillMaxWidth()) { Text("Fingerprint / Face Unlock") }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        val token = khataSessionToken
+                                        runCatching { withContext(Dispatchers.IO) { api.customerKhata("logout", JSONObject().put("session_token", token)) } }
+                                        khataSecurePrefs?.edit()?.remove("session_token")?.apply()
+                                        khataSessionToken = ""
+                                        khataRegisterMode = false
+                                        khataBiometricLocked = false
+                                        khataMessage = "Ab apne 6-digit Khata PIN se login karein."
+                                    }
+                                }) { Text("PIN se login karein") }
+                                Text(khataMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
                 } else {
                     item {
                         StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
@@ -1538,6 +1606,24 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Text("Abhi ka baaki udhaar", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Text("₹" + "%.2f".format(Locale.US, khataBalance), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Text("Personal customer ledger", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                if (!khataBiometricEnabled) {
+                                    OutlinedButton(onClick = { authenticateKhataBiometric {
+                                        khataSecurePrefs?.edit()?.putBoolean("biometric_enabled", true)?.apply()
+                                        khataBiometricEnabled = true
+                                        khataBiometricLocked = false
+                                        khataMessage = "My Khata biometric lock enable ho gaya."
+                                    } }, modifier = Modifier.fillMaxWidth()) { Text("Enable Fingerprint / Face Unlock") }
+                                } else {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { khataBiometricLocked = true }, modifier = Modifier.weight(1f)) { Text("Lock Khata") }
+                                        TextButton(onClick = {
+                                            khataSecurePrefs?.edit()?.putBoolean("biometric_enabled", false)?.apply()
+                                            khataBiometricEnabled = false
+                                            khataBiometricLocked = false
+                                            khataMessage = "Biometric lock disable kar diya."
+                                        }, modifier = Modifier.weight(1f)) { Text("Disable") }
+                                    }
+                                }
                                 Text("Udhaari limit: ₹" + "%.2f".format(Locale.US, khataCreditLimit) + " · Pending requests: ₹" + "%.2f".format(Locale.US, khataPendingReserved) + " · Available: ₹" + "%.2f".format(Locale.US, khataAvailableCredit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                 if (khataAvailableCredit <= 0.0) Text("Aapki udhaari limit poori ho gayi hai. Pehle purana balance jama karein, phir nayi request bhej sakenge.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
@@ -1607,6 +1693,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         scope.launch {
                             val token = khataSessionToken
                             khataSessionToken = ""
+                            khataBiometricLocked = false
                             khataSecurePrefs?.edit()?.remove("session_token")?.apply()
                             runCatching { withContext(Dispatchers.IO) { api.customerKhata("logout", JSONObject().put("session_token", token)) } }
                             khataMessage = "Aap logout ho gaye."
