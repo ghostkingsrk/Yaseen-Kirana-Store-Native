@@ -628,16 +628,10 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
    khataState.khataAdminLoading=true
    try{
     val ss=session?:throw IOException("Admin session expire ho gaya.")
-    val mime=context.contentResolver.getType(uri)?: "image/jpeg"
-    if(mime !in setOf("image/jpeg","image/png","image/webp"))throw IOException("Sirf JPG, PNG ya WEBP receipt photo upload karein.")
-    val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IOException("Receipt photo read nahi ho payi.")}
-    if(bytes.isEmpty()||bytes.size>4*1024*1024)throw IOException("Receipt photo 4 MB se chhoti honi chahiye.")
-    val encoded=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
-    val result=withContext(Dispatchers.IO){api.customerKhata("admin-upload-receipt",JSONObject().put("entry_id",entryId).put("mime_type",mime).put("image_base64",encoded),ss)}
-    if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt upload nahi hui."))
-    khataState.khataAdminMessage="Receipt photo upload ho gayi. 30 din baad permanently delete hogi."
+    uploadKhataEntryReceipt(entryId,uri,ss)
+    khataState.khataAdminMessage="Receipt photo upload aur ledger se link verify ho gaya. 30 din baad permanently delete hogi."
     khataState.khataAdminRefresh++
-   }catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt upload nahi hui."}
+   }catch(e:Exception){khataState.khataAdminMessage="Receipt attach nahi hui: "+(e.message?: "Dobara try karein.")}
    finally{khataState.khataAdminLoading=false;khataState.khataReceiptPickerEntryId=""}
   }
  }
@@ -646,33 +640,36 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
   val bytes=withContext(Dispatchers.IO){
    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
    context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}?:throw IOException("Receipt photo read nahi ho payi.")
-   if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Selected file valid image nahi hai.")
+   if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Selected file valid image nahi hai. JPG/PNG/WEBP photo select karein.")
    var sample=1
-   while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1920)sample*=2
+   while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1440)sample*=2
    val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.RGB_565}
    var bitmap=context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,options)}?:throw IOException("Receipt photo decode nahi ho payi.")
    try{
-    var quality=84
+    var quality=78
     var output=ByteArrayOutputStream()
-    bitmap.compress(Bitmap.CompressFormat.JPEG,quality,output)
-    while(output.size()>3800*1024&&(quality>56||maxOf(bitmap.width,bitmap.height)>900)){
-     output.reset()
-     if(quality>56)quality-=8 else{
-      val scaled=Bitmap.createScaledBitmap(bitmap,(bitmap.width*0.82f).toInt().coerceAtLeast(1),(bitmap.height*0.82f).toInt().coerceAtLeast(1),true)
-      if(scaled!==bitmap)bitmap.recycle()
-      bitmap=scaled
-      quality=76
-     }
-     bitmap.compress(Bitmap.CompressFormat.JPEG,quality,output)
+    if(!bitmap.compress(Bitmap.CompressFormat.JPEG,quality,output))throw IOException("Receipt photo JPEG mein convert nahi hui.")
+    var attempts=0
+    while(output.size()>1_500_000&&maxOf(bitmap.width,bitmap.height)>640&&attempts<6){
+     val scaled=Bitmap.createScaledBitmap(bitmap,(bitmap.width*0.82f).toInt().coerceAtLeast(1),(bitmap.height*0.82f).toInt().coerceAtLeast(1),true)
+     if(scaled!==bitmap)bitmap.recycle()
+     bitmap=scaled
+     quality=(quality-6).coerceAtLeast(50)
+     output=ByteArrayOutputStream()
+     if(!bitmap.compress(Bitmap.CompressFormat.JPEG,quality,output))throw IOException("Receipt photo compress nahi hui.")
+     attempts++
     }
-    if(output.size()>4*1024*1024)throw IOException("Photo compress nahi ho payi. Chhoti photo select karein.")
+    if(output.size()>1_800_000)throw IOException("Photo abhi bhi badi hai. Gallery se chhoti/clear photo select karein.")
     output.toByteArray()
-   }finally{bitmap.recycle()}
+   }finally{if(!bitmap.isRecycled)bitmap.recycle()}
   }
+  if(bytes.isEmpty())throw IOException("Receipt photo empty hai.")
   val encoded=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
   val result=withContext(Dispatchers.IO){api.customerKhata("admin-upload-receipt",JSONObject().put("entry_id",entryId).put("mime_type","image/jpeg").put("image_base64",encoded),ss)}
   if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt photo upload nahi hui."))
+  if(result.optJSONObject("entry")?.optString("id")!=entryId)throw IOException("Receipt upload response mein ledger link verify nahi hua. Retry karein; amount dobara add nahi hoga.")
  }
+
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var packingDraft by remember{mutableStateOf(emptyMap<String,Boolean>())};var packingBagCount by remember{mutableStateOf("0")};var packingNote by remember{mutableStateOf("")};var selectedCounterSale by remember{mutableStateOf<JSONObject?>(null)};var counterPackingLines by remember{mutableStateOf(emptyList<JSONObject>())};var counterPackingDraft by remember{mutableStateOf(emptyMap<String,Boolean>())};var counterPackingBagCount by remember{mutableStateOf("0")};var counterPackingNote by remember{mutableStateOf("")};var showBillEditor by remember{mutableStateOf(false)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var billRevisionReason by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingMode by remember{mutableStateOf("weight")};var pricingOptionsText by remember{mutableStateOf("100g:20,250g:45,500g:90,1kg:170")};var pricingCustomEnabled by remember{mutableStateOf(false)};var pricingRateKg by remember{mutableStateOf("")};var pricingMinGrams by remember{mutableStateOf("100")};var pricingMaxGrams by remember{mutableStateOf("1000")};var pricingStepGrams by remember{mutableStateOf("50")};var pricingSinglePrice by remember{mutableStateOf("")};var pricingBundleQty by remember{mutableStateOf("2")};var pricingBundlePrice by remember{mutableStateOf("")};var pricingSaving by remember{mutableStateOf(false)};var pricingLoaded by remember{mutableStateOf(false)};var pricingLoadError by remember{mutableStateOf(false)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")};var editSku by remember{mutableStateOf("")};var editPurchaseCost by remember{mutableStateOf("")};var editExpiry by remember{mutableStateOf("")};var editKeywords by remember{mutableStateOf("")}
  var pendingCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val raw=context.getSharedPreferences("admin_counter_queue",0).getString("pending_bills","[]")?:"[]";val saved=JSONArray(raw);for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}}
  fun persistPendingCounterBills(){val arr=JSONArray();pendingCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_queue",0).edit().putString("pending_bills",arr.toString()).apply()}
