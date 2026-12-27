@@ -38,6 +38,7 @@ data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,v
 class StoreApi {
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(45,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
  private val photoSearchHttp=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(135,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(140,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
+ private val khataUploadHttp=OkHttpClient.Builder().connectTimeout(30,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS).writeTimeout(90,TimeUnit.SECONDS).callTimeout(120,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
  private val jsonType="application/json; charset=utf-8".toMediaType()
  private fun call(path:String,token:String?=null,method:String="GET",body:String?=null,prefer:String?=null):String {
   val b=Request.Builder().url("${StoreConfig.SUPABASE_URL}/$path").addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY).addHeader("Authorization","Bearer ${token?:StoreConfig.SUPABASE_PUBLISHABLE_KEY}").addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
@@ -202,7 +203,20 @@ class StoreApi {
  }
  fun customerKhata(action:String,payload:JSONObject=JSONObject(),session:StoreSession?=null):JSONObject {
   val body=JSONObject(payload.toString()).put("action",action)
-  return JSONObject(call("functions/v1/customer-khata",session?.accessToken,"POST",body.toString()))
+  if(action!="admin-upload-receipt") return JSONObject(call("functions/v1/customer-khata",session?.accessToken,"POST",body.toString()))
+  val request=Request.Builder()
+   .url(StoreConfig.SUPABASE_URL.trimEnd('/')+"/functions/v1/customer-khata")
+   .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
+   .addHeader("Authorization","Bearer "+(session?.accessToken?:StoreConfig.SUPABASE_PUBLISHABLE_KEY))
+   .addHeader("Origin","https://yaseen-kirana-store-website.shahrukhkhan16805.workers.dev")
+   .post(body.toString().toRequestBody(jsonType))
+   .build()
+  khataUploadHttp.newCall(request).execute().use { response ->
+   val raw=response.body?.string().orEmpty()
+   if(!response.isSuccessful)throw IOException("Khata receipt upload API ${response.code}: $raw")
+   if(raw.isBlank())throw IOException("Khata receipt upload ne empty response diya.")
+   JSONObject(raw)
+  }
  }
  fun sendKhataReminder(customerId:String,session:StoreSession):JSONObject =
   JSONObject(call("functions/v1/yaseen-fcm",session.accessToken,"POST",JSONObject().put("action","khata-reminder").put("customer_id",customerId).toString()))
