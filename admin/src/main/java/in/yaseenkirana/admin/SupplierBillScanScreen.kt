@@ -36,6 +36,34 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private suspend fun readSupplierBillBounded(context: android.content.Context, uri: Uri, mime: String): ByteArray = withContext(Dispatchers.IO) {
+ val maxBytes=9*1024*1024
+ val declaredSize=runCatching{context.contentResolver.openAssetFileDescriptor(uri,"r")?.use{it.length}?:-1L}.getOrDefault(-1L)
+ require(declaredSize<=maxBytes){"Bill 9 MB se chhota hona chahiye."}
+ val bytes=context.contentResolver.openInputStream(uri)?.use{input->
+  val output=java.io.ByteArrayOutputStream()
+  val buffer=ByteArray(8192)
+  var total=0
+  while(true){
+   val count=input.read(buffer)
+   if(count<0)break
+   total+=count
+   require(total<=maxBytes){"Bill 9 MB se chhota hona chahiye."}
+   output.write(buffer,0,count)
+  }
+  output.toByteArray()
+ }?:throw IllegalStateException("Original bill read nahi hui.")
+ val valid=when(mime){
+  "image/jpeg"->bytes.size>=3&&bytes[0]==0xff.toByte()&&bytes[1]==0xd8.toByte()&&bytes[2]==0xff.toByte()
+  "image/png"->bytes.size>=8&&bytes[0]==0x89.toByte()&&bytes.copyOfRange(1,4).toString(Charsets.US_ASCII)=="PNG"&&bytes[4]==0x0d.toByte()&&bytes[5]==0x0a.toByte()&&bytes[6]==0x1a.toByte()&&bytes[7]==0x0a.toByte()
+  "image/webp"->bytes.size>=12&&bytes.copyOfRange(0,4).toString(Charsets.US_ASCII)=="RIFF"&&bytes.copyOfRange(8,12).toString(Charsets.US_ASCII)=="WEBP"
+  "application/pdf"->bytes.size>=5&&bytes.copyOfRange(0,5).toString(Charsets.US_ASCII)=="%PDF-"
+  else->false
+ }
+ require(valid){"Bill ka actual file format selected type se match nahi karta. Original JPG, PNG, WebP ya PDF select karein."}
+ bytes
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)->Unit){
@@ -83,8 +111,7 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
    val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)?: "image/jpeg"
    if(mime=="application/pdf"){setStatus("PDF original format mein rahega. PDF ke liye supplier manually select karein.");return}
    require(mime in setOf("image/jpeg","image/png","image/webp")){"JPG, PNG, WebP ya PDF bill select karein."}
-   val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Bill photo read nahi hui.")}
-   require(bytes.size<=9*1024*1024){"Bill 9 MB se chhota hona chahiye."}
+   val bytes=readSupplierBillBounded(context,uri,mime)
    val encoded=Base64.encodeToString(bytes,Base64.NO_WRAP)
    val result=withContext(Dispatchers.IO){api.identifySupplierFromBill(encoded,mime,session)}
    val detected=result.optString("supplier_name").trim()
@@ -169,13 +196,16 @@ fun SupplierBillScanScreen(api:StoreApi,session:StoreSession,onMessage:(String)-
        val resolvedSupplierName=selectedSupplier.optString("name").trim()
        require(resolvedSupplierName.isNotBlank()){"Supplier ka naam blank hai. Supplier dobara select karein."}
        selectedSupplierName=resolvedSupplierName
-       val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Original file read nahi hui.")}
-       require(bytes.size<=9*1024*1024){"Bill 9 MB se chhota hona chahiye."}
        val mime=context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)?.takeIf{it in setOf("image/jpeg","image/png","image/webp","application/pdf")}?:throw IllegalStateException("Sirf JPG, PNG, WebP ya PDF supported hai.")
+       val bytes=readSupplierBillBounded(context,uri,mime)
        val ext=when(mime){"image/png"->"png";"image/webp"->"webp";"application/pdf"->"pdf";else->"jpg"}
        val path=session.userId+"/"+UUID.randomUUID()+"."+ext
        val fileName=originalFileName(uri)
-       withContext(Dispatchers.IO){api.uploadSupplierBill(path,bytes,mime,session);api.saveSupplierBillScan(selectedSupplierId,resolvedSupplierName,path,fileName,mime,session)}
+       withContext(Dispatchers.IO){
+        api.uploadSupplierBill(path,bytes,mime,session)
+        try{api.saveSupplierBillScan(selectedSupplierId,resolvedSupplierName,path,fileName,mime,session)}
+        catch(e:Exception){runCatching{api.deleteSupplierBill(path,session)};throw e}
+       }
        setStatus("Original bill "+selectedSupplierName+" ke Khata mein save ho gaya. Original file unchanged hai.")
        onMessage("Original supplier bill saved.")
        refreshWorkspace()
