@@ -1,0 +1,43 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="#FFF7F2E8">
+
+    <LinearLayout
+        android:id="@+id/widget_open_app"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="8dp">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Yaseen Store Admin"
+            android:textColor="#173C2C"
+            android:textStyle="bold"
+            android:textSize="15sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="OPEN  ›"
+            android:textColor="#27734D"
+            android:textStyle="bold"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <GridLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:columnCount="2"
+        android:rowCount="2">
+        <TextView android:id="@+id/widget_orders" android:layout_width="0dp" android:layout_height="0dp" android:layout_columnWeight="1" android:layout_rowWeight="1" android:gravity="center" android:background="#FFFFFFFF" android:text="📦  Orders" android:textColor="#173C2C" android:textStyle="bold" android:layout_margin="3dp" />
+        <TextView android:id="@+id/widget_counter" android:layout_width="0dp" android:layout_height="0dp" android:layout_columnWeight="1" android:layout_rowWeight="1" android:gravity="center" android:background="#FFFFFFFF" android:text="🧾  Counter" android:textColor="#173C2C" android:textStyle="bold" android:layout_margin="3dp" />
+        <TextView android:id="@+id/widget_inventory" android:layout_width="0dp" android:layout_height="0dp" android:layout_columnWeight="1" android:layout_rowWeight="1" android:gravity="center" android:background="#FFFFFFFF" android:text="📊  Inventory" android:textColor="#173C2C" android:textStyle="bold" android:layout_margin="3dp" />
+        <TextView android:id="@+id/widget_khata" android:layout_width="0dp" android:layout_height="0dp" android:layout_columnWeight="1" android:layout_rowWeight="1" android:gravity="center" android:background="#FFFFFFFF" android:text="📒  Khata" android:textColor="#173C2C" android:textStyle="bold" android:layout_margin="3dp" />
+    </GridLayout>
+</LinearLayout>
