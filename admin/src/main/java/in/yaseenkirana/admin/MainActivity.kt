@@ -624,7 +624,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
  suspend fun uploadKhataEntryReceipt(entryId:String,uri:android.net.Uri,ss:StoreSession){
   if(entryId.isBlank())throw IOException("Entry ID nahi mili; receipt upload nahi ho payi.")
   val bytes=withContext(Dispatchers.IO){
-   val bitmap=try{
+   var bitmap=try{
     if(android.os.Build.VERSION.SDK_INT>=28){
      val source=android.graphics.ImageDecoder.createSource(context.contentResolver,uri)
      android.graphics.ImageDecoder.decodeBitmap(source){decoder,info,_->
