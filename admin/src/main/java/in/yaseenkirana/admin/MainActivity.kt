@@ -624,13 +624,28 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
  suspend fun uploadKhataEntryReceipt(entryId:String,uri:android.net.Uri,ss:StoreSession){
   if(entryId.isBlank())throw IOException("Entry ID nahi mili; receipt upload nahi ho payi.")
   val bytes=withContext(Dispatchers.IO){
-   val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-   context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}?:throw IOException("Receipt photo read nahi ho payi.")
-   if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Selected file valid image nahi hai. JPG/PNG/WEBP photo select karein.")
-   var sample=1
-   while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1440)sample*=2
-   val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.RGB_565}
-   var bitmap=context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,options)}?:throw IOException("Receipt photo decode nahi ho payi.")
+   val bitmap=try{
+    if(android.os.Build.VERSION.SDK_INT>=28){
+     val source=android.graphics.ImageDecoder.createSource(context.contentResolver,uri)
+     android.graphics.ImageDecoder.decodeBitmap(source){decoder,info,_->
+      val width=info.size.width
+      val height=info.size.height
+      if(width<=0||height<=0)throw IOException("Selected bill image valid nahi hai.")
+      val scale=minOf(1f,1440f/maxOf(width,height).toFloat())
+      decoder.setTargetSize((width*scale).toInt().coerceAtLeast(1),(height*scale).toInt().coerceAtLeast(1))
+      decoder.allocator=android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+     }
+    }else{
+     val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+     context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}?:throw IOException("Receipt photo read nahi ho payi.")
+     if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Selected file valid image nahi hai. JPG/PNG/WEBP photo select karein.")
+     var sample=1
+     while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1440)sample*=2
+     val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.RGB_565}
+     context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,options)}?:throw IOException("Receipt photo decode nahi ho payi.")
+    }
+   }catch(e:Exception){throw IOException("Photo read/decode fail hua: ${e.message?:e.javaClass.simpleName}",e)}
+   if(bitmap.width<=0||bitmap.height<=0)throw IOException("Selected bill photo empty hai.")
    try{
     var quality=78
     var output=ByteArrayOutputStream()
@@ -1427,7 +1442,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         }
        }}
       }
-      item{Text("Khata Receipt Photos",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Har Udhaar/Jama entry ki photo attach karein. Receipt private rahegi aur upload ke 30 din baad permanently delete hogi. Delete photo se ledger/balance safe rahega.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+      item{Text("Attach Bill to Existing Entry",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Yahan sirf purani entry ka bill/photo upload hota hai. Koi nayi amount entry nahi banegi aur balance bilkul nahi badlega. Receipt private rahegi aur upload ke 30 din baad permanently delete hogi.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       val khataReceiptRows=(0 until (khataState.khataAdminData.optJSONArray("ledger_entries")?.length()?:0)).mapNotNull{khataState.khataAdminData.optJSONArray("ledger_entries")?.optJSONObject(it)}
       items(khataReceiptRows,key={it.optString("id")}){row->
        val entryId=row.optString("id")
@@ -1439,7 +1454,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Surface(shape=RoundedCornerShape(10.dp),color=if(hasReceipt)MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){Text(if(hasReceipt)"Receipt expires: "+row.optString("receipt_expires_at").take(16).replace("T"," ") else if(row.optString("receipt_deleted_at").isNotBlank())"Deleted by Shopkeeper: "+row.optString("receipt_deleted_at").take(16).replace("T"," ") else "No receipt attached",modifier=Modifier.padding(horizontal=10.dp,vertical=7.dp),style=MaterialTheme.typography.labelSmall,color=if(hasReceipt)MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
          if(hasReceipt)TextButton(enabled=!khataState.khataAdminLoading,onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-view-receipt",JSONObject().put("entry_id",entryId),ss)};val url=result.optString("receipt_url");if(url.isBlank())throw IOException(result.optString("error","Receipt open nahi hui."));context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt open nahi hui."}}}){Text("View")}
-         TextButton(enabled=!khataState.khataAdminLoading,onClick={khataState.khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch("image/*")}){Text(if(hasReceipt)"Replace Photo" else "Attach Photo")}
+         TextButton(enabled=!khataState.khataAdminLoading,onClick={khataState.khataReceiptPickerEntryId=entryId;khataReceiptPicker.launch("image/*")}){Text(if(hasReceipt)"Replace Bill Photo" else "Attach Bill Only")}
          if(hasReceipt)TextButton(enabled=!khataState.khataAdminLoading,onClick={confirmDeleteReceipt=true}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}
         }
        }}
