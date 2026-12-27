@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Paint
@@ -323,9 +324,11 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     fun authenticateKhataBiometric(onSuccess: () -> Unit) {
-        val host = context as? FragmentActivity
+        var activityContext: Context? = context
+        while (activityContext !is FragmentActivity && activityContext is ContextWrapper) activityContext = activityContext.baseContext
+        val host = activityContext as? FragmentActivity
         if (host == null) { khataMessage = "Biometric unlock unavailable. PIN se login karein."; return }
-        val authenticators = if (Build.VERSION.SDK_INT >= 30) BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL else BiometricManager.Authenticators.BIOMETRIC_STRONG
+        val authenticators = if (Build.VERSION.SDK_INT >= 30) BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL else BiometricManager.Authenticators.BIOMETRIC_WEAK
         val manager = BiometricManager.from(context)
         if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             khataMessage = "Fingerprint/Face Unlock ya phone screen lock set nahi hai. Khata PIN se continue karein."
