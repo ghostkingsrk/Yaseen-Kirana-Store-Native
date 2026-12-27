@@ -443,6 +443,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 when (result.optString("status")) {
                     "approved" -> {
                         khataSessionToken = result.optString("session_token")
+                        khataBiometricLocked = khataBiometricEnabled
                         khataSecurePrefs?.edit()?.putString("session_token", khataSessionToken)?.putString("customer_mobile", result.optString("customer_mobile"))?.remove("device_secret_hash")?.remove("device_session_token")?.apply()
                         khataDeviceSecretHash = ""
                         khataDeviceSessionToken = ""
