@@ -16,6 +16,10 @@ class AdminHomeWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_counter, openSection(context, "Counter", id, 2))
             views.setOnClickPendingIntent(R.id.widget_inventory, openSection(context, "Inventory", id, 3))
             views.setOnClickPendingIntent(R.id.widget_khata, openSection(context, "Khata Management", id, 4))
+            views.setOnClickPendingIntent(R.id.widget_upi, openSection(context, "Counter", id, 6))
+            views.setOnClickPendingIntent(R.id.widget_supplier, openSection(context, "Supplier Khata", id, 7))
+            views.setOnClickPendingIntent(R.id.widget_cashbook, openSection(context, "Cashbook", id, 8))
+            views.setOnClickPendingIntent(R.id.widget_reports, openSection(context, "Reports", id, 9))
             views.setOnClickPendingIntent(R.id.widget_open_app, openSection(context, "Dashboard", id, 5))
             manager.updateAppWidget(id, views)
         }
