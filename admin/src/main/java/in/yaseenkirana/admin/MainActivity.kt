@@ -621,20 +621,6 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
  var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var passwordVisible by remember{mutableStateOf(false)};var session by remember{mutableStateOf<StoreSession?>(null)};var newProductEn by remember{mutableStateOf("")};var newProductKeywords by remember{mutableStateOf("")};var editNameEn by remember{mutableStateOf("")};var editNameHi by remember{mutableStateOf("")};var editDescription by remember{mutableStateOf("")};var editImageUrl by remember{mutableStateOf("")};var editUnit by remember{mutableStateOf("piece")};var editMrp by remember{mutableStateOf("")}
  var adminDataLoading by remember{mutableStateOf(false)};val adminWidgetPrefs=remember(context){context.getSharedPreferences("admin_dashboard_widgets_v1",android.content.Context.MODE_PRIVATE)};val defaultAdminWidgets=listOf("Orders","Counter","Inventory","Khata Management","Reports","Supplier Khata");var selectedAdminWidgets by remember{mutableStateOf(adminWidgetPrefs.getString("selected_widgets",defaultAdminWidgets.joinToString("|"))!!.split("|").filter{it in adminTabs.drop(1)}.distinct())};var showAddAdminWidgets by remember{mutableStateOf(false)};var tab by remember{mutableStateOf((context as? android.app.Activity)?.intent?.getStringExtra("admin_widget_tab")?.takeIf{it in adminTabs} ?: "Dashboard")};var adminQuickSearch by remember{mutableStateOf("")};var customerSearch by remember{mutableStateOf("")};var orderSearch by remember{mutableStateOf("")};var productSearch by remember{mutableStateOf("")};var orderStatusFilter by remember{mutableStateOf("all")};var paymentStatusFilter by remember{mutableStateOf("all")};var appliedOrderStatusFilter by remember{mutableStateOf("all")};var appliedPaymentStatusFilter by remember{mutableStateOf("all")};var selectedOrderIds by remember{mutableStateOf(setOf<String>())};var busy by remember{mutableStateOf(false)};var loadFailed by remember{mutableStateOf(false)};var failedAdminSections by remember{mutableStateOf(emptySet<String>())};var message by remember{mutableStateOf("Authorized admin account se login karein.")}
  val khataState=remember{AdminKhataScreenState()};var orders by remember{mutableStateOf(emptyList<JSONObject>())};var counterSales by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotifications by remember{mutableStateOf(emptyList<JSONObject>())};var adminNotificationsLoading by remember{mutableStateOf(false)};var adminNotificationsError by remember{mutableStateOf(false)};var products by remember{mutableStateOf(emptyList<JSONObject>())};var categories by remember{mutableStateOf(emptyList<JSONObject>())};var banners by remember{mutableStateOf(emptyList<JSONObject>())};var offers by remember{mutableStateOf(emptyList<JSONObject>())};var complaints by remember{mutableStateOf(emptyList<JSONObject>())};var complaintsLoadError by remember{mutableStateOf(false)};var reviews by remember{mutableStateOf(emptyList<JSONObject>())};var customerFeedback by remember{mutableStateOf(emptyList<JSONObject>())};val feedbackReplyDrafts=remember{mutableStateMapOf<String,String>()}
- val khataEntryReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->khataState.khataEntryReceiptUri=uri}
- val khataReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
-  val entryId=khataState.khataReceiptPickerEntryId
-  if(uri!=null&&entryId.isNotBlank())scope.launch{
-   khataState.khataAdminLoading=true
-   try{
-    val ss=session?:throw IOException("Admin session expire ho gaya.")
-    uploadKhataEntryReceipt(entryId,uri,ss)
-    khataState.khataAdminMessage="Receipt photo upload aur ledger se link verify ho gaya. 30 din baad permanently delete hogi."
-    khataState.khataAdminRefresh++
-   }catch(e:Exception){khataState.khataAdminMessage="Receipt attach nahi hui: "+(e.message?: "Dobara try karein.")}
-   finally{khataState.khataAdminLoading=false;khataState.khataReceiptPickerEntryId=""}
-  }
- }
  suspend fun uploadKhataEntryReceipt(entryId:String,uri:android.net.Uri,ss:StoreSession){
   if(entryId.isBlank())throw IOException("Entry ID nahi mili; receipt upload nahi ho payi.")
   val bytes=withContext(Dispatchers.IO){
@@ -670,6 +656,20 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
   if(result.optJSONObject("entry")?.optString("id")!=entryId)throw IOException("Receipt upload response mein ledger link verify nahi hua. Retry karein; amount dobara add nahi hoga.")
  }
 
+ val khataEntryReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->khataState.khataEntryReceiptUri=uri}
+ val khataReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
+  val entryId=khataState.khataReceiptPickerEntryId
+  if(uri!=null&&entryId.isNotBlank())scope.launch{
+   khataState.khataAdminLoading=true
+   try{
+    val ss=session?:throw IOException("Admin session expire ho gaya.")
+    uploadKhataEntryReceipt(entryId,uri,ss)
+    khataState.khataAdminMessage="Receipt photo upload aur ledger se link verify ho gaya. 30 din baad permanently delete hogi."
+    khataState.khataAdminRefresh++
+   }catch(e:Exception){khataState.khataAdminMessage="Receipt attach nahi hui: "+(e.message?: "Dobara try karein.")}
+   finally{khataState.khataAdminLoading=false;khataState.khataReceiptPickerEntryId=""}
+  }
+ }
  var selectedOrder by remember{mutableStateOf<JSONObject?>(null)};var packingDraft by remember{mutableStateOf(emptyMap<String,Boolean>())};var packingBagCount by remember{mutableStateOf("0")};var packingNote by remember{mutableStateOf("")};var selectedCounterSale by remember{mutableStateOf<JSONObject?>(null)};var counterPackingLines by remember{mutableStateOf(emptyList<JSONObject>())};var counterPackingDraft by remember{mutableStateOf(emptyMap<String,Boolean>())};var counterPackingBagCount by remember{mutableStateOf("0")};var counterPackingNote by remember{mutableStateOf("")};var showBillEditor by remember{mutableStateOf(false)};var billDraft by remember{mutableStateOf(emptyList<JSONObject>())};var billRevisionReason by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var editProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingProduct by remember{mutableStateOf<JSONObject?>(null)};var pricingMode by remember{mutableStateOf("weight")};var pricingOptionsText by remember{mutableStateOf("100g:20,250g:45,500g:90,1kg:170")};var pricingCustomEnabled by remember{mutableStateOf(false)};var pricingRateKg by remember{mutableStateOf("")};var pricingMinGrams by remember{mutableStateOf("100")};var pricingMaxGrams by remember{mutableStateOf("1000")};var pricingStepGrams by remember{mutableStateOf("50")};var pricingSinglePrice by remember{mutableStateOf("")};var pricingBundleQty by remember{mutableStateOf("2")};var pricingBundlePrice by remember{mutableStateOf("")};var pricingSaving by remember{mutableStateOf(false)};var pricingLoaded by remember{mutableStateOf(false)};var pricingLoadError by remember{mutableStateOf(false)};var editPrice by remember{mutableStateOf("")};var editStock by remember{mutableStateOf("")};var editSku by remember{mutableStateOf("")};var editPurchaseCost by remember{mutableStateOf("")};var editExpiry by remember{mutableStateOf("")};var editKeywords by remember{mutableStateOf("")}
  var pendingCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val raw=context.getSharedPreferences("admin_counter_queue",0).getString("pending_bills","[]")?:"[]";val saved=JSONArray(raw);for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}}
  fun persistPendingCounterBills(){val arr=JSONArray();pendingCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_queue",0).edit().putString("pending_bills",arr.toString()).apply()}
