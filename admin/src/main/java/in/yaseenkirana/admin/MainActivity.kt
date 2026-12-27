@@ -592,6 +592,7 @@ private class AdminKhataScreenState {
  var khataNameEntryAmount by mutableStateOf("")
  var khataNameEntryDescription by mutableStateOf("Shopkeeper entry")
  var khataNameEntrySavedId by mutableStateOf("")
+ var khataNameEntryRequestId by mutableStateOf("")
  var khataReceiptPickerEntryId by mutableStateOf("")
  var khataEntryReceiptUri by mutableStateOf<android.net.Uri?>(null)
  val khataResetPins=mutableStateMapOf<String,String>()
@@ -1390,7 +1391,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         filteredNameAccounts.forEach{account->
          val accountId=account.optString("id")
          val balance=khataState.khataAdminBalances.firstOrNull{it.optString("manual_account_id")==accountId}?.optDouble("balance",0.0)?:0.0
-         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if(khataState.khataNameAccountSelectedId==accountId)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.4f)).clickable{if(khataState.khataNameAccountSelectedId!=accountId){khataState.khataNameAccountSelectedId=accountId;khataState.khataNameEntrySavedId="";khataState.khataEntryReceiptUri=null}}.padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if(khataState.khataNameAccountSelectedId==accountId)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.4f)).clickable{if(khataState.khataNameEntryRequestId.isBlank()&&khataState.khataNameSavedId.isBlank()&&khataState.khataNameAccountSelectedId!=accountId){khataState.khataNameAccountSelectedId=accountId;khataState.khataNameEntryRequestId="";khataState.khataEntryReceiptUri=null}}.padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
           Column(Modifier.weight(1f)){Text(account.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text("No mobile · #"+accountId.take(8)+" · Baaki ₹"+String.format(Locale.US,"%.2f",balance),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
           Text(if(khataState.khataNameAccountSelectedId==accountId)"Selected" else "Select",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
          }
@@ -1408,19 +1409,19 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
            val ss=session?:throw IOException("Admin session expire ho gaya.")
            if(khataState.khataNameEntrySavedId.isNotBlank()){
             uploadKhataEntryReceipt(khataState.khataNameEntrySavedId,khataState.khataEntryReceiptUri?:throw IOException("Receipt photo select karein."),ss)
-            khataState.khataEntryReceiptUri=null;khataState.khataNameEntrySavedId="";khataState.khataNameEntryAmount="";khataState.khataAdminMessage="Khata entry aur receipt photo dono save ho gaye.";khataState.khataAdminRefresh++
+            khataState.khataEntryReceiptUri=null;khataState.khataNameEntrySavedId="";khataState.khataNameEntryRequestId="";khataState.khataNameEntryAmount="";khataState.khataAdminMessage="Khata entry aur receipt photo dono save ho gaye.";khataState.khataAdminRefresh++
            }else{
-            val requestId=java.util.UUID.randomUUID().toString()
+            val requestId=khataState.khataNameEntryRequestId.ifBlank{java.util.UUID.randomUUID().toString().also{khataState.khataNameEntryRequestId=it}}
             val result=withContext(Dispatchers.IO){api.customerKhata("admin-add-name-entry",JSONObject().put("account_id",khataState.khataNameAccountSelectedId).put("client_request_id",requestId).put("entry_type",khataState.khataNameEntryType).put("amount",khataState.khataNameEntryAmount.toDouble()).put("description",khataState.khataNameEntryDescription.ifBlank{"Shopkeeper entry"}),ss)}
             if(!result.optBoolean("ok"))throw IOException(result.optString("error","Name-only entry save nahi hui."))
             val entryId=result.optString("id")
             if(entryId.isBlank())throw IOException("Entry ID response mein nahi mili. Refresh karke ledger verify karein.")
-            khataState.khataNameEntrySavedId=entryId;khataState.khataAdminRefresh++
+            khataState.khataNameEntrySavedId=entryId;khataState.khataNameEntryRequestId="";khataState.khataAdminRefresh++
             val uri=khataState.khataEntryReceiptUri
             if(uri!=null){
              try{uploadKhataEntryReceipt(entryId,uri,ss);khataState.khataEntryReceiptUri=null;khataState.khataNameEntrySavedId="";khataState.khataNameEntryAmount="";khataState.khataAdminMessage="Khata entry aur receipt photo dono save ho gaye."}
              catch(photoError:Exception){khataState.khataAdminMessage="Entry save ho gayi, photo upload fail hui: "+(photoError.message?:"Photo retry karein.")}
-            }else{khataState.khataNameEntrySavedId="";khataState.khataNameEntryAmount="";khataState.khataAdminMessage="Name-only Khata entry save ho gayi."}
+            }else{khataState.khataNameEntrySavedId="";khataState.khataNameEntryRequestId="";khataState.khataNameEntryAmount="";khataState.khataAdminMessage="Name-only Khata entry save ho gayi."}
            }
           }catch(e:Exception){khataState.khataAdminMessage=e.message?: "Khata save nahi ho paya."}
           finally{khataState.khataAdminLoading=false}
