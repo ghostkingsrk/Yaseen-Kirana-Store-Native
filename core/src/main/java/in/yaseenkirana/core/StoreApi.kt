@@ -141,9 +141,17 @@ class StoreApi {
   http.newCall(request).execute().use { response -> val raw=response.body?.string().orEmpty();if(!response.isSuccessful)throw IOException("Complaint API ${response.code}: $raw");return JSONObject(raw) }
  }
  fun customerComplaintHistory(mobile:String,orderNumber:String,accessKey:String):JSONArray {
+  require(mobile.filter(Char::isDigit).length in 10..15) { "Customer mobile number invalid hai. My Orders refresh karein." }
   require(accessKey.length >= 32) { "Customer device access key missing. My Orders refresh karein." }
-  return JSONArray(call("functions/v1/store-complaints",method="POST",body=JSONObject().put("action","customer-list").put("mobile",mobile).put("order_number",orderNumber).put("access_key",accessKey).toString()).let { JSONObject(it).optJSONArray("complaints") ?: JSONArray() })
-}
+  val parsedOrderNumber = orderNumber.toLongOrNull()
+    ?: throw IOException("Order number invalid hai. My Orders refresh karein.")
+  val raw = call("functions/v1/store-complaints",method="POST",body=JSONObject().put("action","customer-list").put("mobile",mobile).put("order_number",parsedOrderNumber).put("access_key",accessKey).toString())
+  val response = try { JSONObject(raw) } catch (e: Exception) {
+    throw IOException("Complaint API ka response JSON format mein nahi hai.", e)
+  }
+  return response.optJSONArray("complaints")
+    ?: throw IOException("Complaint API ne complaints list nahi bheji: " + response.optString("error").ifBlank { "invalid response" })
+ }
  fun adminComplaints(session:StoreSession):JSONArray {
   val response=JSONObject(call("functions/v1/store-complaints",session.accessToken,"POST",JSONObject().put("action","admin-list").toString()))
   return response.optJSONArray("complaints") ?: throw IOException("Complaints API response mein complaints list missing hai: ${response.optString("error").ifBlank { "invalid response" }}")
