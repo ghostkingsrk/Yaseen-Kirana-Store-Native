@@ -58,10 +58,21 @@ class StoreApi {
   }
  }
  fun publicStoreSettings():JSONObject {
-  val shop=JSONArray(call("rest/v1/store_shop_control?select=shop_open,shop_latitude,shop_longitude,delivery_orders_enabled,pickup_orders_enabled,schedule_enabled,opening_time,closing_time,busy_mode,extra_prep_minutes,customer_notice,closed_message,pause_until,holiday_start,holiday_end&id=eq.1")).optJSONObject(0)?:JSONObject()
-  val delivery=JSONArray(call("rest/v1/store_delivery_settings?select=delivery_enabled,delivery_charge,free_delivery_minimum,minimum_order_amount&id=eq.1")).optJSONObject(0)?:JSONObject()
-  val payment=JSONArray(call("rest/v1/store_payment_settings?select=upi_enabled,upi_id,payee_name&id=eq.1")).optJSONObject(0)?:JSONObject()
-  return JSONObject().put("shop",shop).put("delivery",delivery).put("payment",payment)
+  val executor=Executors.newFixedThreadPool(3)
+  try {
+   val shopTask=executor.submit(Callable {
+    JSONArray(call("rest/v1/store_shop_control?select=shop_open,shop_latitude,shop_longitude,delivery_orders_enabled,pickup_orders_enabled,schedule_enabled,opening_time,closing_time,busy_mode,extra_prep_minutes,customer_notice,closed_message,pause_until,holiday_start,holiday_end&id=eq.1")).optJSONObject(0)?:JSONObject()
+   })
+   val deliveryTask=executor.submit(Callable {
+    JSONArray(call("rest/v1/store_delivery_settings?select=delivery_enabled,delivery_charge,free_delivery_minimum,minimum_order_amount&id=eq.1")).optJSONObject(0)?:JSONObject()
+   })
+   val paymentTask=executor.submit(Callable {
+    JSONArray(call("rest/v1/store_payment_settings?select=upi_enabled,upi_id,payee_name&id=eq.1")).optJSONObject(0)?:JSONObject()
+   })
+   return JSONObject().put("shop",shopTask.get()).put("delivery",deliveryTask.get()).put("payment",paymentTask.get())
+  } finally {
+   executor.shutdownNow()
+  }
  }
  fun publicSiteTheme():JSONObject {
   val rows=JSONArray(call("rest/v1/store_site_theme?select=theme&id=eq.1"))
