@@ -344,11 +344,12 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 khataMessage = "Biometric unlock failed: $errString"
             }
         })
-        val info = BiometricPrompt.PromptInfo.Builder()
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock My Khata")
             .setSubtitle("Apne personal Khata ko secure tareeke se kholein")
             .setAllowedAuthenticators(authenticators)
-            .build()
+        if (Build.VERSION.SDK_INT < 30) promptInfo.setNegativeButtonText("Cancel · Use Khata PIN")
+        val info = promptInfo.build()
         prompt.authenticate(info)
     }
     DisposableEffect(lifecycleOwner, khataSessionToken, khataBiometricEnabled) {
