@@ -3608,9 +3608,10 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         val scale = minOf((pageWidth - margin * 2) / logo.width.toFloat(), 112f / logo.height, 1f)
         val w = (logo.width * scale).toInt().coerceAtLeast(1)
         val h = (logo.height * scale).toInt().coerceAtLeast(1)
-        val scaled = Bitmap.createScaledBitmap(logo, w, h, true)
-        page.canvas.drawBitmap(scaled, (pageWidth - w) / 2f, y, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        if (scaled !== logo) scaled.recycle()
+        // Embed the full-resolution source logo in the PDF instead of pre-scaling
+        // it down to page pixels; this preserves detail when the saved PDF is zoomed.
+        val destination = android.graphics.RectF((pageWidth - w) / 2f, y, (pageWidth + w) / 2f, y + h)
+        page.canvas.drawBitmap(logo, android.graphics.Rect(0, 0, logo.width, logo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         y += h + 22f
     }
     page.canvas.drawText("YASEEN KIRANA STORE", margin, y + 12f, titlePaint)
