@@ -1198,6 +1198,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Image(bitmap = billUpiQr.asImageBitmap(), contentDescription = "Dynamic UPI QR for exact order bill amount", modifier = Modifier.size(190.dp))
                                 Text("Exact amount: " + money.format(billGrandTotal), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text("UPI ID: " + billPaymentSettings.optString("upi_id"), style = MaterialTheme.typography.bodySmall)
+                                Text("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..। THANKS 🙏🏻", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
                                 if (billPaymentStatus == "paid") {
                                     Text("ALREADY PAID — DOBARA PAYMENT NA KAREIN", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                                 } else {
@@ -2024,6 +2025,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                         Image(bitmap = upiQr.asImageBitmap(), contentDescription = "UPI payment QR for order total", modifier = Modifier.size(190.dp))
                                         Text("Scan karke ₹" + String.format(Locale.US, "%.2f", orderTotal) + " pay karein.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                         Text(paymentSettings.optString("upi_id"), style = MaterialTheme.typography.bodySmall)
+                                        Text("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..। THANKS 🙏🏻", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
                                         Text("Payment status Admin confirmation ke baad update hoga.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                     }
                                 }
