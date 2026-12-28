@@ -163,7 +163,10 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
         canvas.drawBitmap(scaledQr, (width - qrSize) / 2f, qrTop, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         if (scaledQr !== qr) scaledQr.recycle()
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 25f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-        canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), width / 2f, qrTop + qrSize + 38f, amountPaint)\n        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 17f; textAlign = Paint.Align.CENTER }\n        canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", width / 2f, qrTop + qrSize + 66f, paymentNote)\n        canvas.drawText("THANKS 🙏🏻", width / 2f, qrTop + qrSize + 88f, paymentNote)
+        canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), width / 2f, qrTop + qrSize + 38f, amountPaint)
+        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 17f; textAlign = Paint.Align.CENTER }
+        canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", width / 2f, qrTop + qrSize + 66f, paymentNote)
+        canvas.drawText("THANKS 🙏🏻", width / 2f, qrTop + qrSize + 88f, paymentNote)
     }
     return bitmap
 }
