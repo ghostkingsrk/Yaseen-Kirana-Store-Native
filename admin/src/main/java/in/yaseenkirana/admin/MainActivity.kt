@@ -2508,9 +2508,11 @@ private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, 
             val scale = minOf(contentWidth / logo.width, 180f / logo.height)
             val w = (logo.width * scale).toInt().coerceAtLeast(1)
             val h = (logo.height * scale).toInt().coerceAtLeast(1)
-            val scaled = Bitmap.createScaledBitmap(logo, w, h, true)
-            canvas.drawBitmap(scaled, (pageWidth - w) / 2f, y, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            if (scaled !== logo) scaled.recycle()
+            // Keep the original 1536px logo embedded in the PDF; avoid downsampling
+            // it to the page's display size before PDF export (which made zoomed
+            // receipts look soft). Only the destination rectangle controls layout.
+            val destination = android.graphics.RectF((pageWidth - w) / 2f, y, (pageWidth + w) / 2f, y + h)
+            canvas.drawBitmap(logo, android.graphics.Rect(0, 0, logo.width, logo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             y += h + 12f
         } else {
             canvas.drawText("YASEEN KIRANA STORE", margin, y + 16f, titlePaint)
