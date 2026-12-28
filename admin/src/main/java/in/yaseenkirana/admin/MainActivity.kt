@@ -131,8 +131,12 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
     val width = 720
     val lineHeight = 38
     val height = 420 + lines.size * lineHeight + if (qr != null && qrAmount > 0.0) 340 else 0
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    // Render the saved/printed receipt at 2x resolution so the logo and text stay sharp
+    // when the PNG is viewed, shared or printed instead of being rasterized at 720px.
+    val outputScale = 2
+    val bitmap = Bitmap.createBitmap(width * outputScale, height * outputScale, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+    canvas.scale(outputScale.toFloat(), outputScale.toFloat())
     canvas.drawColor(Color.rgb(255, 253, 248))
     val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(201, 169, 110); style = Paint.Style.STROKE; strokeWidth = 4f }
     canvas.drawRoundRect(12f, 12f, width - 12f, height - 12f, 22f, 22f, border)
