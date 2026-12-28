@@ -1156,7 +1156,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Image(painter = painterResource(com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), contentDescription = "Yaseen Kirana Store bill logo", modifier = Modifier.fillMaxWidth().height(92.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Image(painter = painterResource(com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), contentDescription = "Yaseen Kirana Store bill logo", modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Text("Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text("Date: " + bill.optString("created_at").replace("T", " ").take(16), style = MaterialTheme.typography.bodySmall)
                     Text("Customer: " + bill.optString("customer_name").ifBlank { "Customer" } + " • " + customerMobile)
@@ -3605,7 +3605,7 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
     var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
     var y = margin
     if (logo != null && !logo.isRecycled) {
-        val scale = minOf((pageWidth - margin * 2) / logo.width.toFloat(), 112f / logo.height, 1f)
+        val scale = minOf((pageWidth - margin * 2) / logo.width.toFloat(), 220f / logo.height, 1f)
         val w = (logo.width * scale).toInt().coerceAtLeast(1)
         val h = (logo.height * scale).toInt().coerceAtLeast(1)
         // Embed the full-resolution source logo in the PDF instead of pre-scaling
