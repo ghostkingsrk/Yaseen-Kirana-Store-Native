@@ -130,9 +130,16 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
     val lines = receipt.lines().flatMap { line -> if (line.length <= 58) listOf(line) else line.chunked(58) }
     val width = 720
     val lineHeight = 38
-    val height = 420 + lines.size * lineHeight + if (qr != null && qrAmount > 0.0) 340 else 0
-    // Render the saved/printed receipt at 2x resolution so the logo and text stay sharp
-    // when the PNG is viewed, shared or printed instead of being rasterized at 720px.
+    val hasLogo = logo != null && !logo.isRecycled
+    val logoScale = if (hasLogo) minOf(660f / logo!!.width, 440f / logo.height, 1f) else 0f
+    val logoWidth = if (hasLogo) (logo!!.width * logoScale).toInt().coerceAtLeast(1) else 0
+    val logoHeight = if (hasLogo) (logo!!.height * logoScale).toInt().coerceAtLeast(1) else 0
+    // Give the full supplied artwork a much larger print area. Draw the original
+    // bitmap directly (no intermediate low-resolution scaled bitmap) onto the 2x canvas.
+    val textStartY = if (hasLogo) 24f + logoHeight + 42f else 116f
+    val qrExtra = if (qr != null && qrAmount > 0.0) 340 else 0
+    val height = (textStartY + lines.size * lineHeight + qrExtra + 90f).toInt().coerceAtLeast(420)
+    // Render the saved/printed receipt at 2x resolution so the logo and text stay sharp.
     val outputScale = 2
     val bitmap = Bitmap.createBitmap(width * outputScale, height * outputScale, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -140,18 +147,12 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
     canvas.drawColor(Color.rgb(255, 253, 248))
     val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(201, 169, 110); style = Paint.Style.STROKE; strokeWidth = 4f }
     canvas.drawRoundRect(12f, 12f, width - 12f, height - 12f, 22f, 22f, border)
-    var textStartY = 380f
-    if (logo != null && !logo.isRecycled) {
-        val scale = minOf(660f / logo.width, 320f / logo.height, 1f)
-        val logoWidth = (logo.width * scale).toInt().coerceAtLeast(1)
-        val logoHeight = (logo.height * scale).toInt().coerceAtLeast(1)
-        val scaled = Bitmap.createScaledBitmap(logo, logoWidth, logoHeight, true)
-        canvas.drawBitmap(scaled, (width - logoWidth) / 2f, 24f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        if (scaled !== logo) scaled.recycle()
+    if (hasLogo) {
+        val destination = android.graphics.RectF((width - logoWidth) / 2f, 24f, (width + logoWidth) / 2f, 24f + logoHeight)
+        canvas.drawBitmap(logo!!, android.graphics.Rect(0, 0, logo.width, logo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     } else {
         val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 34f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
         canvas.drawText("YASEEN KIRANA STORE", 34f, 65f, heading)
-        textStartY = 116f
     }
     val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 45, 38); textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
     lines.forEachIndexed { index, line -> canvas.drawText(line.take(58), 34f, textStartY + index * lineHeight, body) }
