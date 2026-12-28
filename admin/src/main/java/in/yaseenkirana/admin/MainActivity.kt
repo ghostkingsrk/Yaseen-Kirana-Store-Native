@@ -163,7 +163,7 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
         canvas.drawBitmap(scaledQr, (width - qrSize) / 2f, qrTop, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         if (scaledQr !== qr) scaledQr.recycle()
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 25f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-        canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), width / 2f, qrTop + qrSize + 38f, amountPaint)
+        canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), width / 2f, qrTop + qrSize + 38f, amountPaint)\n        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 17f; textAlign = Paint.Align.CENTER }\n        canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", width / 2f, qrTop + qrSize + 66f, paymentNote)\n        canvas.drawText("THANKS 🙏🏻", width / 2f, qrTop + qrSize + 88f, paymentNote)
     }
     return bitmap
 }
@@ -2528,7 +2528,7 @@ private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, 
             canvas.drawBitmap(scaledQr, (pageWidth - qrSize) / 2f, y + 8f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             if (scaledQr !== qr) scaledQr.recycle()
             val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 11f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-            canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 24f, amountPaint)
+            canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 24f, amountPaint)\n            val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 9f; textAlign = Paint.Align.CENTER }\n            canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 39f, paymentNote)\n            canvas.drawText("THANKS 🙏🏻", pageWidth / 2f, y + qrSize + 51f, paymentNote)
         }
         document.finishPage(page)
         document.writeTo(output)
