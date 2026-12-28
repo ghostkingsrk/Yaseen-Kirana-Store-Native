@@ -1156,7 +1156,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Image(painter = painterResource(com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), contentDescription = "Yaseen Kirana Store bill logo", modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Image(painter = painterResource(com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), contentDescription = "Yaseen Kirana Store bill logo", modifier = Modifier.fillMaxWidth().height(100.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Text("Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text("Date: " + bill.optString("created_at").replace("T", " ").take(16), style = MaterialTheme.typography.bodySmall)
                     Text("Customer: " + bill.optString("customer_name").ifBlank { "Customer" } + " • " + customerMobile)
@@ -3638,7 +3638,7 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         page.canvas.drawBitmap(scaledQr, (pageWidth - qrSize) / 2f, y + 8f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         if (scaledQr !== qr) scaledQr.recycle()
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-        page.canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 28f, amountPaint)
+        page.canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 28f, amountPaint)\n        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 9f; textAlign = Paint.Align.CENTER }\n        page.canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 43f, paymentNote)\n        page.canvas.drawText("THANKS 🙏🏻", pageWidth / 2f, y + qrSize + 55f, paymentNote)
         if (qrAlreadyPaid) {
             val warningPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.rgb(183, 28, 28)
