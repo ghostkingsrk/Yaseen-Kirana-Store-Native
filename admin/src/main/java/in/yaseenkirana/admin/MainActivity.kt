@@ -127,17 +127,17 @@ private fun lookupOpenFoodFactsBarcode(code: String): JSONObject? = runCatching 
 }.getOrNull()
 
 private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0): Bitmap {
-    val lines = receipt.lines().flatMap { line -> if (line.length <= 58) listOf(line) else line.chunked(58) }
+    val lines = receipt.lines().flatMap { line -> if (line.length <= 72) listOf(line) else line.chunked(72) }
     val width = 720
-    val lineHeight = 38
+    val lineHeight = 26
     val receiptLogo = logo?.takeUnless { it.isRecycled }
-    val logoScale = if (receiptLogo != null) minOf(660f / receiptLogo.width, 440f / receiptLogo.height, 1f) else 0f
+    val logoScale = if (receiptLogo != null) minOf(660f / receiptLogo.width, 160f / receiptLogo.height, 1f) else 0f
     val logoWidth = if (receiptLogo != null) (receiptLogo.width * logoScale).toInt().coerceAtLeast(1) else 0
     val logoHeight = if (receiptLogo != null) (receiptLogo.height * logoScale).toInt().coerceAtLeast(1) else 0
     // Give the full supplied artwork a much larger print area. Draw the original
     // bitmap directly (no intermediate low-resolution scaled bitmap) onto the 2x canvas.
     val textStartY = if (receiptLogo != null) 24f + logoHeight + 42f else 116f
-    val qrExtra = if (qr != null && qrAmount > 0.0) 340 else 0
+    val qrExtra = if (qr != null && qrAmount > 0.0) 240 else 0
     val height = (textStartY + lines.size * lineHeight + qrExtra + 90f).toInt().coerceAtLeast(420)
     // Render the saved/printed receipt at 2x resolution so the logo and text stay sharp.
     val outputScale = 3
@@ -151,13 +151,13 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
         val destination = android.graphics.RectF((width - logoWidth) / 2f, 24f, (width + logoWidth) / 2f, 24f + logoHeight)
         canvas.drawBitmap(receiptLogo, android.graphics.Rect(0, 0, receiptLogo.width, receiptLogo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     } else {
-        val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 34f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+        val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 30f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
         canvas.drawText("YASEEN KIRANA STORE", 34f, 65f, heading)
     }
-    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 45, 38); textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
-    lines.forEachIndexed { index, line -> canvas.drawText(line.take(58), 34f, textStartY + index * lineHeight, body) }
+    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 45, 38); textSize = 18f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    lines.forEachIndexed { index, line -> canvas.drawText(line.take(72), 34f, textStartY + index * lineHeight, body) }
     if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
-        val qrSize = 220
+        val qrSize = 160
         val scaledQr = Bitmap.createScaledBitmap(qr, qrSize, qrSize, true)
         val qrTop = textStartY + lines.size * lineHeight + 24f
         canvas.drawBitmap(scaledQr, (width - qrSize) / 2f, qrTop, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
@@ -1797,7 +1797,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
          Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){OutlinedTextField(counterSplitCard,{counterSplitCard=it},modifier=Modifier.weight(1f),label={Text("Card ₹")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(counterSplitCredit,{counterSplitCredit=it},modifier=Modifier.weight(1f),label={Text("Udhaar ₹")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))}
          Text("Split total: ₹"+ "%.2f".format(Locale.US,counterSplitTotal)+" / Bill: ₹"+ "%.2f".format(Locale.US,counterBillTotal)+" · "+if(counterSplitValid){if(counterSplitHasCredit||counterSplitRows.any{it.first=="upi"})"UPI / Udhaar verification pending" else "Fully paid"}else "Amounts bill total ke barabar rakhein",style=MaterialTheme.typography.bodySmall,color=if(counterSplitValid)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         }
-       Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){Button(enabled=(counterLines.isNotEmpty()||counterPreviousBalanceAmount>0.0)&&counterPreviousBalanceValid&&!busy&&(counterMethod!="split"||counterSplitValid),modifier=Modifier.weight(1f),onClick={val s=session!!;scope.launch{busy=true;val pendingLines=counterLines.map{JSONObject(it.toString())};val billTotal=pendingLines.sumOf{it.optDouble("quantity")*it.optDouble("unit_price")}+counterPreviousBalanceAmount;val receiptItems=pendingLines.joinToString("\n"){line->"${line.optString("product_name")} × ${line.optString("quantity")} = ₹${"%.2f".format(Locale.US,line.optDouble("quantity")*line.optDouble("unit_price"))}"};val arr=JSONArray();pendingLines.forEach{arr.put(it)};val paymentBreakdown=JSONArray();if(counterMethod=="split")counterSplitRows.forEach{(method,amount)->paymentBreakdown.put(JSONObject().put("method",method).put("amount",amount))};val paymentStatus=if(counterMethod=="split"){if(counterSplitHasCredit||counterSplitRows.any{it.first=="upi"})"pending" else "paid"}else counterPayment;val entry=JSONObject().put("client_bill_id",UUID.randomUUID().toString()).put("customer_name",counterName).put("customer_mobile",counterMobile).put("payment_method",counterMethod).put("payment_status",paymentStatus).put("payment_breakdown",paymentBreakdown.toString()).put("notes",counterNotes.trim()).put("previous_balance",counterPreviousBalanceAmount).put("items",arr.toString());pendingCounterBills.add(entry);persistPendingCounterBills();counterLines=emptyList();counterPreviousBalance="";counterName="";counterMobile="";fun buildReceipt(number:String):String{val dateText=java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale("en","IN")).format(java.util.Date());val invoice="YKS-"+java.text.SimpleDateFormat("yyyyMMdd",Locale.US).format(java.util.Date())+"-"+number;val status=if(counterMethod=="split"){if(counterSplitHasCredit||counterSplitRows.any{it.first=="upi"})"PENDING" else "PAID"}else counterPayment.uppercase(Locale.US);return buildString{append("OFFLINE COUNTER BILL\n");append("Invoice: "+invoice+"\n");append("Bill No: "+number+"\n");append("Date: "+dateText+"\n");append("Customer: "+entry.optString("customer_name").ifBlank{"Walk-in Customer"}+"\n");if(entry.optString("customer_mobile").isNotBlank())append("Mobile: "+entry.optString("customer_mobile")+"\n");append("----------------------------------------\n");pendingLines.forEach{line->val qty=line.optDouble("quantity");val rate=line.optDouble("unit_price");append(line.optString("product_name")+"\n");append("  "+qty+" "+line.optString("unit")+" × ₹"+String.format(Locale.US,"%.2f",rate)+" = ₹"+String.format(Locale.US,"%.2f",qty*rate)+"\n")};if(counterPreviousBalanceAmount>0.0)append("Pichla Bakaya: ₹"+String.format(Locale.US,"%.2f",counterPreviousBalanceAmount)+"\n");append("----------------------------------------\n");append("TOTAL: ₹"+String.format(Locale.US,"%.2f",billTotal)+"\n");append("Payment: "+counterMethod.uppercase(Locale.US)+" · "+status+"\n");if(counterNotes.isNotBlank())append("Note: "+counterNotes+"\n");if(counterMethod=="split"&&counterSplitRows.isNotEmpty())append("Breakdown: "+counterSplitRows.joinToString(" + "){it.first.uppercase(Locale.US)+" ₹"+String.format(Locale.US,"%.2f",it.second)}+"\n");append("Thank you! Visit again.")}};counterReceiptQr=counterBillUpiQr;counterReceiptQrAmount=if(counterReceiptQr!=null)counterQrPayableAmount else 0.0;counterReceipt=buildReceipt("LOCAL-"+entry.getString("client_bill_id").take(6).uppercase(Locale.US));try{val result=withContext(Dispatchers.IO){if(counterMethod=="split")api.createCounterSaleSplit(entry.getString("client_bill_id"),entry.optString("customer_name"),entry.optString("customer_mobile"),entry.optString("notes"),arr,paymentBreakdown,counterPreviousBalanceAmount,s)else api.createCounterSale(entry.getString("client_bill_id"),entry.optString("customer_name"),entry.optString("customer_mobile"),entry.optString("payment_method"),entry.optString("payment_status"),entry.optString("notes"),arr,counterPreviousBalanceAmount,s)};pendingCounterBills.removeAll{it.optString("client_bill_id")==entry.optString("client_bill_id")};persistPendingCounterBills();val billNo=result.optString("counter_number");val splitNote=if(counterMethod=="split")"\nPayment Breakdown: "+counterSplitRows.joinToString(" + "){it.first.uppercase(Locale.US)+" ₹"+ "%.2f".format(Locale.US,it.second)}else "";counterReceiptQr=counterBillUpiQr;counterReceiptQrAmount=if(counterReceiptQr!=null)counterQrPayableAmount else 0.0;counterReceipt=buildReceipt(billNo);counterSplitCash="0";counterSplitUpi="0";counterSplitCard="0";counterSplitCredit="0";message="Counter bill #$billNo saved."}catch(e:Exception){message="Bill offline queue mein safe hai. Counter se naya bill bana sakte hain; pending ko Sync Pending Bills se retry karein. ${e.message?: ""}"}finally{busy=false}}}){Text("Save Counter Bill")};OutlinedButton(enabled=!busy&&(counterLines.isNotEmpty()||counterPreviousBalance.isNotBlank()||counterPreviousBalanceAmount>0.0||counterName.isNotBlank()||counterMobile.isNotBlank()||counterNotes.isNotBlank()),onClick={counterLines=emptyList();counterPreviousBalance="";counterName="";counterMobile="";counterNotes="";counterMethod="cash";counterPayment="paid";counterSplitCash="0";counterSplitUpi="0";counterSplitCard="0";counterSplitCredit="0";counterReceipt=""},modifier=Modifier.weight(1f)){Text("Clear Bill")}}
+       Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){Button(enabled=(counterLines.isNotEmpty()||counterPreviousBalanceAmount>0.0)&&counterPreviousBalanceValid&&!busy&&(counterMethod!="split"||counterSplitValid),modifier=Modifier.weight(1f),onClick={val s=session!!;scope.launch{busy=true;val pendingLines=counterLines.map{JSONObject(it.toString())};val billTotal=pendingLines.sumOf{it.optDouble("quantity")*it.optDouble("unit_price")}+counterPreviousBalanceAmount;val receiptItems=pendingLines.joinToString("\n"){line->"${line.optString("product_name")} × ${line.optString("quantity")} = ₹${"%.2f".format(Locale.US,line.optDouble("quantity")*line.optDouble("unit_price"))}"};val arr=JSONArray();pendingLines.forEach{arr.put(it)};val paymentBreakdown=JSONArray();if(counterMethod=="split")counterSplitRows.forEach{(method,amount)->paymentBreakdown.put(JSONObject().put("method",method).put("amount",amount))};val paymentStatus=if(counterMethod=="split"){if(counterSplitHasCredit||counterSplitRows.any{it.first=="upi"})"pending" else "paid"}else counterPayment;val entry=JSONObject().put("client_bill_id",UUID.randomUUID().toString()).put("customer_name",counterName).put("customer_mobile",counterMobile).put("payment_method",counterMethod).put("payment_status",paymentStatus).put("payment_breakdown",paymentBreakdown.toString()).put("notes",counterNotes.trim()).put("previous_balance",counterPreviousBalanceAmount).put("items",arr.toString());pendingCounterBills.add(entry);persistPendingCounterBills();counterLines=emptyList();counterPreviousBalance="";counterName="";counterMobile="";fun buildReceipt(number:String):String{val dateText=java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale("en","IN")).format(java.util.Date());val invoice="YKS-"+java.text.SimpleDateFormat("yyyyMMdd",Locale.US).format(java.util.Date())+"-"+number;val status=if(counterMethod=="split"){if(counterSplitHasCredit||counterSplitRows.any{it.first=="upi"})"PENDING" else "PAID"}else counterPayment.uppercase(Locale.US);return buildString{append("OFFLINE COUNTER BILL\n");append("Invoice: "+invoice+"\n");append("Bill No: "+number+"\n");append("Date: "+dateText+"\n");append("Customer: "+entry.optString("customer_name").ifBlank{"Walk-in Customer"}+"\n");if(entry.optString("customer_mobile").isNotBlank())append("Mobile: "+entry.optString("customer_mobile")+"\n");append("----------------------------------------\n");pendingLines.forEach{line->val qty=line.optDouble("quantity");val rate=line.optDouble("unit_price");append(line.optString("product_name")+" · "+qty+" "+line.optString("unit")+" × ₹"+String.format(Locale.US,"%.2f",rate)+" = ₹"+String.format(Locale.US,"%.2f",qty*rate)+"\n")};if(counterPreviousBalanceAmount>0.0)append("Pichla Bakaya: ₹"+String.format(Locale.US,"%.2f",counterPreviousBalanceAmount)+"\n");append("----------------------------------------\n");append("TOTAL: ₹"+String.format(Locale.US,"%.2f",billTotal)+"\n");append("Payment: "+counterMethod.uppercase(Locale.US)+" · "+status+"\n");if(counterNotes.isNotBlank())append("Note: "+counterNotes+"\n");if(counterMethod=="split"&&counterSplitRows.isNotEmpty())append("Breakdown: "+counterSplitRows.joinToString(" + "){it.first.uppercase(Locale.US)+" ₹"+String.format(Locale.US,"%.2f",it.second)}+"\n");append("Thank you! Visit again.")}};counterReceiptQr=counterBillUpiQr;counterReceiptQrAmount=if(counterReceiptQr!=null)counterQrPayableAmount else 0.0;counterReceipt=buildReceipt("LOCAL-"+entry.getString("client_bill_id").take(6).uppercase(Locale.US));try{val result=withContext(Dispatchers.IO){if(counterMethod=="split")api.createCounterSaleSplit(entry.getString("client_bill_id"),entry.optString("customer_name"),entry.optString("customer_mobile"),entry.optString("notes"),arr,paymentBreakdown,counterPreviousBalanceAmount,s)else api.createCounterSale(entry.getString("client_bill_id"),entry.optString("customer_name"),entry.optString("customer_mobile"),entry.optString("payment_method"),entry.optString("payment_status"),entry.optString("notes"),arr,counterPreviousBalanceAmount,s)};pendingCounterBills.removeAll{it.optString("client_bill_id")==entry.optString("client_bill_id")};persistPendingCounterBills();val billNo=result.optString("counter_number");val splitNote=if(counterMethod=="split")"\nPayment Breakdown: "+counterSplitRows.joinToString(" + "){it.first.uppercase(Locale.US)+" ₹"+ "%.2f".format(Locale.US,it.second)}else "";counterReceiptQr=counterBillUpiQr;counterReceiptQrAmount=if(counterReceiptQr!=null)counterQrPayableAmount else 0.0;counterReceipt=buildReceipt(billNo);counterSplitCash="0";counterSplitUpi="0";counterSplitCard="0";counterSplitCredit="0";message="Counter bill #$billNo saved."}catch(e:Exception){message="Bill offline queue mein safe hai. Counter se naya bill bana sakte hain; pending ko Sync Pending Bills se retry karein. ${e.message?: ""}"}finally{busy=false}}}){Text("Save Counter Bill")};OutlinedButton(enabled=!busy&&(counterLines.isNotEmpty()||counterPreviousBalance.isNotBlank()||counterPreviousBalanceAmount>0.0||counterName.isNotBlank()||counterMobile.isNotBlank()||counterNotes.isNotBlank()),onClick={counterLines=emptyList();counterPreviousBalance="";counterName="";counterMobile="";counterNotes="";counterMethod="cash";counterPayment="paid";counterSplitCash="0";counterSplitUpi="0";counterSplitCard="0";counterSplitCredit="0";counterReceipt=""},modifier=Modifier.weight(1f)){Text("Clear Bill")}}
        if(pendingCounterBills.isNotEmpty()){StoreGlassSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Pending offline bills: ${pendingCounterBills.size}",fontWeight=FontWeight.Bold);Text("Bills device par safe saved hain. Retry mein same bill ID use hogi.",style=MaterialTheme.typography.bodySmall);Button(enabled=!busy,onClick={val ss=session!!;scope.launch{busy=true;try{val count=syncPendingCounterBills(ss);message="$count pending counter bill(s) synced."}catch(e:Exception){message="Sync ruk gaya; baaki bills queue mein safe hain. ${e.message?: ""}"}finally{busy=false}}},modifier=Modifier.fillMaxWidth()){Text("Sync Pending Bills")}}}}
        Text("Recent counter bills",fontWeight=FontWeight.SemiBold)
        counterSales.take(10).forEach{sale->
@@ -2476,11 +2476,13 @@ private fun AdminBusinessSnapshot(orders:List<JSONObject>,counterSales:List<JSON
  }
 }
 private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0) {
-    val pageWidth = 320
-    val margin = 18f
+    val pageWidth = 420
+    val pageHeight = 595
+    val margin = 22f
     val contentWidth = pageWidth - margin * 2
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 9.5f; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL) }
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 8.5f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 13f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+    val totalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
     val wrappedLines = buildList {
         rawText.lines().forEach { source ->
             if (source.isEmpty()) { add(""); return@forEach }
@@ -2497,11 +2499,11 @@ private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, 
             }
         }
     }
-    val lineHeight = 14f
-    val logoHeight = if (logo != null && !logo.isRecycled) minOf(180f, logo.height * (contentWidth / logo.width)) else 0f
-    val qrBlockHeight = if (qr != null && qrAmount > 0.0 && !qr.isRecycled) 174f else 0f
-    val headerHeight = if (logoHeight > 0f) logoHeight + 34f else 48f
-    val pageHeight = (margin * 2 + headerHeight + wrappedLines.size * lineHeight + qrBlockHeight + 20f).toInt().coerceAtLeast(420)
+    val logoHeight = if (logo != null && !logo.isRecycled) minOf(82f, logo.height * (contentWidth / logo.width)) else 0f
+    val headerHeight = if (logoHeight > 0f) logoHeight + 34f else 54f
+    val qrBlockHeight = if (qr != null && qrAmount > 0.0 && !qr.isRecycled) 126f else 0f
+    val availableBodyHeight = (pageHeight - margin * 2 - headerHeight - qrBlockHeight - 18f).coerceAtLeast(90f)
+    val lineHeight = minOf(11.5f, availableBodyHeight / wrappedLines.size.coerceAtLeast(1))
     val document = PdfDocument()
     try {
         val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
@@ -2509,32 +2511,29 @@ private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, 
         canvas.drawColor(Color.WHITE)
         var y = margin
         if (logo != null && !logo.isRecycled) {
-            val scale = minOf(contentWidth / logo.width, 180f / logo.height)
+            val scale = minOf(contentWidth / logo.width, 82f / logo.height, 1f)
             val w = (logo.width * scale).toInt().coerceAtLeast(1)
             val h = (logo.height * scale).toInt().coerceAtLeast(1)
-            // Keep the original 1536px logo embedded in the PDF; avoid downsampling
-            // it to the page's display size before PDF export (which made zoomed
-            // receipts look soft). Only the destination rectangle controls layout.
             val destination = android.graphics.RectF((pageWidth - w) / 2f, y, (pageWidth + w) / 2f, y + h)
             canvas.drawBitmap(logo, android.graphics.Rect(0, 0, logo.width, logo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            y += h + 12f
-        } else {
-            canvas.drawText("YASEEN KIRANA STORE", margin, y + 16f, titlePaint)
-            y += 30f
+            y += h + 5f
         }
-        canvas.drawText("OFFLINE COUNTER BILL", margin, y + 10f, titlePaint)
-        y += 24f
-        wrappedLines.forEach { line -> canvas.drawText(line, margin, y + lineHeight - 3f, paint); y += lineHeight }
+        canvas.drawText("YASEEN KIRANA STORE", pageWidth / 2f, y + 12f, titlePaint)
+        y += 17f
+        titlePaint.textSize = 9f
+        canvas.drawText("OFFLINE COUNTER BILL", pageWidth / 2f, y + 9f, titlePaint)
+        y += 14f
+        wrappedLines.forEach { line ->
+            val isTotal = line.trimStart().startsWith("TOTAL:", ignoreCase = true)
+            canvas.drawText(line, margin, y + lineHeight - 1f, if (isTotal) totalPaint else paint)
+            y += lineHeight
+        }
         if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
-            val qrSize = 132
-            val scaledQr = Bitmap.createScaledBitmap(qr, qrSize, qrSize, true)
-            canvas.drawBitmap(scaledQr, (pageWidth - qrSize) / 2f, y + 8f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            if (scaledQr !== qr) scaledQr.recycle()
-            val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 11f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-            canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 24f, amountPaint)
-            val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 9f; textAlign = Paint.Align.CENTER }
-            canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 39f, paymentNote)
-            canvas.drawText("THANKS 🙏🏻", pageWidth / 2f, y + qrSize + 51f, paymentNote)
+            val qrSize = 108
+            val qrTop = minOf(y + 4f, pageHeight - margin - qrSize - 36f)
+            canvas.drawBitmap(qr, android.graphics.Rect(0, 0, qr.width, qr.height), android.graphics.RectF((pageWidth - qrSize) / 2f, qrTop, (pageWidth + qrSize) / 2f, qrTop + qrSize), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+            canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, qrTop + qrSize + 13f, amountPaint)
         }
         document.finishPage(page)
         document.writeTo(output)
