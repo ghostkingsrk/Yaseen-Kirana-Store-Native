@@ -1027,7 +1027,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     var pendingInvoiceQrAlreadyPaid by remember { mutableStateOf(false) }
     val invoicePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
-            runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf, android.graphics.BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), pendingInvoiceQr, pendingInvoiceQrAmount, pendingInvoiceQrAlreadyPaid) }
+            runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf, android.graphics.BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.yaseen_kirana_bill_logo), pendingInvoiceQr, pendingInvoiceQrAmount, pendingInvoiceQrAlreadyPaid) }
                 .onSuccess { ordersMessage = "Invoice PDF saved successfully." }
                 .onFailure { ordersMessage = "PDF save failed: ${it.message ?: "unknown error"}" }
         }
@@ -3575,18 +3575,18 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
     val document = PdfDocument()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
-        textSize = 11f
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+        textSize = 9f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
     }
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(23, 61, 50)
-        textSize = 14f
+        textSize = 15f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     val pageWidth = 420
-    val pageHeight = 842
-    val margin = 28f
-    val lineHeight = 17f
+    val pageHeight = 595
+    val margin = 22f
+    val lineHeight = 12f
     val maxWidth = pageWidth - margin * 2
     val text = rawText.replace("\\n", "\n")
     val lines = mutableListOf<String>()
@@ -3607,7 +3607,7 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
     var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
     var y = margin
     if (logo != null && !logo.isRecycled) {
-        val scale = minOf((pageWidth - margin * 2) / logo.width.toFloat(), 220f / logo.height, 1f)
+        val scale = minOf((pageWidth - margin * 2) / logo.width.toFloat(), 100f / logo.height, 1f)
         val w = (logo.width * scale).toInt().coerceAtLeast(1)
         val h = (logo.height * scale).toInt().coerceAtLeast(1)
         // Embed the full-resolution source logo in the PDF instead of pre-scaling
@@ -3629,16 +3629,14 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         y += lineHeight
     }
     if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
-        val qrSize = 150
+        val qrSize = 112
         if (y + qrSize + 48f > pageHeight - margin) {
             document.finishPage(page)
             pageNumber++
             page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
             y = margin
         }
-        val scaledQr = Bitmap.createScaledBitmap(qr, qrSize, qrSize, true)
-        page.canvas.drawBitmap(scaledQr, (pageWidth - qrSize) / 2f, y + 8f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        if (scaledQr !== qr) scaledQr.recycle()
+        page.canvas.drawBitmap(qr, android.graphics.Rect(0, 0, qr.width, qr.height), android.graphics.RectF((pageWidth - qrSize) / 2f, y + 8f, (pageWidth + qrSize) / 2f, y + 8f + qrSize), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
         page.canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 28f, amountPaint)
         val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 9f; textAlign = Paint.Align.CENTER }
