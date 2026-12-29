@@ -3582,7 +3582,10 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         color = android.graphics.Color.rgb(23, 61, 50)
         textSize = 15f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
     }
+    val emphasisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(35, 45, 38); textSize = 9f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val totalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 11f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
     val pageWidth = 420
     val pageHeight = 595
     val margin = 22f
@@ -3616,7 +3619,7 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         page.canvas.drawBitmap(logo, android.graphics.Rect(0, 0, logo.width, logo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         y += h + 22f
     }
-    page.canvas.drawText("YASEEN KIRANA STORE", margin, y + 12f, titlePaint)
+    page.canvas.drawText("YASEEN KIRANA STORE", pageWidth / 2f, y + 12f, titlePaint)
     y += 30f
     lines.forEach { line ->
         if (y > pageHeight - margin - 30f) {
@@ -3625,7 +3628,7 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
             page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
             y = margin
         }
-        if (line.isNotEmpty()) page.canvas.drawText(line, margin, y, paint)
+        if (line.isNotEmpty()) { val selectedPaint = when { line.trimStart().startsWith("Total:", true) -> totalPaint; line.trimStart().startsWith("Customer:", true) || line.trimStart().startsWith("Address:", true) || line.trimStart().startsWith("Phone:", true) -> emphasisPaint; else -> paint }; page.canvas.drawText(line, margin, y, selectedPaint) }
         y += lineHeight
     }
     if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
@@ -3639,18 +3642,19 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         page.canvas.drawBitmap(qr, android.graphics.Rect(0, 0, qr.width, qr.height), android.graphics.RectF((pageWidth - qrSize) / 2f, y + 8f, (pageWidth + qrSize) / 2f, y + 8f + qrSize), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
         page.canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 28f, amountPaint)
-        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 9f; textAlign = Paint.Align.CENTER }
-        page.canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 43f, paymentNote)
-        page.canvas.drawText("THANKS 🙏🏻", pageWidth / 2f, y + qrSize + 55f, paymentNote)
+        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 8f; textAlign = Paint.Align.CENTER }
         if (qrAlreadyPaid) {
             val warningPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.rgb(183, 28, 28)
-                textSize = 10f
+                textSize = 9f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
-            page.canvas.drawText("ALREADY PAID - DO NOT PAY AGAIN", pageWidth / 2f, y + qrSize + 44f, warningPaint)
+            page.canvas.drawText("ALREADY PAID - DO NOT PAY AGAIN", pageWidth / 2f, y + qrSize + 42f, warningPaint)
+        } else {
+            page.canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 42f, paymentNote)
         }
+        page.canvas.drawText("THANK YOU", pageWidth / 2f, y + qrSize + 54f, paymentNote)
     }
     document.finishPage(page)
     try {
