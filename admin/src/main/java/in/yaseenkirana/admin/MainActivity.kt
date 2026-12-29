@@ -140,7 +140,7 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
     val qrExtra = if (qr != null && qrAmount > 0.0) 340 else 0
     val height = (textStartY + lines.size * lineHeight + qrExtra + 90f).toInt().coerceAtLeast(420)
     // Render the saved/printed receipt at 2x resolution so the logo and text stay sharp.
-    val outputScale = 2
+    val outputScale = 3
     val bitmap = Bitmap.createBitmap(width * outputScale, height * outputScale, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(outputScale.toFloat(), outputScale.toFloat())
@@ -742,7 +742,7 @@ private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=n
 var counterProductSearch by remember{mutableStateOf("")};var counterMenu by remember{mutableStateOf(false)};var counterProduct by remember{mutableStateOf<JSONObject?>(null)};var counterProductPricing by remember{mutableStateOf<JSONObject?>(null)};var counterPricingLoading by remember{mutableStateOf(false)};var counterQty by remember{mutableStateOf("1")};var counterName by remember{mutableStateOf("")};var counterMobile by remember{mutableStateOf("")};var counterNotes by remember{mutableStateOf("")};var counterPreviousBalance by remember{mutableStateOf("")};var counterMethod by remember{mutableStateOf("cash")};var counterPayment by remember{mutableStateOf("paid")};var counterLines by remember{mutableStateOf(emptyList<JSONObject>())};var counterCustomBarcode by remember{mutableStateOf("")};var counterCustomName by remember{mutableStateOf("")};var counterCustomQty by remember{mutableStateOf("1")};var counterCustomUnit by remember{mutableStateOf("piece")};var counterCustomPrice by remember{mutableStateOf("")};var counterReceipt by remember{mutableStateOf("")};var counterReceiptQr by remember{mutableStateOf<Bitmap?>(null)};var counterReceiptQrAmount by remember{mutableStateOf(0.0)};var counterQrAmount by remember{mutableStateOf("")};var upiQrCustomerName by remember{mutableStateOf("")};var upiQrPurpose by remember{mutableStateOf("")};var shareableUpiQrBitmap by remember{mutableStateOf<Bitmap?>(null)};var upiQrImageMessage by remember{mutableStateOf("")};var counterWeightOptions by remember{mutableStateOf(emptyList<JSONObject>())};var counterWeightChoice by remember{mutableStateOf("")};var counterWeightGrams by remember{mutableStateOf("250")};var counterWeightMenu by remember{mutableStateOf(false)};var counterSplitCash by remember{mutableStateOf("0")};var counterSplitUpi by remember{mutableStateOf("0")};var counterSplitCard by remember{mutableStateOf("0")};var counterSplitCredit by remember{mutableStateOf("0")};var heldCounterBills=remember(context){mutableStateListOf<JSONObject>().apply{try{val saved=JSONArray(context.getSharedPreferences("admin_counter_held_bills",0).getString("held_bills","[]")?:"[]");for(i in 0 until saved.length())saved.optJSONObject(i)?.let{add(JSONObject(it.toString()))}}catch(_:Exception){}}};
   fun persistHeldCounterBills(){val arr=JSONArray();heldCounterBills.forEach{arr.put(it)};context.getSharedPreferences("admin_counter_held_bills",0).edit().putString("held_bills",arr.toString()).apply()}
   var showCounterCustomQr by remember{mutableStateOf(false)};var report by remember{mutableStateOf<JSONObject?>(null)};var reportLoading by remember{mutableStateOf(false)};var reportError by remember{mutableStateOf(false)};var reportErrorMessage by remember{mutableStateOf("")};var campaignTitle by remember{mutableStateOf("")};var campaignBody by remember{mutableStateOf("")}
- val counterReceiptLogo=remember(context){BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo)}
+ val counterReceiptLogo=remember(context){BitmapFactory.decodeResource(context.resources,com.yaseen.kirana.core.R.drawable.yaseen_kirana_bill_logo)}
   var counterScanBeepPlayer by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
   fun playCounterScanBeep(success:Boolean=true){
    try{
@@ -2531,7 +2531,10 @@ private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, 
             canvas.drawBitmap(scaledQr, (pageWidth - qrSize) / 2f, y + 8f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             if (scaledQr !== qr) scaledQr.recycle()
             val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 11f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-            canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 24f, amountPaint)\n            val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 9f; textAlign = Paint.Align.CENTER }\n            canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 39f, paymentNote)\n            canvas.drawText("THANKS 🙏🏻", pageWidth / 2f, y + qrSize + 51f, paymentNote)
+            canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 24f, amountPaint)
+            val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 9f; textAlign = Paint.Align.CENTER }
+            canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 39f, paymentNote)
+            canvas.drawText("THANKS 🙏🏻", pageWidth / 2f, y + qrSize + 51f, paymentNote)
         }
         document.finishPage(page)
         document.writeTo(output)
