@@ -1156,7 +1156,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Image(painter = painterResource(com.yaseen.kirana.core.R.drawable.pali_home_delivery_logo), contentDescription = "Yaseen Kirana Store bill logo", modifier = Modifier.fillMaxWidth().height(100.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Image(painter = painterResource(com.yaseen.kirana.core.R.drawable.yaseen_kirana_bill_logo), contentDescription = "Yaseen Kirana Store original bill logo", modifier = Modifier.fillMaxWidth().height(100.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Text("Yaseen Kirana Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text("Date: " + bill.optString("created_at").replace("T", " ").take(16), style = MaterialTheme.typography.bodySmall)
                     Text("Customer: " + bill.optString("customer_name").ifBlank { "Customer" } + " • " + customerMobile)
