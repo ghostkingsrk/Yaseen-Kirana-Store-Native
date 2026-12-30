@@ -523,16 +523,22 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                         val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
                         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                             ?: throw IOException("Photo decode nahi ho paayi. Dusri image try karein.")
-                        val scaled = if (maxOf(decoded.width, decoded.height) > 1024) {
-                            val scale = 1024.0 / maxOf(decoded.width, decoded.height)
-                            Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true)
-                        } else decoded
-                        val bytes = ByteArrayOutputStream().use { output ->
-                            if (!scaled.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IOException("Photo compress nahi ho paayi.")
-                            output.toByteArray()
+                        val bytes = try {
+                            val scaled = if (maxOf(decoded.width, decoded.height) > 1024) {
+                                val scale = 1024.0 / maxOf(decoded.width, decoded.height)
+                                Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true)
+                            } else decoded
+                            try {
+                                ByteArrayOutputStream().use { output ->
+                                    if (!scaled.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IOException("Photo compress nahi ho paayi.")
+                                    output.toByteArray()
+                                }
+                            } finally {
+                                if (scaled !== decoded) scaled.recycle()
+                            }
+                        } finally {
+                            decoded.recycle()
                         }
-                        if (scaled !== decoded) scaled.recycle()
-                        decoded.recycle()
                         if (bytes.size > 5_000_000) throw IOException("Photo size badi hai. Chhoti photo try karein.")
                         Base64.encodeToString(bytes, Base64.NO_WRAP)
                     }
