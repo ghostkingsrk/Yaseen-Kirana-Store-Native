@@ -195,7 +195,7 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
         nameLines to valueCells
     }
     val headerTop = 30f
-    val tableTop = 230f
+    val tableTop = 270f
     val rowHeights = itemLayouts.map { (nameLines, _) -> 22f + nameLines.size * 19f }
     val footerHeight = footerLines.sumOf { wrap(it, textPaint, 650f).size * 22 }.toFloat()
     val height = (tableTop + 42f + rowHeights.sum() + 24f + footerHeight + 55f).toInt().coerceAtLeast(500)
