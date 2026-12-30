@@ -196,7 +196,7 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
     }
     val headerTop = 30f
     val columnWidths = floatArrayOf(34f, 200f, 62f, 66f, 80f, 94f, 136f)
-    val metadataBottom = 154f + headerLines.sumOf { wrap(it, smallPaint, 420f).size * 18f }
+    val metadataBottom = 154f + headerLines.sumOf { wrap(it, smallPaint, 420f).size }.toFloat() * 18f
     val tableTop = maxOf(270f, metadataBottom + 20f)
     val rowHeights = itemLayouts.map { (nameLines, cells) ->
         val valueLineCount = (2..6).maxOfOrNull { column ->
