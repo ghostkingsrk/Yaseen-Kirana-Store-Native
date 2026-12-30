@@ -2580,69 +2580,24 @@ private fun AdminBusinessSnapshot(orders:List<JSONObject>,counterSales:List<JSON
  }
 }
 private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0) {
-    val pageWidth = 420
-    val pageHeight = 595
-    val margin = 22f
-    val contentWidth = pageWidth - margin * 2
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 8.5f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 13f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-    val totalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val wrappedLines = buildList {
-        rawText.lines().forEach { source ->
-            if (source.isEmpty()) { add(""); return@forEach }
-            var remaining = source
-            while (remaining.isNotEmpty()) {
-                val count = paint.breakText(remaining, true, contentWidth, null).coerceAtLeast(1)
-                var split = count
-                if (count < remaining.length) {
-                    val space = remaining.lastIndexOf(' ', count - 1)
-                    if (space > 0) split = space
-                }
-                add(remaining.substring(0, split).trimEnd())
-                remaining = remaining.substring(split).trimStart()
-            }
-        }
-    }
-    val logoHeight = if (logo != null && !logo.isRecycled) minOf(82f, logo.height * (contentWidth / logo.width)) else 0f
-    val headerHeight = if (logoHeight > 0f) logoHeight + 34f else 54f
-    val qrBlockHeight = if (qr != null && qrAmount > 0.0 && !qr.isRecycled) 126f else 0f
-    val availableBodyHeight = (pageHeight - margin * 2 - headerHeight - qrBlockHeight - 18f).coerceAtLeast(90f)
-    val lineHeight = minOf(11.5f, availableBodyHeight / wrappedLines.size.coerceAtLeast(1))
+    val receiptBitmap = createAdminReceiptBitmap(rawText, logo, qr, qrAmount)
+    val pageWidth = 720
+    val pageHeight = (receiptBitmap.height / 3).coerceAtLeast(720)
     val document = PdfDocument()
     try {
         val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
-        val canvas = page.canvas
-        canvas.drawColor(Color.WHITE)
-        var y = margin
-        if (logo != null && !logo.isRecycled) {
-            val scale = minOf(contentWidth / logo.width, 82f / logo.height, 1f)
-            val w = (logo.width * scale).toInt().coerceAtLeast(1)
-            val h = (logo.height * scale).toInt().coerceAtLeast(1)
-            val destination = android.graphics.RectF((pageWidth - w) / 2f, y, (pageWidth + w) / 2f, y + h)
-            canvas.drawBitmap(logo, android.graphics.Rect(0, 0, logo.width, logo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            y += h + 5f
-        }
-        canvas.drawText("YASEEN KIRANA STORE", pageWidth / 2f, y + 12f, titlePaint)
-        y += 17f
-        titlePaint.textSize = 9f
-        canvas.drawText("OFFLINE COUNTER BILL", pageWidth / 2f, y + 9f, titlePaint)
-        y += 14f
-        wrappedLines.forEach { line ->
-            val isTotal = line.trimStart().startsWith("TOTAL:", ignoreCase = true)
-            canvas.drawText(line, margin, y + lineHeight - 1f, if (isTotal) totalPaint else paint)
-            y += lineHeight
-        }
-        if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
-            val qrSize = 108
-            val qrTop = minOf(y + 4f, pageHeight - margin - qrSize - 36f)
-            canvas.drawBitmap(qr, android.graphics.Rect(0, 0, qr.width, qr.height), android.graphics.RectF((pageWidth - qrSize) / 2f, qrTop, (pageWidth + qrSize) / 2f, qrTop + qrSize), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-            canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, qrTop + qrSize + 13f, amountPaint)
-        }
+        page.canvas.drawColor(Color.WHITE)
+        page.canvas.drawBitmap(
+            receiptBitmap,
+            android.graphics.Rect(0, 0, receiptBitmap.width, receiptBitmap.height),
+            android.graphics.RectF(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat()),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        )
         document.finishPage(page)
         document.writeTo(output)
     } finally {
         document.close()
+        receiptBitmap.recycle()
     }
 }
 private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArray {
