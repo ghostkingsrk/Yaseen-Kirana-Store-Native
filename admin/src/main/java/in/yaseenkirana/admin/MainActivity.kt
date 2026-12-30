@@ -209,10 +209,9 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
     if (receiptLogo != null) {
         val dst = android.graphics.RectF(28f, headerTop, 28f + logoWidth, headerTop + logoHeight)
         canvas.drawBitmap(receiptLogo, android.graphics.Rect(0, 0, receiptLogo.width, receiptLogo.height), dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    } else {
-        canvas.drawText("YASEEN KIRANA STORE", 30f, 58f, boldPaint)
     }
-    var metaY = 135f
+    canvas.drawText("YASEEN KIRANA STORE", 30f, 132f, boldPaint)
+    var metaY = 154f
     headerLines.forEach { line ->
         val wrapped = wrap(line, smallPaint, 420f)
         wrapped.forEach { canvas.drawText(it, 30f, metaY, smallPaint); metaY += 18f }
