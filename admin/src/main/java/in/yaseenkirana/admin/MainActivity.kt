@@ -892,7 +892,7 @@ var counterProductSearch by remember{mutableStateOf("")};var counterMenu by reme
       counterProduct=null;counterProductPricing=null;counterWeightOptions=emptyList();counterWeightChoice="";counterQty="1";counterProductSearch=""
       message="✓ "+product.optString("name_hi").ifBlank{product.optString("name_en")}+" · ₹"+String.format(Locale.US,"%.2f",unitPrice)+" bill mein add ho gaya."
      }else{
-      message="Barcode mil gaya. Is product ke pack/weight options hain — pack select karke Add product to bill dabayein."
+      message=product.optString("unit").lowercase(Locale.US) in setOf("kg","kgs","kilogram","kilograms","g","gm","gms","gram","grams")?"Barcode mil gaya. Seedha grams type karein aur Add product to bill dabayein.":"Barcode mil gaya. Is product ke pack/weight options hain — pack select karke Add product to bill dabayein."
      }
      playCounterScanBeep(true)
     }catch(e:Exception){message="Product pricing load nahi hui: "+(e.message?: "Retry karein");playCounterScanBeep(false)}
