@@ -2698,17 +2698,30 @@ private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, 
     }
 }
 private fun prepareProductImage(context:android.content.Context,uri:Uri):ByteArray {
- val source=context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}?:throw IOException("Selected photo read nahi ho payi.")
  val maxSide=1600
- val scale=minOf(1f,maxSide.toFloat()/maxOf(source.width,source.height))
- val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true) else source
- val output=ByteArrayOutputStream()
- if(!bitmap.compress(Bitmap.CompressFormat.JPEG,84,output))throw IOException("Photo compress nahi ho payi.")
- if(bitmap!==source)bitmap.recycle()
- source.recycle()
- val bytes=output.toByteArray()
- if(bytes.size>5*1024*1024)throw IOException("Photo 5 MB se badi hai. Chhoti image select karein.")
- return bytes
+ val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+ context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}
+  ?:throw IOException("Selected photo read nahi ho payi.")
+ if(bounds.outWidth<=0||bounds.outHeight<=0)throw IOException("Selected photo valid image nahi hai.")
+ val largestSide=maxOf(bounds.outWidth,bounds.outHeight)
+ var sampleSize=1
+ while(largestSide/sampleSize>maxSide*2&&sampleSize<=Int.MAX_VALUE/2)sampleSize*=2
+ val decodeOptions=BitmapFactory.Options().apply{inSampleSize=sampleSize}
+ val source=context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,decodeOptions)}
+  ?:throw IOException("Selected photo decode nahi ho payi.")
+ var scaled:Bitmap?=null
+ try{
+  val scale=minOf(1f,maxSide.toFloat()/maxOf(source.width,source.height))
+  val bitmap=if(scale<1f)Bitmap.createScaledBitmap(source,(source.width*scale).toInt().coerceAtLeast(1),(source.height*scale).toInt().coerceAtLeast(1),true).also{scaled=it}else source
+  val output=ByteArrayOutputStream()
+  if(!bitmap.compress(Bitmap.CompressFormat.JPEG,84,output))throw IOException("Photo compress nahi ho payi.")
+  val bytes=output.toByteArray()
+  if(bytes.size>5*1024*1024)throw IOException("Photo 5 MB se badi hai. Chhoti image select karein.")
+  return bytes
+ }finally{
+  if(scaled!=null&&scaled!==source&&!scaled!!.isRecycled)scaled!!.recycle()
+  if(!source.isRecycled)source.recycle()
+ }
 }
 
 @Composable private fun SimpleAdminList(rows:List<JSONObject>,primary:String,secondary:String,onToggle:(JSONObject)->Unit){
