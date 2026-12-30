@@ -2609,14 +2609,18 @@ private fun buildAdminOrderReceiptText(order: JSONObject): String {
     val customer = order.optString("customer_name").ifBlank { "Customer" }
     val mobile = order.optString("customer_mobile")
     val address = order.optString("delivery_address")
-    val items = order.optJSONArray("items") ?: JSONArray()
+    val orderType = order.optString("order_type").replace('_', ' ').uppercase(Locale.US)
+    val lines = order.optJSONArray("items") ?: JSONArray()
     val out = StringBuilder()
     out.append("ORDER INVOICE\n")
     out.append("Bill No: ").append(orderNumber).append("\n")
-    out.append("Date: ").append(date).append("\n")
+    if (date.isNotBlank()) out.append("Date: ").append(date).append("\n")
     out.append("Customer: ").append(customer).append("\n")
     if (mobile.isNotBlank()) out.append("Mobile: ").append(mobile).append("\n")
+    out.append("Order Type: ").append(orderType).append("\n")
+    if (orderType == "PICKUP" && order.optString("pickup_time").isNotBlank()) out.append("Pickup: ").append(order.optString("pickup_time")).append("\n")
     if (address.isNotBlank()) out.append("Address: ").append(address).append("\n")
+    if (order.optString("delivery_slot_label").isNotBlank()) out.append("Delivery Slot: ").append(order.optString("delivery_slot_label")).append("\n")
     out.append("ITEM GRID (7 COLUMNS)\n")
     out.append("No. | Product Name\n")
     out.append("Qty | Kg/Piece | MRP | Selling Price | Amount\n")
@@ -2625,13 +2629,14 @@ private fun buildAdminOrderReceiptText(order: JSONObject): String {
     var totalSavings = 0.0
     var totalKg = 0.0
     var totalPieces = 0.0
-    for (i in 0 until items.length()) {
-        val item = items.optJSONObject(i) ?: continue
-        val name = item.optString("product_name").ifBlank { item.optString("name", "Item") }
+    var itemsSubtotal = 0.0
+    for (i in 0 until lines.length()) {
+        val item = lines.optJSONObject(i) ?: continue
+        val name = item.optString("product_name").ifBlank { "Item" }
         val qty = item.optDouble("quantity", 0.0).coerceAtLeast(0.0)
         val unit = item.optString("unit", "Pcs").ifBlank { "Pcs" }
         val selling = item.optDouble("unit_price", item.optDouble("price", 0.0)).coerceAtLeast(0.0)
-        val mrp = item.optDouble("mrp", item.optDouble("product_mrp", selling)).takeIf { it > 0.0 } ?: selling
+        val mrp = item.optDouble("mrp", item.optDouble("product_mrp", 0.0)).coerceAtLeast(0.0)
         val amount = item.optDouble("line_total", item.optDouble("total", qty * selling)).takeIf { it >= 0.0 } ?: (qty * selling)
         val unitLower = unit.trim().lowercase(Locale.US)
         val sized = Regex("""(\d+(?:\.\d+)?)\s*(kg|kgs|g|gm|gram|grams)\b""").find(unitLower)
@@ -2642,26 +2647,29 @@ private fun buildAdminOrderReceiptText(order: JSONObject): String {
             else -> null
         }
         if (weightFactor != null) totalKg += qty * weightFactor else totalPieces += qty
-        totalMrp += mrp * qty
-        totalSavings += ((mrp * qty) - amount).coerceAtLeast(0.0)
+        val mrpAmount = if (mrp > 0.0) mrp * qty else amount
+        totalMrp += mrpAmount
+        totalSavings += (mrpAmount - amount).coerceAtLeast(0.0)
+        itemsSubtotal += amount
         out.append(i + 1).append(". ").append(name).append("\n")
         out.append("Qty: ").append(String.format(Locale.US, "%.3f", qty).trimEnd('0').trimEnd('.'))
-            .append(" | ").append(unit).append(" | ₹").append(String.format(Locale.US, "%.2f", mrp))
+            .append(" | ").append(unit).append(" | ").append(if (mrp > 0.0) "₹" + String.format(Locale.US, "%.2f", mrp) else "—")
             .append(" | ₹").append(String.format(Locale.US, "%.2f", selling))
             .append(" | ₹").append(String.format(Locale.US, "%.2f", amount)).append("\n")
         out.append("------------------------------------\n")
     }
-    val total = order.optDouble("total", order.optDouble("grand_total", 0.0))
-    val subtotal = order.optDouble("subtotal", total)
-    val delivery = order.optDouble("delivery_charge", 0.0)
+    val total = order.optDouble("total", itemsSubtotal).coerceAtLeast(0.0)
+    val adjustment = total - itemsSubtotal
     out.append("Total Weight: ").append(String.format(Locale.US, "%.3f", totalKg)).append(" Kg")
         .append(" | Total Pieces: ").append(String.format(Locale.US, "%.2f", totalPieces)).append("\n")
     out.append("Total MRP: ₹").append(String.format(Locale.US, "%.2f", totalMrp)).append("\n")
     out.append("Discount / Savings: ₹").append(String.format(Locale.US, "%.2f", totalSavings)).append("\n")
-    out.append("Subtotal: ₹").append(String.format(Locale.US, "%.2f", subtotal)).append("\n")
-    if (delivery > 0.0) out.append("Delivery: ₹").append(String.format(Locale.US, "%.2f", delivery)).append("\n")
+    out.append("Items Subtotal: ₹").append(String.format(Locale.US, "%.2f", itemsSubtotal)).append("\n")
+    if (adjustment > 0.009) out.append("Delivery / Other Charges: ₹").append(String.format(Locale.US, "%.2f", adjustment)).append("\n")
+    else if (adjustment < -0.009) out.append("Order Adjustment: ₹").append(String.format(Locale.US, "%.2f", adjustment)).append("\n")
     out.append("GRAND TOTAL: ₹").append(String.format(Locale.US, "%.2f", total)).append("\n")
-    out.append("Payment: ").append(order.optString("payment_status", "pending").uppercase(Locale.US)).append("\n")
+    out.append("Payment: ").append(order.optString("payment_method").replace('_', ' ').uppercase(Locale.US))
+        .append(" / ").append(order.optString("payment_status", "pending").replace('_', ' ').uppercase(Locale.US)).append("\n")
     out.append("Thank You • Visit Again • Pali Home Delivery")
     return out.toString()
 }
