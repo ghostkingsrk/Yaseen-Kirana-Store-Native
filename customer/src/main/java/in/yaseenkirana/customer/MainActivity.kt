@@ -3583,7 +3583,7 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
 
 private fun invoiceWeightInKg(unit: String, quantity: Double): Double? {
     val normalized = unit.trim().lowercase(Locale.ROOT)
-    val sizedUnit = Regex("""(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|g|gm|gram|grams)\\b""").find(normalized)
+    val sizedUnit = Regex("""(\d+(?:\.\d+)?)\s*(kg|kgs|g|gm|gram|grams)\b""").find(normalized)
     if (sizedUnit != null) {
         val size = sizedUnit.groupValues[1].toDoubleOrNull() ?: return null
         return if (sizedUnit.groupValues[2].startsWith("kg")) quantity * size else quantity * size / 1000.0
