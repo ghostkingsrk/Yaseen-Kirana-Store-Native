@@ -1133,11 +1133,33 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         val billLines = bill.optJSONArray("items") ?: JSONArray()
         val billSubtotal = (0 until billLines.length()).sumOf { index ->
             val line = billLines.optJSONObject(index) ?: JSONObject()
-            val quantity = line.optInt("quantity", 1).coerceAtLeast(1)
+            val quantity = line.optDouble("quantity", 0.0).coerceAtLeast(0.0)
             line.optDouble("line_total", line.optDouble("unit_price", line.optDouble("price", 0.0)) * quantity)
         }
         val billGrandTotal = bill.optDouble("total", billSubtotal)
         val billAdjustment = billGrandTotal - billSubtotal
+        val billWeightTotal = (0 until billLines.length()).sumOf { index ->
+            val line = billLines.optJSONObject(index) ?: JSONObject()
+            invoiceWeightInKg(line.optString("unit"), line.optDouble("quantity", 0.0)) ?: 0.0
+        }
+        val billPieceTotal = (0 until billLines.length()).sumOf { index ->
+            val line = billLines.optJSONObject(index) ?: JSONObject()
+            if (invoiceWeightInKg(line.optString("unit"), line.optDouble("quantity", 0.0)) == null) line.optDouble("quantity", 0.0).coerceAtLeast(0.0) else 0.0
+        }
+        val billMrpTotal = (0 until billLines.length()).sumOf { index ->
+            val line = billLines.optJSONObject(index) ?: JSONObject()
+            val qty = line.optDouble("quantity", 0.0).coerceAtLeast(0.0)
+            val amount = line.optDouble("line_total", line.optDouble("unit_price", 0.0) * qty)
+            val mrp = line.optDouble("mrp", line.optDouble("product_mrp", 0.0))
+            if (mrp > 0.0) mrp * qty else amount
+        }
+        val billSavingsTotal = (0 until billLines.length()).sumOf { index ->
+            val line = billLines.optJSONObject(index) ?: JSONObject()
+            val qty = line.optDouble("quantity", 0.0).coerceAtLeast(0.0)
+            val amount = line.optDouble("line_total", line.optDouble("unit_price", 0.0) * qty)
+            val mrp = line.optDouble("mrp", line.optDouble("product_mrp", 0.0))
+            if (mrp > 0.0) (mrp * qty - amount).coerceAtLeast(0.0) else 0.0
+        }
         val billPaymentSettings = storeSettings.optJSONObject("payment") ?: JSONObject()
         val billUpiEnabled = billPaymentSettings.optBoolean("upi_enabled", false)
         val billPaymentStatus = bill.optString("payment_status", "pending").lowercase(Locale.ROOT)
@@ -1166,17 +1188,23 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     if (billLines.length() == 0) Text("Item details available nahi hain.", style = MaterialTheme.typography.bodySmall)
                     for (index in 0 until billLines.length()) {
                         val line = billLines.optJSONObject(index) ?: JSONObject()
-                        val quantity = line.optInt("quantity", 1).coerceAtLeast(1)
+                        val quantity = line.optDouble("quantity", 0.0).coerceAtLeast(0.0)
                         val lineTotal = line.optDouble("line_total", line.optDouble("unit_price", line.optDouble("price", 0.0)) * quantity)
+                        val itemMrp = line.optDouble("mrp", line.optDouble("product_mrp", 0.0))
+                        val itemRate = line.optDouble("unit_price", if (quantity > 0.0) lineTotal / quantity else 0.0)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(line.optString("product_name").ifBlank { "Product" }, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                 Text(money.format(lineTotal), fontWeight = FontWeight.SemiBold)
                             }
                             Text("Qty: $quantity" + line.optString("unit").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("MRP: " + if (itemMrp > 0.0) money.format(itemMrp) else "—" + " • Rate: " + money.format(itemRate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     HorizontalDivider()
+                    Text("Total Quantity: " + String.format(Locale.US, "%.3f", billWeightTotal) + " Kg + " + String.format(Locale.US, "%.2f", billPieceTotal) + " Pcs", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total MRP"); Text(money.format(billMrpTotal)) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Discount / Savings"); Text(money.format(billSavingsTotal)) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Items subtotal"); Text(money.format(billSubtotal)) }
                     if (kotlin.math.abs(billAdjustment) >= 0.01) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
