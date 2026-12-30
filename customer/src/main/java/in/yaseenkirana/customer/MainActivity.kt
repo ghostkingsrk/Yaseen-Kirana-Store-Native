@@ -3668,7 +3668,9 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
             android.graphics.RectF(margin, 24f, margin + logoW, 24f + logoH),
             Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
-    var metaY = 112f
+    val storeNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 13f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    canvas.drawText("YASEEN KIRANA STORE", margin, 108f, storeNamePaint)
+    var metaY = 128f
     headerLines.forEach { line ->
         wrap(line, smallPaint, 350f).forEach { value ->
             canvas.drawText(value, margin, metaY, smallPaint)
