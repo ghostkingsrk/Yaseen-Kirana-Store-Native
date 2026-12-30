@@ -2070,8 +2070,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 var invoiceSavings = 0.0
                                 var invoiceWeightTotal = 0.0
                                 var invoicePieceTotal = 0.0
-                                for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; val qty=line.optDouble("quantity",0.0); val amount=line.optDouble("line_total",0.0); val rate=line.optDouble("unit_price",if(qty>0)amount/qty else 0.0); val mrp=line.optDouble("mrp",line.optDouble("product_mrp",0.0)); val name=line.optString("product_name","Item"); val unit=line.optString("unit","Pcs"); val mrpAmount=if(mrp>0)mrp*qty else amount; invoiceMrpTotal+=mrpAmount; invoiceSavings+=(mrpAmount-amount).coerceAtLeast(0.0); if(unit.contains("kg",true)||unit.contains("g",true)) invoiceWeightTotal+=qty else invoicePieceTotal+=qty; invoice.append(i+1).append(" | ").append(name).append("\\n").append(qty).append(" | ").append(unit).append(" | ").append(if(mrp>0) "₹"+String.format(Locale.US,"%.2f",mrp) else "—").append(" | ₹").append(String.format(Locale.US,"%.2f",rate)).append(" | ₹").append(String.format(Locale.US,"%.2f",amount)).append("\\n--------------------------------\\n") }
-                                invoice.append("Total MRP: ₹").append(String.format(Locale.US,"%.2f",invoiceMrpTotal)).append("\\nDiscount/Savings: ₹").append(String.format(Locale.US,"%.2f",invoiceSavings)).append("\\nTotal: ₹").append(order.optString("total")).append("\\nQuantity summary: ").append(String.format(Locale.US,"%.2f",invoiceWeightTotal)).append(" kg/g + ").append(String.format(Locale.US,"%.0f",invoicePieceTotal)).append(" pcs\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you • Visit Again!")
+                                for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; val qty=line.optDouble("quantity",0.0); val amount=line.optDouble("line_total",0.0); val rate=line.optDouble("unit_price",if(qty>0)amount/qty else 0.0); val mrp=line.optDouble("mrp",line.optDouble("product_mrp",0.0)); val name=line.optString("product_name","Item"); val unit=line.optString("unit","Pcs"); val mrpAmount=if(mrp>0)mrp*qty else amount; invoiceMrpTotal+=mrpAmount; invoiceSavings+=(mrpAmount-amount).coerceAtLeast(0.0); val weightKg=invoiceWeightInKg(unit,qty); if(weightKg!=null) invoiceWeightTotal+=weightKg else invoicePieceTotal+=qty; invoice.append(i+1).append(" | ").append(name).append("\\n").append(qty).append(" | ").append(unit).append(" | ").append(if(mrp>0) "₹"+String.format(Locale.US,"%.2f",mrp) else "—").append(" | ₹").append(String.format(Locale.US,"%.2f",rate)).append(" | ₹").append(String.format(Locale.US,"%.2f",amount)).append("\\n--------------------------------\\n") }
+                                invoice.append("Total MRP: ₹").append(String.format(Locale.US,"%.2f",invoiceMrpTotal)).append("\\nDiscount/Savings: ₹").append(String.format(Locale.US,"%.2f",invoiceSavings)).append("\\nTotal: ₹").append(order.optString("total")).append("\\nQuantity summary: ").append(String.format(Locale.US,"%.2f",invoiceWeightTotal)).append(" kg + ").append(String.format(Locale.US,"%.0f",invoicePieceTotal)).append(" pcs\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you • Visit Again!")
                                 val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "Yaseen Kirana Store Invoice #" + order.optString("order_number")); putExtra(Intent.EXTRA_TEXT, invoice.toString()) }
                                 context.startActivity(Intent.createChooser(share, "Share invoice"))
                             }, modifier = Modifier.fillMaxWidth()) { Text("Share Invoice") }
@@ -2088,8 +2088,8 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 var invoiceSavings = 0.0
                                 var invoiceWeightTotal = 0.0
                                 var invoicePieceTotal = 0.0
-                                for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; val qty=line.optDouble("quantity",0.0); val amount=line.optDouble("line_total",0.0); val rate=line.optDouble("unit_price",if(qty>0)amount/qty else 0.0); val mrp=line.optDouble("mrp",line.optDouble("product_mrp",0.0)); val name=line.optString("product_name","Item"); val unit=line.optString("unit","Pcs"); val mrpAmount=if(mrp>0)mrp*qty else amount; invoiceMrpTotal+=mrpAmount; invoiceSavings+=(mrpAmount-amount).coerceAtLeast(0.0); if(unit.contains("kg",true)||unit.contains("g",true)) invoiceWeightTotal+=qty else invoicePieceTotal+=qty; pdf.append(i+1).append(" | ").append(name).append("\\n").append(qty).append(" | ").append(unit).append(" | ").append(if(mrp>0) "Rs. "+String.format(Locale.US,"%.2f",mrp) else "—").append(" | Rs. ").append(String.format(Locale.US,"%.2f",rate)).append(" | Rs. ").append(String.format(Locale.US,"%.2f",amount)).append("\\n--------------------------------\\n") }
-                                pdf.append("Total MRP: Rs. ").append(String.format(Locale.US,"%.2f",invoiceMrpTotal)).append("\\nDiscount/Savings: Rs. ").append(String.format(Locale.US,"%.2f",invoiceSavings)).append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nQuantity summary: ").append(String.format(Locale.US,"%.2f",invoiceWeightTotal)).append(" kg/g + ").append(String.format(Locale.US,"%.0f",invoicePieceTotal)).append(" pcs\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you • Visit Again!")
+                                for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; val qty=line.optDouble("quantity",0.0); val amount=line.optDouble("line_total",0.0); val rate=line.optDouble("unit_price",if(qty>0)amount/qty else 0.0); val mrp=line.optDouble("mrp",line.optDouble("product_mrp",0.0)); val name=line.optString("product_name","Item"); val unit=line.optString("unit","Pcs"); val mrpAmount=if(mrp>0)mrp*qty else amount; invoiceMrpTotal+=mrpAmount; invoiceSavings+=(mrpAmount-amount).coerceAtLeast(0.0); val weightKg=invoiceWeightInKg(unit,qty); if(weightKg!=null) invoiceWeightTotal+=weightKg else invoicePieceTotal+=qty; pdf.append(i+1).append(" | ").append(name).append("\\n").append(qty).append(" | ").append(unit).append(" | ").append(if(mrp>0) "Rs. "+String.format(Locale.US,"%.2f",mrp) else "—").append(" | Rs. ").append(String.format(Locale.US,"%.2f",rate)).append(" | Rs. ").append(String.format(Locale.US,"%.2f",amount)).append("\\n--------------------------------\\n") }
+                                pdf.append("Total MRP: Rs. ").append(String.format(Locale.US,"%.2f",invoiceMrpTotal)).append("\\nDiscount/Savings: Rs. ").append(String.format(Locale.US,"%.2f",invoiceSavings)).append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nQuantity summary: ").append(String.format(Locale.US,"%.2f",invoiceWeightTotal)).append(" kg + ").append(String.format(Locale.US,"%.0f",invoicePieceTotal)).append(" pcs\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you • Visit Again!")
                                 pendingInvoicePdf = pdf.toString()
                                 val invoiceUpiPayload = if (paymentSettings.optBoolean("upi_enabled", false)) createUpiPaymentPayload(
                                     paymentSettings.optString("upi_id"),
@@ -3578,6 +3578,21 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
  }
  AndroidView(factory={map},modifier=Modifier.fillMaxWidth().height(210.dp))
  DisposableEffect(map){map.onResume();onDispose{map.onPause();map.onDetach()}}
+}
+
+
+private fun invoiceWeightInKg(unit: String, quantity: Double): Double? {
+    val normalized = unit.trim().lowercase(Locale.ROOT)
+    val sizedUnit = Regex("""(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|g|gm|gram|grams)\\b""").find(normalized)
+    if (sizedUnit != null) {
+        val size = sizedUnit.groupValues[1].toDoubleOrNull() ?: return null
+        return if (sizedUnit.groupValues[2].startsWith("kg")) quantity * size else quantity * size / 1000.0
+    }
+    return when (normalized) {
+        "kg", "kgs" -> quantity
+        "g", "gm", "gram", "grams" -> quantity / 1000.0
+        else -> null
+    }
 }
 
 
