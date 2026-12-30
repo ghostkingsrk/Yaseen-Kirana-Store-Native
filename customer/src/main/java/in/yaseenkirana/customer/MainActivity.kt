@@ -82,6 +82,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.yaseen.kirana.core.*
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.android.gms.tasks.Tasks
@@ -94,6 +95,7 @@ import java.util.Date
 import java.util.TimeZone
 import java.util.Locale
 import java.io.IOException
+import java.io.File
 import java.io.ByteArrayOutputStream
 import android.util.Base64
 import org.json.JSONArray
@@ -2100,8 +2102,40 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 var invoicePieceTotal = 0.0
                                 for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; val qty=line.optDouble("quantity",0.0); val amount=line.optDouble("line_total",0.0); val rate=line.optDouble("unit_price",if(qty>0)amount/qty else 0.0); val mrp=line.optDouble("mrp",line.optDouble("product_mrp",0.0)); val name=line.optString("product_name","Item"); val unit=line.optString("unit","Pcs"); val mrpAmount=if(mrp>0)mrp*qty else amount; invoiceMrpTotal+=mrpAmount; invoiceSavings+=(mrpAmount-amount).coerceAtLeast(0.0); val weightKg=invoiceWeightInKg(unit,qty); if(weightKg!=null) invoiceWeightTotal+=weightKg else invoicePieceTotal+=qty; invoice.append(i+1).append(" | ").append(name).append("\\n").append(qty).append(" | ").append(unit).append(" | ").append(if(mrp>0) "₹"+String.format(Locale.US,"%.2f",mrp) else "—").append(" | ₹").append(String.format(Locale.US,"%.2f",rate)).append(" | ₹").append(String.format(Locale.US,"%.2f",amount)).append("\\n--------------------------------\\n") }
                                 invoice.append("Total MRP: ₹").append(String.format(Locale.US,"%.2f",invoiceMrpTotal)).append("\\nDiscount/Savings: ₹").append(String.format(Locale.US,"%.2f",invoiceSavings)).append("\\nTotal: ₹").append(order.optString("total")).append("\\nQuantity summary: ").append(String.format(Locale.US,"%.2f",invoiceWeightTotal)).append(" kg + ").append(String.format(Locale.US,"%.0f",invoicePieceTotal)).append(" pcs\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you • Visit Again!")
-                                val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "Yaseen Kirana Store Invoice #" + order.optString("order_number")); putExtra(Intent.EXTRA_TEXT, invoice.toString()) }
-                                context.startActivity(Intent.createChooser(share, "Share invoice"))
+                                val orderNumber = order.optString("order_number").ifBlank { "order" }
+                                val paymentPending = !order.optString("payment_status").equals("paid", ignoreCase = true) &&
+                                    !order.optString("order_status").equals("cancelled", ignoreCase = true)
+                                val invoiceUpiPayload = if (paymentPending && paymentSettings.optBoolean("upi_enabled", false)) createUpiPaymentPayload(
+                                    paymentSettings.optString("upi_id"),
+                                    paymentSettings.optString("payee_name", "Yaseen Kirana Store"),
+                                    orderTotal,
+                                    "Yaseen order #$orderNumber"
+                                ) else null
+                                val invoiceQr = invoiceUpiPayload?.let(::createOrderQrBitmap)
+                                val shareDirectory = File(context.cacheDir, "shared_invoices").apply { mkdirs() }
+                                val invoiceFile = File(shareDirectory, "Yaseen_Invoice_${orderNumber.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf")
+                                runCatching {
+                                    val invoiceUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", invoiceFile)
+                                    writeInvoicePdf(
+                                        context,
+                                        invoiceUri,
+                                        invoice.toString(),
+                                        BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.yaseen_kirana_bill_logo),
+                                        invoiceQr,
+                                        if (invoiceQr != null) orderTotal else 0.0,
+                                        order.optString("payment_status").equals("paid", ignoreCase = true)
+                                    )
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/pdf"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Yaseen Kirana Store Invoice #$orderNumber")
+                                        putExtra(Intent.EXTRA_STREAM, invoiceUri)
+                                        clipData = android.content.ClipData.newUri(context.contentResolver, "Yaseen invoice", invoiceUri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, "Share invoice PDF"))
+                                }.onFailure { error ->
+                                    ordersMessage = "Invoice PDF share failed: ${error.message ?: "unknown error"}"
+                                }
                             }, modifier = Modifier.fillMaxWidth()) { Text("Share Invoice") }
                             OutlinedButton(onClick = {
                                 val lines = order.optJSONArray("items") ?: JSONArray()
