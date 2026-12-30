@@ -11,6 +11,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.net.Uri
 import android.provider.Settings
 import android.speech.RecognizerIntent
@@ -1038,6 +1040,13 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             runCatching { writeInvoicePdf(context, uri, pendingInvoicePdf, android.graphics.BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.yaseen_kirana_bill_logo), pendingInvoiceQr, pendingInvoiceQrAmount, pendingInvoiceQrAlreadyPaid) }
                 .onSuccess { ordersMessage = "Invoice PDF saved successfully." }
                 .onFailure { ordersMessage = "PDF save failed: ${it.message ?: "unknown error"}" }
+        }
+    }
+    val invoicePngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) {
+            runCatching { writeInvoicePng(context, uri, pendingInvoicePdf, BitmapFactory.decodeResource(context.resources, com.yaseen.kirana.core.R.drawable.yaseen_kirana_bill_logo), pendingInvoiceQr, pendingInvoiceQrAmount, pendingInvoiceQrAlreadyPaid) }
+                .onSuccess { ordersMessage = "Invoice HD PNG saved successfully." }
+                .onFailure { ordersMessage = "Image save failed: ${it.message ?: "unknown error"}" }
         }
     }
     var customerNotifications by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -2170,6 +2179,33 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 pendingInvoiceQrAlreadyPaid = order.optString("payment_status").equals("paid", ignoreCase = true)
                                 invoicePdfLauncher.launch("Yaseen_Invoice_${order.optString("order_number").ifBlank { "order" }}.pdf")
                             }, modifier = Modifier.fillMaxWidth()) { Text("Save Invoice as PDF") }
+                            OutlinedButton(onClick = {
+                                val lines = order.optJSONArray("items") ?: JSONArray()
+                                val pdf = StringBuilder().append("YASEEN KIRANA STORE\\n").append("Order Invoice #").append(order.optString("order_number")).append("\\n")
+                                    .append("Date: ").append(order.optString("created_at")).append("\\n")
+                                    .append("Customer: ").append(order.optString("customer_name")).append(" • ").append(customerMobile).append("\\n")
+                                    .append("Type: ").append(order.optString("order_type")).append("\\n")
+                                if (order.optString("order_type") == "pickup") pdf.append("Pickup: ").append(order.optString("pickup_time")).append("\\n") else { pdf.append("Address: ").append(order.optString("delivery_address")).append("\\n");if(order.optString("delivery_slot_label").isNotBlank())pdf.append("Delivery slot: ").append(order.optString("delivery_slot_label")).append("\\n") }
+                                pdf.append("\\nITEM GRID (7 COLUMNS)\\n")
+                                pdf.append("No. | Product Name\\nQty | Kg/Piece | MRP | Selling Price | Amount\\n")
+                                var invoiceMrpTotal = 0.0
+                                var invoiceSavings = 0.0
+                                var invoiceWeightTotal = 0.0
+                                var invoicePieceTotal = 0.0
+                                for (i in 0 until lines.length()) { val line = lines.optJSONObject(i) ?: continue; val qty=line.optDouble("quantity",0.0); val amount=line.optDouble("line_total",0.0); val rate=line.optDouble("unit_price",if(qty>0)amount/qty else 0.0); val mrp=line.optDouble("mrp",line.optDouble("product_mrp",0.0)); val name=line.optString("product_name","Item"); val unit=line.optString("unit","Pcs"); val mrpAmount=if(mrp>0)mrp*qty else amount; invoiceMrpTotal+=mrpAmount; invoiceSavings+=(mrpAmount-amount).coerceAtLeast(0.0); val weightKg=invoiceWeightInKg(unit,qty); if(weightKg!=null) invoiceWeightTotal+=weightKg else invoicePieceTotal+=qty; pdf.append(i+1).append(" | ").append(name).append("\\n").append(qty).append(" | ").append(unit).append(" | ").append(if(mrp>0) "Rs. "+String.format(Locale.US,"%.2f",mrp) else "—").append(" | Rs. ").append(String.format(Locale.US,"%.2f",rate)).append(" | Rs. ").append(String.format(Locale.US,"%.2f",amount)).append("\\n--------------------------------\\n") }
+                                pdf.append("Total MRP: Rs. ").append(String.format(Locale.US,"%.2f",invoiceMrpTotal)).append("\\nDiscount/Savings: Rs. ").append(String.format(Locale.US,"%.2f",invoiceSavings)).append("\\nTotal: Rs. ").append(order.optString("total")).append("\\nQuantity summary: ").append(String.format(Locale.US,"%.2f",invoiceWeightTotal)).append(" kg + ").append(String.format(Locale.US,"%.0f",invoicePieceTotal)).append(" pcs\\nPayment: ").append(order.optString("payment_method")).append(" / ").append(order.optString("payment_status")).append("\\nThank you • Visit Again!")
+                                pendingInvoicePdf = pdf.toString()
+                                val invoiceUpiPayload = if (paymentSettings.optBoolean("upi_enabled", false)) createUpiPaymentPayload(
+                                    paymentSettings.optString("upi_id"),
+                                    paymentSettings.optString("payee_name", "Yaseen Kirana Store"),
+                                    orderTotal,
+                                    "Yaseen order #" + order.optString("order_number")
+                                ) else null
+                                pendingInvoiceQr = invoiceUpiPayload?.let(::createOrderQrBitmap)
+                                pendingInvoiceQrAmount = if (pendingInvoiceQr != null) orderTotal else 0.0
+                                pendingInvoiceQrAlreadyPaid = order.optString("payment_status").equals("paid", ignoreCase = true)
+                                invoicePngLauncher.launch("Yaseen_Invoice_${order.optString("order_number").ifBlank { "order" }}.png")
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Save Invoice as HD Image") }
                             val history = order.optJSONArray("status_history") ?: JSONArray()
                             if (history.length() > 0) { Text("Order timeline", fontWeight = FontWeight.SemiBold); Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { for (h in 0 until history.length()) { val event = history.optJSONObject(h) ?: JSONObject(); AnimatedVisibility(visible = true, enter = fadeIn() + slideInVertically(initialOffsetY = { it / 4 })) { Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), shape = RoundedCornerShape(10.dp)) { Text("• " + event.optString("status").replace("_", " ") + "  " + event.optString("changed_at"), modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.bodySmall) } } } } }
                             val delivery = order.optJSONObject("delivery_location")
@@ -3818,6 +3854,45 @@ private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: B
         output.use { document.writeTo(it) }
     } finally {
         document.close()
+    }
+}
+
+
+private fun writeInvoicePng(context: Context, uri: Uri, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0, qrAlreadyPaid: Boolean = false) {
+    val tempDirectory = File(context.cacheDir, "invoice_png_render").apply { mkdirs() }
+    val safeName = "invoice_${System.currentTimeMillis()}"
+    val tempPdf = File(tempDirectory, "$safeName.pdf")
+    val tempUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", tempPdf)
+    try {
+        writeInvoicePdf(context, tempUri, rawText, logo, qr, qrAmount, qrAlreadyPaid)
+        val descriptor = ParcelFileDescriptor.open(tempPdf, ParcelFileDescriptor.MODE_READ_ONLY)
+        descriptor.use { parcel ->
+            PdfRenderer(parcel).use { renderer ->
+                if (renderer.pageCount !in 1..6) throw IOException("Invoice image supports 1 to 6 pages; save as PDF for longer invoices.")
+                val scale = 2
+                val pageWidth = 595 * scale
+                val pageHeight = 842 * scale
+                val combined = Bitmap.createBitmap(pageWidth, pageHeight * renderer.pageCount, Bitmap.Config.ARGB_8888)
+                val outputCanvas = android.graphics.Canvas(combined)
+                outputCanvas.drawColor(android.graphics.Color.WHITE)
+                for (pageIndex in 0 until renderer.pageCount) {
+                    renderer.openPage(pageIndex).use { page ->
+                        val pageBitmap = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
+                        pageBitmap.eraseColor(android.graphics.Color.WHITE)
+                        page.render(pageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        outputCanvas.drawBitmap(pageBitmap, 0f, (pageIndex * pageHeight).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                        pageBitmap.recycle()
+                    }
+                }
+                val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("Cannot open selected PNG destination")
+                output.use { stream ->
+                    if (!combined.compress(Bitmap.CompressFormat.PNG, 100, stream)) throw IOException("PNG encoding failed")
+                }
+                combined.recycle()
+            }
+        }
+    } finally {
+        tempPdf.delete()
     }
 }
 
