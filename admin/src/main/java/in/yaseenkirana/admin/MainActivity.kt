@@ -195,8 +195,15 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
         nameLines to valueCells
     }
     val headerTop = 30f
-    val tableTop = 270f
-    val rowHeights = itemLayouts.map { (nameLines, _) -> 22f + nameLines.size * 19f }
+    val columnWidths = floatArrayOf(34f, 200f, 62f, 66f, 80f, 94f, 136f)
+    val metadataBottom = 154f + headerLines.sumOf { wrap(it, smallPaint, 420f).size * 18f }
+    val tableTop = maxOf(270f, metadataBottom + 20f)
+    val rowHeights = itemLayouts.map { (nameLines, cells) ->
+        val valueLineCount = (2..6).maxOfOrNull { column ->
+            wrap(cells[column], smallPaint, columnWidths[column] - 5f).size
+        } ?: 1
+        22f + maxOf(nameLines.size, valueLineCount) * 19f
+    }
     val footerHeight = footerLines.sumOf { wrap(it, textPaint, 650f).size * 22 }.toFloat()
     val height = (tableTop + 42f + rowHeights.sum() + 24f + footerHeight + 55f).toInt().coerceAtLeast(500)
     val bitmap = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
@@ -251,7 +258,7 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
         for (column in 2..6) {
             val cellText = cells[column]
             val cellLines = wrap(cellText, smallPaint, xs[column + 1] - xs[column] - 5f)
-            cellLines.take(2).forEachIndexed { j, value ->
+            cellLines.forEachIndexed { j, value ->
                 val p = Paint(smallPaint).apply { textAlign = Paint.Align.CENTER }
                 canvas.drawText(value, (xs[column] + xs[column + 1]) / 2f, baseY + j * 15f, p)
             }
