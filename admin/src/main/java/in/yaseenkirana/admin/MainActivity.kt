@@ -127,50 +127,148 @@ private fun lookupOpenFoodFactsBarcode(code: String): JSONObject? = runCatching 
 }.getOrNull()
 
 private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0): Bitmap {
-    val lines = receipt.lines().flatMap { line -> if (line.length <= 72) listOf(line) else line.chunked(72) }
+    data class ReceiptItem(val number: String, val name: String, val values: List<String>)
+    val rawLines = receipt.lines()
+    val gridIndex = rawLines.indexOfFirst { it.contains("ITEM GRID") }
+    val headerLines = (if (gridIndex >= 0) rawLines.take(gridIndex) else rawLines.take(5))
+        .filter { it.isNotBlank() && !it.startsWith("OFFLINE COUNTER BILL") }
+    val items = mutableListOf<ReceiptItem>()
+    val footerLines = mutableListOf<String>()
+    var index = (if (gridIndex >= 0) gridIndex + 1 else 0)
+    while (index < rawLines.size) {
+        val line = rawLines[index].trim()
+        if (line.matches(Regex("^\\d+\\.\\s*.+"))) {
+            val match = Regex("^(\\d+)\\.\\s*(.*)$").find(line)
+            val number = match?.groupValues?.getOrNull(1) ?: (items.size + 1).toString()
+            val name = match?.groupValues?.getOrNull(2).orEmpty()
+            val detail = rawLines.getOrNull(index + 1).orEmpty().trim()
+            val values = if (detail.startsWith("Qty:", true)) {
+                detail.removePrefix("Qty:").split(Regex("\\s*\\|\\s*")).map { it.trim() }
+            } else emptyList()
+            items.add(ReceiptItem(number, name, values))
+            index += if (values.isNotEmpty()) 2 else 1
+        } else {
+            if (line.isNotBlank() && !line.startsWith("No. |") && !line.startsWith("Qty |") && !line.startsWith("---")) footerLines.add(line)
+            index++
+        }
+    }
+
     val width = 720
-    val lineHeight = 26
+    val scale = 3
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 45, 38); textSize = 15f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(80, 88, 80); textSize = 12f; typeface = Typeface.DEFAULT }
+    val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 17f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(201, 169, 110); strokeWidth = 1.4f }
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(237, 243, 237) }
+    fun wrap(value: String, paint: Paint, maxWidth: Float): List<String> {
+        if (value.isBlank()) return listOf("")
+        val out = mutableListOf<String>()
+        var remaining = value.trim()
+        while (remaining.isNotEmpty()) {
+            val count = paint.breakText(remaining, true, maxWidth, null).coerceAtLeast(1)
+            var cut = count
+            if (count < remaining.length) {
+                val space = remaining.lastIndexOf(' ', count - 1)
+                if (space > 0) cut = space
+            }
+            out.add(remaining.substring(0, cut).trim())
+            remaining = remaining.substring(cut).trim()
+        }
+        return out.ifEmpty { listOf("") }
+    }
     val receiptLogo = logo?.takeUnless { it.isRecycled }
-    val logoScale = if (receiptLogo != null) minOf(660f / receiptLogo.width, 160f / receiptLogo.height, 1f) else 0f
+    val logoScale = if (receiptLogo != null) minOf(330f / receiptLogo.width, 92f / receiptLogo.height, 1f) else 0f
     val logoWidth = if (receiptLogo != null) (receiptLogo.width * logoScale).toInt().coerceAtLeast(1) else 0
     val logoHeight = if (receiptLogo != null) (receiptLogo.height * logoScale).toInt().coerceAtLeast(1) else 0
-    // Give the full supplied artwork a much larger print area. Draw the original
-    // bitmap directly (no intermediate low-resolution scaled bitmap) onto the 2x canvas.
-    val textStartY = if (receiptLogo != null) 24f + logoHeight + 42f else 116f
-    val qrExtra = if (qr != null && qrAmount > 0.0) 240 else 0
-    val height = (textStartY + lines.size * lineHeight + qrExtra + 90f).toInt().coerceAtLeast(420)
-    // Render the saved/printed receipt at 2x resolution so the logo and text stay sharp.
-    val outputScale = 3
-    val bitmap = Bitmap.createBitmap(width * outputScale, height * outputScale, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    canvas.scale(outputScale.toFloat(), outputScale.toFloat())
-    canvas.drawColor(Color.rgb(255, 253, 248))
-    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(201, 169, 110); style = Paint.Style.STROKE; strokeWidth = 4f }
-    canvas.drawRoundRect(12f, 12f, width - 12f, height - 12f, 22f, 22f, border)
-    if (receiptLogo != null) {
-        val destination = android.graphics.RectF((width - logoWidth) / 2f, 24f, (width + logoWidth) / 2f, 24f + logoHeight)
-        canvas.drawBitmap(receiptLogo, android.graphics.Rect(0, 0, receiptLogo.width, receiptLogo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    } else {
-        val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 30f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-        canvas.drawText("YASEEN KIRANA STORE", 34f, 65f, heading)
+    val itemLayouts = items.map { item ->
+        val nameLines = wrap(item.name, textPaint, 184f)
+        val valueCells = listOf(
+            item.number,
+            "",
+            item.values.getOrNull(0)?.removePrefix(" ").orEmpty(),
+            item.values.getOrNull(1).orEmpty(),
+            item.values.getOrNull(2).orEmpty(),
+            item.values.getOrNull(3).orEmpty(),
+            item.values.getOrNull(4).orEmpty()
+        )
+        nameLines to valueCells
     }
-    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 45, 38); textSize = 18f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
-    lines.forEachIndexed { index, line -> canvas.drawText(line.take(72), 34f, textStartY + index * lineHeight, body) }
+    val headerTop = 30f
+    val tableTop = 230f
+    val rowHeights = itemLayouts.map { (nameLines, _) -> 22f + nameLines.size * 19f }
+    val footerHeight = footerLines.sumOf { wrap(it, textPaint, 650f).size * 22 }.toFloat()
+    val height = (tableTop + 42f + rowHeights.sum() + 24f + footerHeight + 55f).toInt().coerceAtLeast(500)
+    val bitmap = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.scale(scale.toFloat(), scale.toFloat())
+    canvas.drawColor(Color.rgb(255, 253, 248))
+    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(201, 169, 110); style = Paint.Style.STROKE; strokeWidth = 2f }
+    canvas.drawRoundRect(10f, 10f, width - 10f, height - 10f, 18f, 18f, border)
+
+    if (receiptLogo != null) {
+        val dst = android.graphics.RectF(28f, headerTop, 28f + logoWidth, headerTop + logoHeight)
+        canvas.drawBitmap(receiptLogo, android.graphics.Rect(0, 0, receiptLogo.width, receiptLogo.height), dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    } else {
+        canvas.drawText("YASEEN KIRANA STORE", 30f, 58f, boldPaint)
+    }
+    var metaY = 135f
+    headerLines.forEach { line ->
+        val wrapped = wrap(line, smallPaint, 420f)
+        wrapped.forEach { canvas.drawText(it, 30f, metaY, smallPaint); metaY += 18f }
+    }
     if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
-        val qrSize = 160
-        val scaledQr = Bitmap.createScaledBitmap(qr, qrSize, qrSize, true)
-        val qrTop = textStartY + lines.size * lineHeight + 24f
-        canvas.drawBitmap(scaledQr, (width - qrSize) / 2f, qrTop, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        if (scaledQr !== qr) scaledQr.recycle()
-        val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 25f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-        canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), width / 2f, qrTop + qrSize + 38f, amountPaint)
-        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 17f; textAlign = Paint.Align.CENTER }
-        canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", width / 2f, qrTop + qrSize + 66f, paymentNote)
-        canvas.drawText("THANKS 🙏🏻", width / 2f, qrTop + qrSize + 88f, paymentNote)
+        val qrSize = 156f
+        val qrRect = android.graphics.Rect(0, 0, qr.width, qr.height)
+        val qrDst = android.graphics.RectF(520f, 34f, 520f + qrSize, 34f + qrSize)
+        canvas.drawBitmap(qr, qrRect, qrDst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 17f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+        canvas.drawText("Scan & Pay ₹" + String.format(Locale.US, "%.2f", qrAmount), 598f, 210f, amountPaint)
+        val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 61, 50); textSize = 10.5f; textAlign = Paint.Align.CENTER }
+        canvas.drawText("पेमेंट के बाद स्क्रीनशॉट जरूर भेजें", 598f, 226f, notePaint)
+        canvas.drawText("THANKS 🙏🏻", 598f, 241f, notePaint)
+    }
+
+    val xs = floatArrayOf(24f, 58f, 258f, 320f, 386f, 466f, 560f, 696f)
+    val tableWidth = xs.last() - xs.first()
+    var y = tableTop
+    canvas.drawRoundRect(xs.first(), y, xs.last(), y + 38f, 7f, 7f, fillPaint)
+    val labels = listOf("No.", "Product Name", "Qty", "Kg/Piece", "MRP", "Selling Price", "Amount")
+    labels.forEachIndexed { i, label ->
+        val lines = wrap(label, headerPaint, xs[i + 1] - xs[i] - 6f)
+        lines.take(2).forEachIndexed { j, t ->
+            val p = Paint(headerPaint).apply { textAlign = Paint.Align.CENTER }
+            canvas.drawText(t, (xs[i] + xs[i + 1]) / 2f, y + 15f + j * 13f, p)
+        }
+    }
+    y += 38f
+    canvas.drawLine(xs.first(), y, xs.last(), y, linePaint)
+    itemLayouts.forEachIndexed { itemIndex, (nameLines, cells) ->
+        val rowHeight = rowHeights[itemIndex]
+        val baseY = y + 18f
+        val center = Paint(textPaint).apply { textAlign = Paint.Align.CENTER }
+        canvas.drawText(cells[0], (xs[0] + xs[1]) / 2f, baseY, center)
+        nameLines.forEachIndexed { j, name -> canvas.drawText(name, xs[1] + 5f, baseY + j * 18f, textPaint) }
+        for (column in 2..6) {
+            val cellText = cells[column]
+            val cellLines = wrap(cellText, smallPaint, xs[column + 1] - xs[column] - 5f)
+            cellLines.take(2).forEachIndexed { j, value ->
+                val p = Paint(smallPaint).apply { textAlign = Paint.Align.CENTER }
+                canvas.drawText(value, (xs[column] + xs[column + 1]) / 2f, baseY + j * 15f, p)
+            }
+        }
+        y += rowHeight
+        canvas.drawLine(xs.first(), y, xs.last(), y, linePaint)
+    }
+    for (x in xs) canvas.drawLine(x, tableTop, x, y, linePaint)
+    y += 24f
+    footerLines.forEach { line ->
+        val isTotal = line.contains("TOTAL", true) || line.contains("Savings", true) || line.contains("MRP", true)
+        val p = if (isTotal) boldPaint else textPaint
+        wrap(line, p, 650f).forEach { canvas.drawText(it, 32f, y, p); y += if (isTotal) 25f else 22f }
     }
     return bitmap
 }
-
 
 private fun createShareableUpiQrBitmap(payload: String, amount: Double, customer: String, note: String, upiId: String): Bitmap {
     val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 820, 820, mapOf(
