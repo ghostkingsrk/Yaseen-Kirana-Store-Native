@@ -1198,7 +1198,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Text(money.format(lineTotal), fontWeight = FontWeight.SemiBold)
                             }
                             Text("Qty: $quantity" + line.optString("unit").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("MRP: " + if (itemMrp > 0.0) money.format(itemMrp) else "—" + " • Rate: " + money.format(itemRate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("MRP: " + (if (itemMrp > 0.0) money.format(itemMrp) else "—") + " • Rate: " + money.format(itemRate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     HorizontalDivider()
