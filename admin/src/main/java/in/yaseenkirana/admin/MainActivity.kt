@@ -2678,8 +2678,11 @@ private fun buildAdminOrderReceiptText(order: JSONObject): String {
 
 private fun writeAdminReceiptPdf(output: java.io.OutputStream, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0) {
     val receiptBitmap = createAdminReceiptBitmap(rawText, logo, qr, qrAmount)
-    val pageWidth = 720
-    val pageHeight = (receiptBitmap.height / 3).coerceAtLeast(720)
+    // Match the 148 mm A5 receipt width used by the web counter print layout.
+    // The source bitmap is rendered at 3x logical resolution, so this keeps
+    // the PDF sharp while avoiding an oversized 254 mm-wide print page.
+    val pageWidth = 420
+    val pageHeight = ((receiptBitmap.height.toFloat() / 3f) * (pageWidth.toFloat() / 720f)).toInt().coerceAtLeast(420)
     val document = PdfDocument()
     try {
         val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
