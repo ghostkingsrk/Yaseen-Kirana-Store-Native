@@ -3582,89 +3582,150 @@ private fun DeliveryMiniMap(shopLat:Double,shopLng:Double,customerLat:Double,cus
 
 
 private fun writeInvoicePdf(context: Context, uri: Uri, rawText: String, logo: Bitmap? = null, qr: Bitmap? = null, qrAmount: Double = 0.0, qrAlreadyPaid: Boolean = false) {
-    val document = PdfDocument()
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.BLACK
-        textSize = 9f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-    }
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(23, 61, 50)
-        textSize = 15f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-    }
-    val emphasisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(35, 45, 38); textSize = 9f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val totalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 11f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val pageWidth = 420
-    val pageHeight = 595
-    val margin = 18f
-    val lineHeight = 10.5f
-    val maxWidth = pageWidth - margin * 2
-    val text = rawText.replace("\\n", "\n")
-    val lines = mutableListOf<String>()
-    text.split('\n').forEach { raw ->
-        if (raw.isEmpty()) { lines.add(""); return@forEach }
-        var remaining = raw
-        while (paint.measureText(remaining) > maxWidth && remaining.isNotEmpty()) {
-            var cut = remaining.length
-            while (cut > 1 && paint.measureText(remaining.substring(0, cut)) > maxWidth) cut--
-            val space = remaining.substring(0, cut).lastIndexOf(' ')
-            if (space > 0) cut = space
-            lines.add(remaining.substring(0, cut).trimEnd())
-            remaining = remaining.substring(cut).trimStart()
+    data class InvoiceItem(val number: String, val name: String, val cells: List<String>)
+    val sourceLines = rawText.replace("\\n", "\n").lines()
+    val gridIndex = sourceLines.indexOfFirst { it.contains("ITEM GRID") }
+    val headerLines = (if (gridIndex >= 0) sourceLines.take(gridIndex) else sourceLines.take(6))
+        .filter { it.isNotBlank() && !it.equals("YASEEN KIRANA STORE", true) }
+    val itemRows = mutableListOf<InvoiceItem>()
+    val footerLines = mutableListOf<String>()
+    var i = if (gridIndex >= 0) gridIndex + 1 else 0
+    while (i < sourceLines.size) {
+        val line = sourceLines[i].trim()
+        if (Regex("^\\d+\\s*\\|\\s*.+").matches(line)) {
+            val parts = line.split("|", limit = 2)
+            val number = parts.firstOrNull()?.trim().orEmpty()
+            val name = parts.getOrNull(1)?.trim().orEmpty()
+            val detail = sourceLines.getOrNull(i + 1).orEmpty().trim()
+            val values = if (detail.contains("|")) detail.split(Regex("\\s*\\|\\s*")).map { it.trim() } else emptyList()
+            itemRows.add(InvoiceItem(number, name, listOf(number, name) + values.take(5).let { it + List((5 - it.size).coerceAtLeast(0)) { "" } }))
+            i += if (values.isNotEmpty()) 2 else 1
+        } else {
+            if (line.isNotBlank() && !line.startsWith("No. |") && !line.startsWith("Qty |") && !line.startsWith("---")) footerLines.add(line)
+            i++
         }
-        lines.add(remaining)
+    }
+
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 26f
+    val tableLeft = margin
+    val xs = floatArrayOf(26f, 60f, 222f, 272f, 342f, 414f, 500f, 569f)
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(35, 45, 38); textSize = 9f; typeface = Typeface.DEFAULT }
+    val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(70, 80, 72); textSize = 8f; typeface = Typeface.DEFAULT }
+    val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val columnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 8f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+    val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(201, 169, 110); strokeWidth = 0.8f }
+    val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(237, 243, 237) }
+    fun wrap(value: String, paint: Paint, maxWidth: Float): List<String> {
+        if (value.isBlank()) return listOf("")
+        val result = mutableListOf<String>()
+        var rest = value.trim()
+        while (rest.isNotEmpty()) {
+            val count = paint.breakText(rest, true, maxWidth, null).coerceAtLeast(1)
+            var cut = count
+            if (count < rest.length) {
+                val space = rest.lastIndexOf(' ', count - 1)
+                if (space > 0) cut = space
+            }
+            result.add(rest.substring(0, cut).trim())
+            rest = rest.substring(cut).trim()
+        }
+        return result.ifEmpty { listOf("") }
     }
     var pageNumber = 1
     var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-    var y = margin
-    if (logo != null && !logo.isRecycled) {
-        val scale = minOf((pageWidth - margin * 2) / logo.width.toFloat(), 72f / logo.height, 1f)
-        val w = (logo.width * scale).toInt().coerceAtLeast(1)
-        val h = (logo.height * scale).toInt().coerceAtLeast(1)
-        // Embed the full-resolution source logo in the PDF instead of pre-scaling
-        // it down to page pixels; this preserves detail when the saved PDF is zoomed.
-        val destination = android.graphics.RectF((pageWidth - w) / 2f, y, (pageWidth + w) / 2f, y + h)
-        page.canvas.drawBitmap(logo, android.graphics.Rect(0, 0, logo.width, logo.height), destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        y += h + 22f
-    }
-    page.canvas.drawText("YASEEN KIRANA STORE", pageWidth / 2f, y + 12f, titlePaint)
-    y += 30f
-    lines.forEach { line ->
-        if (y > pageHeight - margin - 30f) {
-            document.finishPage(page)
-            pageNumber++
-            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-            y = margin
+    var canvas = page.canvas
+    var y = 0f
+    fun drawTableHeader() {
+        val top = y
+        canvas.drawRoundRect(tableLeft, top, xs.last(), top + 34f, 5f, 5f, headerFill)
+        val labels = listOf("No.", "Product Name", "Qty", "Kg/Piece", "MRP", "Selling Price", "Amount")
+        labels.forEachIndexed { col, label ->
+            wrap(label, columnPaint, xs[col + 1] - xs[col] - 5f).take(2).forEachIndexed { line, value ->
+                canvas.drawText(value, (xs[col] + xs[col + 1]) / 2f, top + 14f + line * 10f, columnPaint)
+            }
         }
-        if (line.isNotEmpty()) { val selectedPaint = when { line.trimStart().startsWith("Total:", true) -> totalPaint; line.trimStart().startsWith("Customer:", true) || line.trimStart().startsWith("Address:", true) || line.trimStart().startsWith("Phone:", true) -> emphasisPaint; else -> paint }; page.canvas.drawText(line, margin, y, selectedPaint) }
-        y += lineHeight
+        y += 34f
+        canvas.drawLine(xs.first(), y, xs.last(), y, rulePaint)
+    }
+    fun nextPage() {
+        document.finishPage(page)
+        pageNumber++
+        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        canvas = page.canvas
+        y = margin
+        drawTableHeader()
+    }
+
+    // First-page masthead: original logo/customer metadata on the left, dynamic QR on the right.
+    if (logo != null && !logo.isRecycled) {
+        val logoScale = minOf(300f / logo.width, 68f / logo.height, 1f)
+        val logoW = (logo.width * logoScale).coerceAtLeast(1f)
+        val logoH = (logo.height * logoScale).coerceAtLeast(1f)
+        canvas.drawBitmap(logo, android.graphics.Rect(0, 0, logo.width, logo.height),
+            android.graphics.RectF(margin, 24f, margin + logoW, 24f + logoH),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    }
+    var metaY = 112f
+    headerLines.forEach { line ->
+        wrap(line, smallPaint, 350f).forEach { value ->
+            canvas.drawText(value, margin, metaY, smallPaint)
+            metaY += 15f
+        }
     }
     if (qr != null && qrAmount > 0.0 && !qr.isRecycled) {
-        val qrSize = 96
-        if (y + qrSize + 48f > pageHeight - margin) {
-            document.finishPage(page)
-            pageNumber++
-            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-            y = margin
-        }
-        page.canvas.drawBitmap(qr, android.graphics.Rect(0, 0, qr.width, qr.height), android.graphics.RectF((pageWidth - qrSize) / 2f, y + 8f, (pageWidth + qrSize) / 2f, y + 8f + qrSize), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        val qrSize = 128f
+        canvas.drawBitmap(qr, android.graphics.Rect(0, 0, qr.width, qr.height),
+            android.graphics.RectF(430f, 26f, 430f + qrSize, 26f + qrSize),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-        page.canvas.drawText("Scan & Pay UPI  ₹" + String.format(Locale.US, "%.2f", qrAmount), pageWidth / 2f, y + qrSize + 28f, amountPaint)
-        val paymentNote = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 8f; textAlign = Paint.Align.CENTER }
+        canvas.drawText("Scan & Pay UPI ₹" + String.format(Locale.US, "%.2f", qrAmount), 494f, 168f, amountPaint)
+        val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(23, 61, 50); textSize = 7f; textAlign = Paint.Align.CENTER }
         if (qrAlreadyPaid) {
-            val warningPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.rgb(183, 28, 28)
-                textSize = 9f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            page.canvas.drawText("ALREADY PAID - DO NOT PAY AGAIN", pageWidth / 2f, y + qrSize + 42f, warningPaint)
+            val warning = Paint(notePaint).apply { color = android.graphics.Color.rgb(183, 28, 28); textSize = 8f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+            canvas.drawText("ALREADY PAID - DO NOT PAY AGAIN", 494f, 181f, warning)
         } else {
-            page.canvas.drawText("अगर आप ने पेमेंट कर दिया है तो आप स्क्रीन शॉट जरूर सेंड करे..।", pageWidth / 2f, y + qrSize + 42f, paymentNote)
+            canvas.drawText("Payment ke baad screenshot bhejein", 494f, 181f, notePaint)
         }
-        page.canvas.drawText("THANK YOU", pageWidth / 2f, y + qrSize + 54f, paymentNote)
+        canvas.drawText("THANK YOU", 494f, 193f, notePaint)
+    }
+
+    y = maxOf(218f, metaY + 12f)
+    drawTableHeader()
+    itemRows.forEach { item ->
+        val nameLines = wrap(item.name, bodyPaint, xs[2] - xs[1] - 8f)
+        val cellLines = item.cells.drop(2).take(5).mapIndexed { index, value ->
+            wrap(value, smallPaint, xs[index + 3] - xs[index + 2] - 5f)
+        }
+        val maxLines = maxOf(nameLines.size, cellLines.maxOfOrNull { it.size } ?: 1)
+        val rowHeight = maxOf(26f, 9f + maxLines * 11f)
+        if (y + rowHeight > pageHeight - 92f) nextPage()
+        val base = y + 16f
+        val centerPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
+        canvas.drawText(item.number, (xs[0] + xs[1]) / 2f, base, centerPaint)
+        nameLines.forEachIndexed { line, value -> canvas.drawText(value, xs[1] + 4f, base + line * 11f, bodyPaint) }
+        cellLines.forEachIndexed { col, lines ->
+            lines.take(3).forEachIndexed { line, value ->
+                val p = Paint(smallPaint).apply { textAlign = Paint.Align.CENTER }
+                canvas.drawText(value, (xs[col + 2] + xs[col + 3]) / 2f, base + line * 10f, p)
+            }
+        }
+        y += rowHeight
+        canvas.drawLine(xs.first(), y, xs.last(), y, rulePaint)
+        for (x in xs) canvas.drawLine(x, y - rowHeight, x, y, rulePaint)
+    }
+    y += 18f
+    footerLines.forEach { line ->
+        val isTotal = line.contains("Total:", true) || line.contains("TOTAL", true) || line.contains("Savings", true) || line.contains("MRP", true)
+        val p = if (isTotal) boldPaint else bodyPaint
+        val wrapped = wrap(line, p, pageWidth - margin * 2)
+        if (y + wrapped.size * 14f > pageHeight - margin) nextPage()
+        wrapped.forEach { value ->
+            canvas.drawText(value, margin, y, p)
+            y += if (isTotal) 16f else 14f
+        }
     }
     document.finishPage(page)
     try {
