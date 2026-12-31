@@ -1,5 +1,5 @@
 name: Native Android Release
-# Release build validates both signed apps, including inventory reservation and cancellation restore.
+# Release build validates both signed apps, including counter unit selectors, app back navigation, inventory reservation and cancellation restore.
 on:
   push:
     branches: [main]
