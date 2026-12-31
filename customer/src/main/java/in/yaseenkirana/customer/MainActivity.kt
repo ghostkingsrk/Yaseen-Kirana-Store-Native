@@ -425,7 +425,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val selectedOptions = remember { mutableStateMapOf<String, String>() }
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var selectedProductDetail by remember { mutableStateOf<StoreProduct?>(null) }
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") } var appliedQuery by remember { mutableStateOf("") } LaunchedEffect(query) { if (query.isBlank()) { appliedQuery = ""; return@LaunchedEffect }; delay(160); appliedQuery = query }
     var brandFilter by remember { mutableStateOf("") }
     var budgetLimit by remember { mutableDoubleStateOf(0.0) }
     var customBudgetInput by remember { mutableStateOf("") }
@@ -713,7 +713,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }
     }
 
-    val searchTerms = query.trim().lowercase(Locale.ROOT).split(Regex("[\\s,،;]+")).filter { it.isNotBlank() }
+    val searchTerms = appliedQuery.trim().lowercase(Locale.ROOT).split(Regex("[\\s,،;]+")).filter { it.isNotBlank() }
     val selectedCategoryRow = categories.firstOrNull { it.id == selectedCategory }
     val selectedChildIds = if (selectedCategoryRow != null && selectedCategoryRow.parentId == null) categories.filter { it.parentId == selectedCategoryRow.id }.map { it.id }.toSet() else emptySet()
     val filtered = products.mapNotNull { p ->
