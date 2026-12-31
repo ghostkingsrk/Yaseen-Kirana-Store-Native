@@ -443,7 +443,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             activeTab != 0 -> { activeTab = 0; lastBackPressedAt = 0L }
             else -> {
                 val now = System.currentTimeMillis()
-                if (now - lastBackPressedAt < 2000L) (context as? ComponentActivity)?.finish()
+                if (now - lastBackPressedAt < 2000L) (context as? FragmentActivity)?.finish()
                 else { lastBackPressedAt = now; android.widget.Toast.makeText(context, "Exit ke liye dobara Back dabayein", android.widget.Toast.LENGTH_SHORT).show() }
             }
         }
