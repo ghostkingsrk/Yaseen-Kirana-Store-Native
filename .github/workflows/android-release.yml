@@ -1,5 +1,5 @@
 name: Native Android Release
-# Release build validates both signed apps, including counter unit selectors, app back navigation, inventory reservation and cancellation restore.
+# Release build validates both signed apps, including counter unit selectors, app back navigation, inventory reservation and cancellation restore.; Customer double-back exit uses FragmentActivity
 on:
   push:
     branches: [main]
