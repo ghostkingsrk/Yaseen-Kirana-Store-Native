@@ -33,6 +33,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -434,6 +435,19 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val photoResultsRequester = remember { BringIntoViewRequester() }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableIntStateOf(if (initialOpenKhata) 6 else if (!initialOrderId.isNullOrBlank()) 2 else if (!initialFeedbackId.isNullOrBlank()) 5 else 0) }
+    var lastBackPressedAt by remember { mutableLongStateOf(0L) }
+    BackHandler(enabled = true) {
+        when {
+            selectedProductDetail != null -> selectedProductDetail = null
+            selectedCategory != null -> selectedCategory = null
+            activeTab != 0 -> { activeTab = 0; lastBackPressedAt = 0L }
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBackPressedAt < 2000L) (context as? ComponentActivity)?.finish()
+                else { lastBackPressedAt = now; android.widget.Toast.makeText(context, "Exit ke liye dobara Back dabayein", android.widget.Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
     LaunchedEffect(activeTab, khataSessionToken, khataBiometricEnabled) {
         if (activeTab != 6 && khataSessionToken.isNotBlank() && khataBiometricEnabled) khataBiometricLocked = true
     }
