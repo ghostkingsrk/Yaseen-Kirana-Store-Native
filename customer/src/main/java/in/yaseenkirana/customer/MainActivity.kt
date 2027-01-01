@@ -1601,7 +1601,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("My Account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(if (customerAccountToken.isNotBlank()) "Namaste, ${customerName.ifBlank { "Customer" }}!" else "Apna shopping account login karein aur apni details ek jagah manage karein.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                            Text(if (customerAccountToken.isNotBlank() && customerAccountBiometricLocked) "Shopping account locked hai. Unlock karke continue karein." else if (customerAccountToken.isNotBlank()) "Namaste, ${customerName.ifBlank { "Customer" }}!" else "Apna shopping account login karein aur apni details ek jagah manage karein.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                             if (customerAccountToken.isNotBlank()) {
                                 if (customerAccountBiometricLocked) {
                                     Text("Shopping account locked", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
