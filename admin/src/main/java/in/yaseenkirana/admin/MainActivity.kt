@@ -88,6 +88,10 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import android.os.CancellationSignal
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.print.PrintHelper
 import androidx.core.app.NotificationManagerCompat
@@ -324,6 +328,44 @@ private fun createUpiPaymentPayload(upiId: String, payeeName: String, amount: Do
 }
 
 class MainActivity:ComponentActivity(){
+ private var adminLockRequired=true
+ private var adminAuthInProgress=false
+ private var adminBiometricPrompt:BiometricPrompt?=null
+ private fun authenticateAdminOwner(){
+  if(!adminLockRequired||adminAuthInProgress||isFinishing||isDestroyed)return
+  val biometricManager=BiometricManager.from(this)
+  val availability=biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+  if(availability!=BiometricManager.BIOMETRIC_SUCCESS){
+   Toast.makeText(this,"Admin kholne ke liye registered fingerprint available hona chahiye.",Toast.LENGTH_LONG).show()
+   return
+  }
+  adminAuthInProgress=true
+  val prompt=BiometricPrompt(this,ContextCompat.getMainExecutor(this),object:BiometricPrompt.AuthenticationCallback(){
+   override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
+    super.onAuthenticationSucceeded(result)
+    adminAuthInProgress=false
+    adminLockRequired=false
+    window.decorView.alpha=1f
+   }
+   override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
+    super.onAuthenticationError(errorCode,errString)
+    adminAuthInProgress=false
+    adminLockRequired=true
+    window.decorView.alpha=0f
+    if(errorCode!=BiometricPrompt.ERROR_NEGATIVE_BUTTON&&errorCode!=BiometricPrompt.ERROR_USER_CANCELED&&errorCode!=BiometricPrompt.ERROR_CANCELED){
+     Toast.makeText(this@MainActivity,"Fingerprint verify nahi hua. Admin locked hai.",Toast.LENGTH_SHORT).show()
+    }
+   }
+  })
+  adminBiometricPrompt=prompt
+  val promptInfo=BiometricPrompt.PromptInfo.Builder()
+   .setTitle("Yaseen Store Admin")
+   .setSubtitle("Admin app unlock karne ke liye fingerprint verify karein")
+   .setNegativeButtonText("Cancel")
+   .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+   .build()
+  prompt.authenticate(promptInfo)
+ }
  private var showNotificationHelp by mutableStateOf(false)
  private var notificationPermissionRequestInFlight=false
  private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -344,6 +386,7 @@ class MainActivity:ComponentActivity(){
    else android.os.Process.killProcess(android.os.Process.myPid())
   }
   super.onCreate(savedInstanceState)
+  window.decorView.alpha=0f
   if(crashReportFile.exists()){
    val previousReport=runCatching{crashReportFile.readText().take(12000)}.getOrDefault("Crash report could not be read.")
    setContent {
@@ -409,12 +452,20 @@ class MainActivity:ComponentActivity(){
  }
  override fun onResume(){
   super.onResume()
+  if(adminLockRequired&&!adminAuthInProgress)authenticateAdminOwner()
   if(Build.VERSION.SDK_INT>=33){
    val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
    val allowed=ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
    if(allowed){prefs.edit().putBoolean("notification_help_dismissed_v1",false).apply();showNotificationHelp=false}
    else if(!notificationPermissionRequestInFlight&&prefs.getBoolean("notification_requested_v1",false)&&!prefs.getBoolean("notification_help_dismissed_v1",false))showNotificationHelp=true
   }
+ }
+ override fun onPause(){
+  if(!adminAuthInProgress){
+   adminLockRequired=true
+   window.decorView.alpha=0f
+  }
+  super.onPause()
  }
  override fun onNewIntent(intent:android.content.Intent){
   super.onNewIntent(intent);setIntent(intent)
