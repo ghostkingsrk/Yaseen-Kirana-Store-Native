@@ -368,6 +368,41 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             .build()
         prompt.authenticate(promptInfo)
     }
+    fun verifyAndUnlockCustomerAccount() {
+        scope.launch {
+            val token = customerAccountToken
+            if (token.isBlank()) {
+                customerAccountBiometricMessage = "Session nahi mili. 6-digit PIN se login karein."
+                return@launch
+            }
+            customerAccountBiometricMessage = "Account session verify ho raha hai..."
+            try {
+                val response = withContext(Dispatchers.IO) { api.customerAccount("me", sessionToken = token) }
+                if (!response.optBoolean("ok")) throw IOException(response.optString("error", "Customer session invalid hai."))
+                val profile = response.optJSONObject("customer") ?: throw IOException("Customer account profile verify nahi hua.")
+                if (customerAccountToken != token) return@launch
+                customerName = profile.optString("customer_name")
+                customerMobile = profile.optString("customer_mobile")
+                prefs.edit().putString("mobile", customerMobile).apply()
+                customerAccountBiometricMessage = ""
+                customerAccountBiometricLocked = false
+            } catch (e: Exception) {
+                if (customerAccountToken != token) return@launch
+                val detail = e.message.orEmpty()
+                if (detail.contains("session", true) || detail.contains("expire", true) ||
+                    detail.contains("invalid", true) || detail.contains("active nahi", true)) {
+                    customerAccountSecurePrefs?.edit()?.remove("session_token")?.apply()
+                    customerAccountToken = ""
+                    customerAccountBiometricLocked = false
+                    customerAccountEntryMode = "login"
+                    showCustomerAccountDialog = true
+                    customerAccountBiometricMessage = "Session expire ho gaya. 6-digit PIN se dobara login karein."
+                } else {
+                    customerAccountBiometricMessage = "Account verify nahi ho paya. Internet check karke dobara try karein."
+                }
+            }
+        }
+    }
     DisposableEffect(lifecycleOwner, customerAccountToken, customerAccountBiometricEnabled) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && customerAccountToken.isNotBlank() && customerAccountBiometricEnabled) {
@@ -1606,7 +1641,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 if (customerAccountBiometricLocked) {
                                     Text("Shopping account locked", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     Text("Private account details aur orders dekhne ke liye unlock karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                                    Button(onClick = { authenticateCustomerAccountBiometric { customerAccountBiometricLocked = false } }, modifier = Modifier.fillMaxWidth()) { Text("Fingerprint / Face Unlock") }
+                                    Button(onClick = { authenticateCustomerAccountBiometric { verifyAndUnlockCustomerAccount() } }, modifier = Modifier.fillMaxWidth()) { Text("Fingerprint / Face Unlock") }
                                     OutlinedButton(onClick = { accountPinFallbackRequested = true; accountLogoutRequested = true }, modifier = Modifier.fillMaxWidth()) { Text("Use 6-digit PIN instead") }
                                     if (customerAccountBiometricMessage.isNotBlank()) Text(customerAccountBiometricMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 } else {
@@ -2047,7 +2082,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                                 Text("🔒", style = MaterialTheme.typography.displaySmall)
                                 Text("Shopping account locked", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 Text("Order history aur bills dekhne ke liye biometric unlock karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
-                                Button(onClick = { authenticateCustomerAccountBiometric { customerAccountBiometricLocked = false } }, modifier = Modifier.fillMaxWidth()) { Text("Fingerprint / Face Unlock") }
+                                Button(onClick = { authenticateCustomerAccountBiometric { verifyAndUnlockCustomerAccount() } }, modifier = Modifier.fillMaxWidth()) { Text("Fingerprint / Face Unlock") }
                                 OutlinedButton(onClick = { accountPinFallbackRequested = true; accountLogoutRequested = true }, modifier = Modifier.fillMaxWidth()) { Text("Use 6-digit PIN instead") }
                                 if (customerAccountBiometricMessage.isNotBlank()) Text(customerAccountBiometricMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
