@@ -33,7 +33,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -327,7 +327,7 @@ private fun createUpiPaymentPayload(upiId: String, payeeName: String, amount: Do
         .toString()
 }
 
-class MainActivity:ComponentActivity(){
+class MainActivity:FragmentActivity(){
  private var adminLockRequired=true
  private var adminAuthInProgress=false
  private var adminBiometricPrompt:BiometricPrompt?=null
