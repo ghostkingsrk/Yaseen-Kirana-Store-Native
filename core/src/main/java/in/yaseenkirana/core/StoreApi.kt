@@ -92,20 +92,20 @@ class StoreApi {
   return all
  }
  fun products():List<StoreProduct> {
-  val a=pagedArray("rest/v1/store_products?select=id,name_en,name_hi,description_hi,description_en,price,mrp,unit,image_url,category_id,is_available,stock_qty,expires_on,search_keywords,sku,brand&is_available=eq.true&order=sort_order.asc,name_en.asc")
+  val a=pagedArray("rest/v1/store_products?select=id,name_en,name_hi,description_hi,description_en,price,mrp,unit,image_url,category_id,is_available,stock_qty,expires_on,search_keywords,sku,brand&is_available=eq.true&order=sort_order.asc,name_en.asc,id.asc")
   return (0 until a.length()).map { i->a.getJSONObject(i).let { o->StoreProduct(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("description_hi"),o.optDouble("price"),if(o.isNull("mrp"))null else o.optDouble("mrp"),o.optString("unit","piece"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("category_id").takeIf{v->v.isNotBlank()},o.optBoolean("is_available",true),o.optDouble("stock_qty",0.0),o.optString("expires_on").takeIf{v->v.isNotBlank() && v!="null"},o.optString("search_keywords").takeIf{v->v.isNotBlank() && v!="null"},o.optString("sku").takeIf{v->v.isNotBlank() && v!="null"},o.optString("brand").takeIf{v->v.isNotBlank() && v!="null"},o.optString("description_en")) } }
  }
- fun approvedProductReviews():JSONArray = pagedArray("rest/v1/store_product_reviews?select=product_id,rating,customer_name,review_text,created_at&status=eq.approved&order=created_at.desc")
+ fun approvedProductReviews():JSONArray = pagedArray("rest/v1/store_product_reviews?select=id,product_id,rating,customer_name,review_text,created_at&status=eq.approved&order=created_at.desc,id.desc")
  fun categories():List<StoreCategory> {
-  val a=pagedArray("rest/v1/store_categories?select=id,name_en,name_hi,image_url,parent_id&is_active=eq.true&order=sort_order.asc")
+  val a=pagedArray("rest/v1/store_categories?select=id,name_en,name_hi,image_url,parent_id&is_active=eq.true&order=sort_order.asc,id.asc")
   return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreCategory(o.getString("id"),o.optString("name_en"),o.optString("name_hi"),o.optString("image_url").takeIf{v->v.isNotBlank()},o.optString("parent_id").takeIf{v->v.isNotBlank()&&v!="null"})} }
  }
  fun banners():List<StoreBanner> {
-  val a=pagedArray("rest/v1/store_banners?select=id,title,subtitle,image_url,mobile_image_url,link_url&is_active=eq.true&order=sort_order.asc")
+  val a=pagedArray("rest/v1/store_banners?select=id,title,subtitle,image_url,mobile_image_url,link_url&is_active=eq.true&order=sort_order.asc,id.asc")
   return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreBanner(o.getString("id"),o.optString("title").takeIf{v->v.isNotBlank()},o.optString("subtitle").takeIf{v->v.isNotBlank()},o.optString("image_url"),o.optString("mobile_image_url").takeIf{v->v.isNotBlank()},o.optString("link_url").takeIf{v->v.isNotBlank()})} }
  }
  fun offers():List<StoreOffer> {
-  val a=pagedArray("rest/v1/store_offers?select=id,title,description,minimum_order,is_first_order_only,offer_kind,reward_product_id,reward_price,code,starts_at,ends_at&is_active=eq.true&order=sort_order.asc")
+  val a=pagedArray("rest/v1/store_offers?select=id,title,description,minimum_order,is_first_order_only,offer_kind,reward_product_id,reward_price,code,starts_at,ends_at&is_active=eq.true&order=sort_order.asc,id.asc")
   return (0 until a.length()).map { i->a.getJSONObject(i).let{o->StoreOffer(o.getString("id"),o.optString("title"),o.optString("description").takeIf{v->v.isNotBlank()},o.optDouble("minimum_order"),o.optBoolean("is_first_order_only"),o.optString("offer_kind"),o.optString("reward_product_id").takeIf{v->v.isNotBlank()},o.optDouble("reward_price"),o.optString("code").takeIf{v->v.isNotBlank()},o.optString("starts_at").takeIf{v->v.isNotBlank()},o.optString("ends_at").takeIf{v->v.isNotBlank()})} }
  }
  fun priceOptions(productId:String):List<StorePriceOption> {
