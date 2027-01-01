@@ -331,6 +331,34 @@ class MainActivity:FragmentActivity(){
  private var adminLockRequired=true
  private var adminAuthInProgress=false
  private var adminBiometricPrompt:BiometricPrompt?=null
+ fun requestAdminBiometricSetting(enabled:Boolean,onResult:(Boolean)->Unit){
+  if(adminAuthInProgress){onResult(false);return}
+  val availability=BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+  if(availability!=BiometricManager.BIOMETRIC_SUCCESS){
+   Toast.makeText(this,"Registered fingerprint available nahi hai; setting change nahi hui.",Toast.LENGTH_LONG).show()
+   onResult(false);return
+  }
+  adminAuthInProgress=true
+  val prompt=BiometricPrompt(this,ContextCompat.getMainExecutor(this),object:BiometricPrompt.AuthenticationCallback(){
+   override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
+    super.onAuthenticationSucceeded(result)
+    adminAuthInProgress=false
+    getSharedPreferences("admin_permissions",MODE_PRIVATE).edit().putBoolean("admin_biometric_lock_enabled_v1",enabled).apply()
+    adminLockRequired=enabled
+    window.decorView.alpha=1f
+    onResult(true)
+   }
+   override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
+    super.onAuthenticationError(errorCode,errString)
+    adminAuthInProgress=false
+    onResult(false)
+    if(errorCode!=BiometricPrompt.ERROR_NEGATIVE_BUTTON&&errorCode!=BiometricPrompt.ERROR_USER_CANCELED&&errorCode!=BiometricPrompt.ERROR_CANCELED)
+     Toast.makeText(this@MainActivity,"Fingerprint verify nahi hua; setting purani hi rahegi.",Toast.LENGTH_SHORT).show()
+   }
+  })
+  val info=BiometricPrompt.PromptInfo.Builder().setTitle("Yaseen Store Admin").setSubtitle(if(enabled)"Biometric App Lock ON karne ke liye verify karein" else "Biometric App Lock OFF karne ke liye verify karein").setNegativeButtonText("Cancel").setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).build()
+  prompt.authenticate(info)
+ }
  private fun authenticateAdminOwner(){
   if(!adminLockRequired||adminAuthInProgress||isFinishing||isDestroyed)return
   val biometricManager=BiometricManager.from(this)
@@ -386,7 +414,10 @@ class MainActivity:FragmentActivity(){
    else android.os.Process.killProcess(android.os.Process.myPid())
   }
   super.onCreate(savedInstanceState)
-  window.decorView.alpha=0f
+  val biometricPrefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
+  if(!biometricPrefs.contains("admin_biometric_lock_enabled_v1"))biometricPrefs.edit().putBoolean("admin_biometric_lock_enabled_v1",true).apply()
+  adminLockRequired=biometricPrefs.getBoolean("admin_biometric_lock_enabled_v1",true)
+  window.decorView.alpha=if(adminLockRequired)0f else 1f
   if(crashReportFile.exists()){
    val previousReport=runCatching{crashReportFile.readText().take(12000)}.getOrDefault("Crash report could not be read.")
    setContent {
@@ -452,7 +483,8 @@ class MainActivity:FragmentActivity(){
  }
  override fun onResume(){
   super.onResume()
-  if(adminLockRequired&&!adminAuthInProgress)authenticateAdminOwner()
+  adminLockRequired=getSharedPreferences("admin_permissions",MODE_PRIVATE).getBoolean("admin_biometric_lock_enabled_v1",true)
+  if(adminLockRequired&&!adminAuthInProgress)authenticateAdminOwner() else if(!adminLockRequired)window.decorView.alpha=1f
   if(Build.VERSION.SDK_INT>=33){
    val prefs=getSharedPreferences("admin_permissions",MODE_PRIVATE)
    val allowed=ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
@@ -461,9 +493,13 @@ class MainActivity:FragmentActivity(){
   }
  }
  override fun onPause(){
-  if(!adminAuthInProgress){
+  val enabled=getSharedPreferences("admin_permissions",MODE_PRIVATE).getBoolean("admin_biometric_lock_enabled_v1",true)
+  if(enabled&&!adminAuthInProgress){
    adminLockRequired=true
    window.decorView.alpha=0f
+  }else if(!enabled){
+   adminLockRequired=false
+   window.decorView.alpha=1f
   }
   super.onPause()
  }
@@ -770,6 +806,7 @@ private class AdminKhataScreenState {
 @NonRestartableComposable
 private fun AdminScreen(initialOrderId:String?=null, initialFeedbackId:String?=null){
  val context=LocalContext.current;
+ var adminBiometricEnabled by remember(context){mutableStateOf(context.getSharedPreferences("admin_permissions",0).getBoolean("admin_biometric_lock_enabled_v1",true))}
  val storeMotion=LocalStoreMotion.current
  val api=remember{StoreApi()};val scope=rememberCoroutineScope();var selectedProductImageUri by remember{mutableStateOf<Uri?>(null)};val productImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedProductImageUri=uri};var selectedBannerImageUri by remember{mutableStateOf<Uri?>(null)};val bannerImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedBannerImageUri=uri};var selectedFestivalImageUri by remember{mutableStateOf<Uri?>(null)};val festivalImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->selectedFestivalImageUri=uri};var pendingDeliveryLocationOrderId by remember{mutableStateOf<String?>(null)};var awaitingDeliveryGpsOrderId by remember{mutableStateOf<String?>(null)};var deliveryPermissionResult by remember{mutableStateOf<Boolean?>(null)};val deliveryLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){result->deliveryPermissionResult=result.values.any{it}}
  val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -2139,6 +2176,17 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
      "Complaints"->LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Complaints • ${complaints.size}",fontWeight=FontWeight.Bold);TextButton(enabled=!adminDataLoading,onClick={val ss=session?:return@TextButton;scope.launch{adminDataLoading=true;try{complaints=withContext(Dispatchers.IO){val rows=api.adminComplaints(ss);(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}};message="Complaints refreshed • ${complaints.size} records";loadFailed=false}catch(e:Exception){message="Complaints refresh failed: ${e.message?: "Please retry"}";loadFailed=true}finally{adminDataLoading=false}}}){Text("Refresh complaints")}}};if(complaintsLoadError)item{Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Complaint data load nahi hui. Purana data safe rakha hai; dobara try karein.",color=MaterialTheme.colorScheme.error);OutlinedButton(enabled=!adminDataLoading,onClick={val ss=session?:return@OutlinedButton;scope.launch{adminDataLoading=true;try{complaints=withContext(Dispatchers.IO){val rows=api.adminComplaints(ss);(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}};complaintsLoadError=false;message="Complaints refreshed • ${complaints.size} records"}catch(e:Exception){complaintsLoadError=true;message="Complaints refresh failed: ${e.message?: "Please retry"}"}finally{adminDataLoading=false}}}){Text("Retry complaints")}}};if(complaints.isEmpty()&&!complaintsLoadError)item{StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){Text("📝",style=MaterialTheme.typography.headlineMedium);Text("No complaints to review",fontWeight=FontWeight.Bold);Text("Customer complaint submit karega to uski details aur resolution actions yahan milenge.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary,textAlign=TextAlign.Center)}}};items(complaints,key={it.optString("id")}){c->StorePremiumSurface(Modifier.fillMaxWidth().animateItem().padding(bottom=8.dp),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(12.dp)){Text("Complaint #${c.optString("complaint_number")} • ${c.optString("status")}",fontWeight=FontWeight.Bold);Text("${c.optString("customer_name")} • ${c.optString("customer_mobile")}");Text(c.optString("item_name"));Text(c.optString("description"));c.optString("photo_url").takeIf{it.startsWith("http")}?.let{photo->AsyncImage(model=photo,contentDescription="Customer complaint photo",modifier=Modifier.fillMaxWidth().height(180.dp))};Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("received","under_review","resolved","rejected").forEach{status->TextButton(onClick={val ss=session!!;scope.launch{try{withContext(Dispatchers.IO){api.adminUpdateComplaint(c.optString("id"),status,c.optString("admin_note"),ss)};message="Complaint #${c.optString("complaint_number")} updated.";loadAll(ss)}catch(ex:Exception){message=ex.message?: "Complaint update failed"}}}){Text(status.replace("_"," "))}}}}}}}
      "Settings"->LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
       item{Text("Shop & Store Settings",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
+      item{StorePremiumSurface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+        Column(Modifier.weight(1f)){Text("Admin Biometric App Lock",fontWeight=FontWeight.Bold);Text(if(adminBiometricEnabled)"Fingerprint required when Admin opens or returns from background." else "Biometric lock is OFF. Admin opens without fingerprint.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
+        Switch(checked=adminBiometricEnabled,onCheckedChange={enabled->
+         val activity=context as? MainActivity
+         if(activity==null)message="Security setting update nahi ho payi."
+         else activity.requestAdminBiometricSetting(enabled){verified->if(verified){adminBiometricEnabled=enabled;message=if(enabled)"Admin biometric lock ON ho gaya." else "Admin biometric lock OFF ho gaya."}}
+        })
+       }
+       Text("ON/OFF badalne ke liye registered fingerprint zaroori hai. Default setting ON hai; Customer App par koi asar nahi.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
+      }}}
       item{Text("Delivery map • Shop starting point",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
       item{Text("Ye saved location har home-delivery order ke map ka starting point hogi.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)}
       item{OutlinedTextField(shopLatitude,{shopLatitude=it},Modifier.fillMaxWidth(),label={Text("Shop latitude")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))}
