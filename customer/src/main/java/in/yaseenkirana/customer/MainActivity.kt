@@ -425,7 +425,16 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     val selectedOptions = remember { mutableStateMapOf<String, String>() }
     var expandedOptionsFor by remember { mutableStateOf<String?>(null) }
     var selectedProductDetail by remember { mutableStateOf<StoreProduct?>(null) }
-    var query by remember { mutableStateOf("") } var appliedQuery by remember { mutableStateOf("") } LaunchedEffect(query) { if (query.isBlank()) { appliedQuery = ""; return@LaunchedEffect }; delay(160); appliedQuery = query }
+    var query by remember { mutableStateOf("") }
+    var appliedQuery by remember { mutableStateOf("") }
+    LaunchedEffect(query) {
+        if (query.isBlank()) {
+            appliedQuery = ""
+            return@LaunchedEffect
+        }
+        delay(160)
+        appliedQuery = query
+    }
     var brandFilter by remember { mutableStateOf("") }
     var budgetLimit by remember { mutableDoubleStateOf(0.0) }
     var customBudgetInput by remember { mutableStateOf("") }
