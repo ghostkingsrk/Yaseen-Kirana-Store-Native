@@ -293,6 +293,10 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }.getOrNull()
     }
     var customerAccountToken by remember { mutableStateOf(customerAccountSecurePrefs?.getString("session_token", null).orEmpty()) }
+    var customerAccountBiometricEnabled by remember { mutableStateOf(customerAccountSecurePrefs?.getBoolean("biometric_enabled", false) == true) }
+    var customerAccountBiometricLocked by remember { mutableStateOf(customerAccountSecurePrefs?.getBoolean("biometric_enabled", false) == true && customerAccountSecurePrefs?.getString("session_token", null).orEmpty().isNotBlank()) }
+    var customerAccountBiometricMessage by remember { mutableStateOf("") }
+    var accountPinFallbackRequested by remember { mutableStateOf(false) }
     var showCustomerAccountDialog by remember { mutableStateOf(false) }
     var customerAccountEntryMode by remember { mutableStateOf("login") }
     val khataSecurePrefs = remember(context) {
@@ -328,6 +332,52 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
     fun lastKnownCoordinates(): Pair<Double?, Double?> { return try { val lm=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager; val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED; val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; if(!fine&&!coarse) return Pair(null,null); Configuration.getInstance().userAgentValue=context.packageName; val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{provider->runCatching{lm.getLastKnownLocation(provider)}.getOrNull()}.maxByOrNull{it.time}; Pair(loc?.latitude,loc?.longitude) } catch(_:Exception){Pair(null,null)} }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    fun authenticateCustomerAccountBiometric(onSuccess: () -> Unit) {
+        var activityContext: Context? = context
+        while (activityContext !is FragmentActivity && activityContext is ContextWrapper) activityContext = activityContext.baseContext
+        val host = activityContext as? FragmentActivity
+        if (host == null) {
+            customerAccountBiometricMessage = "Biometric unlock unavailable. PIN se login karein."
+            return
+        }
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK
+        if (BiometricManager.from(context).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            customerAccountBiometricMessage = "Fingerprint/Face unlock set nahi hai. PIN se login karein."
+            return
+        }
+        val prompt = BiometricPrompt(host, ContextCompat.getMainExecutor(context), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                customerAccountBiometricMessage = ""
+                onSuccess()
+            }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                customerAccountBiometricMessage = "Unlock cancel hua. Dobara try karein ya PIN use karein."
+            }
+            override fun onAuthenticationFailed() {
+                super.onAuthenticationFailed()
+                customerAccountBiometricMessage = "Biometric match nahi hua. Dobara try karein."
+            }
+        })
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock Shopping Account")
+            .setSubtitle("Yaseen Kirana Store account ko securely kholein")
+            .setAllowedAuthenticators(authenticators)
+            .setNegativeButtonText("Cancel")
+            .build()
+        prompt.authenticate(promptInfo)
+    }
+    DisposableEffect(lifecycleOwner, customerAccountToken, customerAccountBiometricEnabled) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && customerAccountToken.isNotBlank() && customerAccountBiometricEnabled) {
+                customerAccountBiometricLocked = true
+                customerAccountBiometricMessage = ""
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     fun authenticateKhataBiometric(onSuccess: () -> Unit) {
         var activityContext: Context? = context
         while (activityContext !is FragmentActivity && activityContext is ContextWrapper) activityContext = activityContext.baseContext
@@ -1028,9 +1078,15 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         }
         customerAccountSecurePrefs?.edit()?.remove("session_token")?.apply()
         customerAccountToken = ""
+        customerAccountBiometricLocked = false
         customerOrders = emptyList()
         ordersMessage = if (logoutError.isNullOrBlank()) "You are logged out." else "Is device se logout ho gaye. Server session revoke confirm nahi hua: $logoutError"
         accountLogoutRequested = false
+        if (accountPinFallbackRequested) {
+            accountPinFallbackRequested = false
+            customerAccountEntryMode = "login"
+            showCustomerAccountDialog = true
+        }
     }
     LaunchedEffect(customerAccountToken) {
         if (customerAccountToken.isNotBlank()) {
@@ -1547,8 +1603,16 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             Text("My Account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text(if (customerAccountToken.isNotBlank()) "Namaste, ${customerName.ifBlank { "Customer" }}!" else "Apna shopping account login karein aur apni details ek jagah manage karein.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                             if (customerAccountToken.isNotBlank()) {
-                                Text(customerMobile, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Shopping account active", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                if (customerAccountBiometricLocked) {
+                                    Text("Shopping account locked", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("Private account details aur orders dekhne ke liye unlock karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                    Button(onClick = { authenticateCustomerAccountBiometric { customerAccountBiometricLocked = false } }, modifier = Modifier.fillMaxWidth()) { Text("Fingerprint / Face Unlock") }
+                                    OutlinedButton(onClick = { accountPinFallbackRequested = true; accountLogoutRequested = true }, modifier = Modifier.fillMaxWidth()) { Text("Use 6-digit PIN instead") }
+                                    if (customerAccountBiometricMessage.isNotBlank()) Text(customerAccountBiometricMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    Text(customerMobile, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("Shopping account active", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                }
                             } else {
                                 Button(onClick = { customerAccountEntryMode = "login"; showCustomerAccountDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Login / Create Account") }
                             }
@@ -1583,9 +1647,31 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Profile & Support", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(if (customerAccountToken.isNotBlank()) "Name: ${customerName.ifBlank { "Customer" }}\nMobile: $customerMobile" else "Guest shopping ke liye account optional hai. Order/account features ke liye login karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            Text(if (customerAccountToken.isNotBlank() && !customerAccountBiometricLocked) "Name: ${customerName.ifBlank { "Customer" }}\nMobile: $customerMobile" else if (customerAccountBiometricLocked) "Account details unlock ke baad dikhengi." else "Guest shopping ke liye account optional hai. Order/account features ke liye login karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            if (customerAccountToken.isNotBlank() && !customerAccountBiometricLocked) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Shopping account biometric lock", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text("App background hone par account ko fingerprint/face se unlock karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    Switch(
+                                        checked = customerAccountBiometricEnabled,
+                                        onCheckedChange = { enabled ->
+                                            val available = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+                                            if (enabled && !available) customerAccountBiometricMessage = "Phone mein fingerprint/face unlock setup karein, phir enable karein."
+                                            else {
+                                                customerAccountBiometricEnabled = enabled
+                                                customerAccountSecurePrefs?.edit()?.putBoolean("biometric_enabled", enabled)?.apply()
+                                                customerAccountBiometricLocked = false
+                                                customerAccountBiometricMessage = if (enabled) "Biometric lock enabled." else "Biometric lock disabled."
+                                            }
+                                        }
+                                    )
+                                }
+                                if (customerAccountBiometricMessage.isNotBlank()) Text(customerAccountBiometricMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                OutlinedButton(onClick = { accountLogoutRequested = true }, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
+                            }
                             OutlinedButton(onClick = { activeTab = 5 }, modifier = Modifier.fillMaxWidth()) { Text("Notifications & Feedback") }
-                            if (customerAccountToken.isNotBlank()) OutlinedButton(onClick = { accountLogoutRequested = true }, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
                             OutlinedButton(onClick = {
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917742586706?text=Namaste%20Yaseen%20Kirana%20Store%2C%20mujhe%20support%20chahiye."))) }.onFailure { info = "WhatsApp open nahi ho paya." }
                             }, modifier = Modifier.fillMaxWidth()) { Text("WhatsApp Support") }
@@ -1954,6 +2040,20 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                 }
             }
             2 -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (customerAccountToken.isNotBlank() && customerAccountBiometricEnabled && customerAccountBiometricLocked) {
+                    item {
+                        StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                Text("🔒", style = MaterialTheme.typography.displaySmall)
+                                Text("Shopping account locked", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("Order history aur bills dekhne ke liye biometric unlock karein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+                                Button(onClick = { authenticateCustomerAccountBiometric { customerAccountBiometricLocked = false } }, modifier = Modifier.fillMaxWidth()) { Text("Fingerprint / Face Unlock") }
+                                OutlinedButton(onClick = { accountPinFallbackRequested = true; accountLogoutRequested = true }, modifier = Modifier.fillMaxWidth()) { Text("Use 6-digit PIN instead") }
+                                if (customerAccountBiometricMessage.isNotBlank()) Text(customerAccountBiometricMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                } else {
                 item {
                     StoreGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2325,6 +2425,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -3469,6 +3570,11 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
                     if (!shopIsOpen) { checkoutMessage = shopAvailability.message; return@Button }
                     if (orderType == "home_delivery" && !homeDeliveryAvailable) { checkoutMessage = "Home delivery abhi available nahi hai."; return@Button }
                     if (orderType == "pickup" && !pickupAvailable) { checkoutMessage = "Pickup abhi available nahi hai."; return@Button }
+                    if (customerAccountToken.isNotBlank() && customerAccountBiometricEnabled && customerAccountBiometricLocked) {
+                        checkoutMessage = "Shopping account unlock karein, phir order confirm karein."
+                        authenticateCustomerAccountBiometric { customerAccountBiometricLocked = false }
+                        return@Button
+                    }
                     if (customerAccountToken.isBlank()) {
                         checkoutMessage = "Order place karne se pehle apne shopping account mein login ya register karein."
                         customerAccountEntryMode = "login"
@@ -3565,6 +3671,7 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
             onAuthenticated = { token, name, mobile ->
                 customerAccountSecurePrefs?.edit()?.putString("session_token", token)?.apply()
                 customerAccountToken = token
+                customerAccountBiometricLocked = false
                 customerName = name
                 customerMobile = mobile
                 prefs.edit().putString("mobile", mobile).apply()
