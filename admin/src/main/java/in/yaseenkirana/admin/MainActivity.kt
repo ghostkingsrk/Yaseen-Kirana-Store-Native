@@ -281,6 +281,33 @@ private fun createAdminReceiptBitmap(receipt: String, logo: Bitmap? = null, qr: 
     return bitmap
 }
 
+private fun buildHistoricalCounterReceipt(sale:JSONObject,items:List<JSONObject>):String {
+ val dateText=runCatching{java.time.OffsetDateTime.parse(sale.optString("created_at")).format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a",Locale("en","IN")))}.getOrDefault(sale.optString("created_at").replace("T"," ").take(16))
+ var totalWeightGrams=0.0;var totalPieces=0.0;var totalMrp=0.0;var totalSavings=0.0
+ return buildString{
+  append("OFFLINE COUNTER BILL\nInvoice: YKS-"+sale.optString("counter_number")+"\nBill No: "+sale.optString("counter_number")+"\nDate: "+dateText+"\nCustomer: "+sale.optString("customer_name").ifBlank{"Walk-in Customer"}+"\n")
+  if(sale.optString("customer_mobile").isNotBlank())append("Mobile: "+sale.optString("customer_mobile")+"\n")
+  append("ITEM GRID (7 COLUMNS)\nNo. | Product Name\nQty | Kg/Piece | MRP | Selling Price | Amount\n----------------------------------------\n")
+  items.forEachIndexed{index,item->
+   val qty=item.optDouble("quantity",0.0);val unit=item.optString("unit","Pcs").ifBlank{"Pcs"};val unitNorm=unit.trim().lowercase(Locale.US)
+   val match=Regex("^([0-9]+(?:[.][0-9]+)?)\\s*(kg|kgs|kilogram|kilograms|g|gm|gms|gram|grams)$").find(unitNorm)
+   when{match!=null->totalWeightGrams+=(match.groupValues[1].toDoubleOrNull()?:0.0)*qty*if(match.groupValues[2] in setOf("kg","kgs","kilogram","kilograms"))1000.0 else 1.0;unitNorm in setOf("kg","kgs","kilogram","kilograms")->totalWeightGrams+=qty*1000.0;unitNorm in setOf("g","gm","gms","gram","grams")->totalWeightGrams+=qty;else->totalPieces+=qty}
+   val selling=item.optDouble("unit_price",0.0);val mrp=item.optDouble("mrp_snapshot",0.0);val amount=qty*selling
+   totalMrp+=if(mrp>0.0)mrp*qty else amount;totalSavings+=(mrp-selling).coerceAtLeast(0.0)*qty
+   append((index+1).toString()+". "+item.optString("product_name")+"\n")
+   append("Qty: "+String.format(Locale.US,"%.3f",qty).trimEnd('0').trimEnd('.')+" | "+unit+" | "+(if(mrp>0.0)"₹"+String.format(Locale.US,"%.2f",mrp) else "—")+" | ₹"+String.format(Locale.US,"%.2f",selling)+" | ₹"+String.format(Locale.US,"%.2f",amount)+"\n----------------------------------------\n")
+  }
+  if(totalWeightGrams>0.0)append("Total Weight: "+String.format(Locale.US,"%.3f",totalWeightGrams/1000.0)+" kg\n")
+  if(totalPieces>0.0)append("Total Pieces: "+String.format(Locale.US,"%.3f",totalPieces)+"\n")
+  append("Total MRP: ₹"+String.format(Locale.US,"%.2f",totalMrp)+"\nDiscount / Savings: ₹"+String.format(Locale.US,"%.2f",totalSavings)+"\n")
+  if(sale.optDouble("previous_balance",0.0)>0.0)append("Pichla Bakaya: ₹"+String.format(Locale.US,"%.2f",sale.optDouble("previous_balance"))+"\n")
+  append("----------------------------------------\nGRAND TOTAL: ₹"+String.format(Locale.US,"%.2f",sale.optDouble("total"))+"\nPayment: "+sale.optString("payment_method").uppercase(Locale.US)+" · "+sale.optString("payment_status").uppercase(Locale.US)+"\n")
+  val breakdown=sale.optJSONArray("payment_breakdown")?:JSONArray()
+  if(breakdown.length()>0)append("Breakdown: "+(0 until breakdown.length()).mapNotNull{breakdown.optJSONObject(it)?.let{row->row.optString("method").uppercase(Locale.US)+" ₹"+String.format(Locale.US,"%.2f",row.optDouble("amount"))}}.joinToString(" + ")+"\n")
+  if(sale.optString("notes").isNotBlank())append("Note: "+sale.optString("notes")+"\n")
+  append("Thank you! Visit again.")
+ }
+}
 private fun createShareableUpiQrBitmap(payload: String, amount: Double, customer: String, note: String, upiId: String): Bitmap {
     val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 820, 820, mapOf(
         com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.H,
@@ -2528,7 +2555,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
   selectedCounterSale?.let{sale->
    val s=session
    if(s!=null)try{
-    val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","id,sale_id,product_name,unit,quantity",s,"&sale_id=eq.${sale.optString("id")}&order=created_at.asc")}
+    val rows=withContext(Dispatchers.IO){api.adminTable("store_counter_sale_items","id,sale_id,product_name,unit,quantity,unit_price,mrp_snapshot",s,"&sale_id=eq.${sale.optString("id")}&order=created_at.asc")}
     counterPackingLines=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)?.let{row->JSONObject(row.toString())}}
     val saved=sale.optJSONArray("packing_checklist")?:JSONArray()
     val state=mutableMapOf<String,Boolean>()
@@ -2556,7 +2583,16 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
     }
     OutlinedTextField(counterPackingBagCount,{counterPackingBagCount=it.filter(Char::isDigit).take(4)},modifier=Modifier.fillMaxWidth(),label={Text("Theli / katte ki ginti")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
     OutlinedTextField(counterPackingNote,{counterPackingNote=it.take(300)},modifier=Modifier.fillMaxWidth(),label={Text("Packing note (optional)")},minLines=2)
-    val packed=counterPackingLines.count{counterPackingDraft[it.optString("id")]==true}
+         HorizontalDivider()
+     Text("Old bill receipt",fontWeight=FontWeight.Bold)
+     Text("Saved bill ke items aur amounts se receipt banegi. Isse sale ya payment update nahi hoga.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      OutlinedButton(enabled=counterPackingLines.isNotEmpty(),modifier=Modifier.weight(1f),onClick={counterReceipt=buildHistoricalCounterReceipt(sale,counterPackingLines);val breakdown=sale.optJSONArray("payment_breakdown")?:JSONArray();val due=if(sale.optString("payment_status")=="paid")0.0 else if(sale.optString("payment_method")=="upi")sale.optDouble("total") else if(sale.optString("payment_method")=="split")(0 until breakdown.length()).sumOf{breakdown.optJSONObject(it)?.takeIf{row->row.optString("method")=="upi"}?.optDouble("amount",0.0)?:0.0}else 0.0;val payload=if(upiEnabled&&due>0.0)createUpiPaymentPayload(upiId,payeeName,due,"Counter Bill #"+sale.optString("counter_number"))else null;counterReceiptQr=payload?.let(::createOrderQrBitmap);counterReceiptQrAmount=if(payload!=null)due else 0.0;selectedCounterSale=null;message="Old bill receipt opened below. Saved sale unchanged."}){Text("View Bill")}
+      OutlinedButton(enabled=counterPackingLines.isNotEmpty(),modifier=Modifier.weight(1f),onClick={runCatching{val receipt=buildHistoricalCounterReceipt(sale,counterPackingLines);val breakdown=sale.optJSONArray("payment_breakdown")?:JSONArray();val due=if(sale.optString("payment_status")=="paid")0.0 else if(sale.optString("payment_method")=="upi")sale.optDouble("total") else if(sale.optString("payment_method")=="split")(0 until breakdown.length()).sumOf{breakdown.optJSONObject(it)?.takeIf{row->row.optString("method")=="upi"}?.optDouble("amount",0.0)?:0.0}else 0.0;val payload=if(upiEnabled&&due>0.0)createUpiPaymentPayload(upiId,payeeName,due,"Counter Bill #"+sale.optString("counter_number"))else null;val bitmap=createAdminReceiptBitmap(receipt,counterReceiptLogo,payload?.let(::createOrderQrBitmap),if(payload!=null)due else 0.0);val file=File(context.cacheDir,"yaseen_counter_bill_"+sale.optString("counter_number")+"_"+System.currentTimeMillis()+".png");file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val send=Intent(Intent.ACTION_SEND).apply{type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,"Yaseen Kirana Store Counter Bill #"+sale.optString("counter_number"));addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(send,"Share old counter bill image"))}.onFailure{message="Old bill image share nahi hui: "+(it.message?:"Try again")}}){Text("Share Image")}
+     }
+     OutlinedButton(enabled=counterPackingLines.isNotEmpty(),modifier=Modifier.fillMaxWidth(),onClick={runCatching{val receipt=buildHistoricalCounterReceipt(sale,counterPackingLines);val breakdown=sale.optJSONArray("payment_breakdown")?:JSONArray();val due=if(sale.optString("payment_status")=="paid")0.0 else if(sale.optString("payment_method")=="upi")sale.optDouble("total") else if(sale.optString("payment_method")=="split")(0 until breakdown.length()).sumOf{breakdown.optJSONObject(it)?.takeIf{row->row.optString("method")=="upi"}?.optDouble("amount",0.0)?:0.0}else 0.0;val payload=if(upiEnabled&&due>0.0)createUpiPaymentPayload(upiId,payeeName,due,"Counter Bill #"+sale.optString("counter_number"))else null;val file=File(context.cacheDir,"yaseen_counter_bill_"+sale.optString("counter_number")+"_"+System.currentTimeMillis()+".pdf");file.outputStream().use{writeAdminReceiptPdf(it,receipt,counterReceiptLogo,payload?.let(::createOrderQrBitmap),if(payload!=null)due else 0.0)};val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val send=Intent(Intent.ACTION_SEND).apply{type="application/pdf";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,"Yaseen Kirana Store Counter Bill #"+sale.optString("counter_number"));addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(send,"Share old counter bill PDF"))}.onFailure{message="Old bill PDF share nahi hui: "+(it.message?:"Try again")}}){Text("Share PDF / WhatsApp")}
+    }
+val packed=counterPackingLines.count{counterPackingDraft[it.optString("id")]==true}
     Text("Packing progress: $packed / ${counterPackingLines.size} items",fontWeight=FontWeight.Bold)
     if(!sale.isNull("packing_verified_at"))Text("✓ Packing verified at ${sale.optString("packing_verified_at")}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
    }
