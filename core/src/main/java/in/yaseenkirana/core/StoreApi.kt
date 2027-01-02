@@ -35,6 +35,8 @@ data class StoreOffer(val id:String,val title:String,val description:String?,val
 data class StorePriceOption(val id:String,val productId:String,val kind:String,val label:String,val weightGrams:Int?,val price:Double,val mrp:Double?)
 data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,val ratePerKg:Double?,val minGrams:Int,val maxGrams:Int?,val stepGrams:Int,val singleUnitPrice:Double?,val bundleQuantity:Int?,val bundlePrice:Double?)
 
+internal fun apiRetryDelayMillis(retryIndex:Int):Long = (250L shl retryIndex.coerceIn(0,3)).coerceAtMost(2000L)
+
 class StoreApi {
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(45,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
  private val photoSearchHttp=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(135,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(140,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
@@ -45,7 +47,35 @@ class StoreApi {
   if(!prefer.isNullOrBlank())b.addHeader("Prefer",prefer)
   if(range!=null){b.addHeader("Range-Unit","items");b.addHeader("Range","${range.first}-${range.last}")}
   when(method){"POST"->b.post((body?:"{}").toRequestBody(jsonType));"PATCH"->b.patch((body?:"{}").toRequestBody(jsonType));else->b.get()}
-  http.newCall(b.build()).execute().use { r->val s=r.body?.string().orEmpty();if(!r.isSuccessful)throw IOException("Store API ${r.code}: $s");return s }
+  val request=b.build()
+  val canRetry=method=="GET"
+  var attempt=0
+  while(true) {
+   var result:String?=null
+   var failure:IOException?=null
+   var retryDelay:Long?=null
+   try {
+    http.newCall(request).execute().use { response ->
+     val payload=response.body?.string().orEmpty()
+     if(response.isSuccessful) result=payload
+     else if(canRetry && response.code in setOf(408,429,500,502,503,504) && attempt<2) {
+      retryDelay=response.header("Retry-After")?.toLongOrNull()?.coerceIn(0,2)?.times(1000L) ?: apiRetryDelayMillis(attempt)
+     } else failure=IOException("Store API ${response.code}: $payload")
+    }
+   } catch(error:IOException) {
+    if(canRetry && attempt<2) retryDelay=apiRetryDelayMillis(attempt) else throw error
+   }
+   if(result!=null)return result
+   if(retryDelay!=null) {
+    try { Thread.sleep(retryDelay) } catch(interrupted:InterruptedException) {
+     Thread.currentThread().interrupt()
+     throw IOException("Store API retry interrupted.",interrupted)
+    }
+    attempt++
+    continue
+   }
+   throw failure ?: IOException("Store API request failed.")
+  }
  }
  fun deliveryRoute(startLat:Double,startLng:Double,endLat:Double,endLng:Double):JSONArray? {
   val url="https://router.project-osrm.org/route/v1/driving/$startLng,$startLat;$endLng,$endLat?overview=full&geometries=geojson"
