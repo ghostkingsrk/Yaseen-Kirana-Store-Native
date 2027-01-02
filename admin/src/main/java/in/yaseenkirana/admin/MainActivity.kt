@@ -1680,6 +1680,8 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       val khataReceiptRows=(0 until (khataState.khataAdminData.optJSONArray("ledger_entries")?.length()?:0)).mapNotNull{khataState.khataAdminData.optJSONArray("ledger_entries")?.optJSONObject(it)}
       items(khataReceiptRows,key={it.optString("id")}){row->
        val entryId=row.optString("id")
+       val receiptDeleteKey="receipt-delete:"+entryId
+       val receiptDeleteBusy=khataState.khataActionInFlightIds[receiptDeleteKey]==true
        val receiptPath=if(row.isNull("receipt_storage_path"))"" else row.optString("receipt_storage_path").trim();val hasReceipt=receiptPath.isNotBlank()&&receiptPath!="null"
        var confirmDeleteReceipt by remember(entryId){mutableStateOf(false)}
        StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -1696,7 +1698,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         onDismissRequest={confirmDeleteReceipt=false},
         title={Text("Delete receipt photo?")},
         text={Text("Sirf is entry ki photo delete hogi. Customer history mein deletion status rahega; amount aur balance unchanged rahenge.")},
-        confirmButton={TextButton(onClick={scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));val push=runCatching{withContext(Dispatchers.IO){api.sendKhataReceiptDeletedNotification(entryId,ss)}}.getOrNull();khataState.khataAdminMessage=if((push?.optInt("sent")?:0)>0)"Receipt photo delete ho gayi; customer ko notification bhej di." else "Receipt photo delete ho gayi; customer history mein status save hai, push deliver nahi hui ya device linked nahi hai.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt delete nahi hui."};confirmDeleteReceipt=false}}){Text("Delete Photo",color=MaterialTheme.colorScheme.error)}},
+        confirmButton={TextButton(enabled=!receiptDeleteBusy,onClick={if(!receiptDeleteBusy){khataState.khataActionInFlightIds[receiptDeleteKey]=true;scope.launch{try{val ss=session?:return@launch;val result=withContext(Dispatchers.IO){api.customerKhata("admin-delete-receipt",JSONObject().put("entry_id",entryId),ss)};if(!result.optBoolean("ok"))throw IOException(result.optString("error","Receipt delete nahi hui."));val push=runCatching{withContext(Dispatchers.IO){api.sendKhataReceiptDeletedNotification(entryId,ss)}}.getOrNull();khataState.khataAdminMessage=if((push?.optInt("sent")?:0)>0)"Receipt photo delete ho gayi; customer ko notification bhej di." else "Receipt photo delete ho gayi; customer history mein status save hai, push deliver nahi hui ya device linked nahi hai.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Receipt delete nahi hui."}finally{khataState.khataActionInFlightIds.remove(receiptDeleteKey);confirmDeleteReceipt=false}}}}){Text(if(receiptDeleteBusy)"Deleting…" else "Delete Photo",color=MaterialTheme.colorScheme.error)}},
         dismissButton={TextButton(onClick={confirmDeleteReceipt=false}){Text("Cancel")}}
        )
       }
