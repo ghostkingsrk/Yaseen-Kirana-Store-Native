@@ -40,6 +40,9 @@ jobs:
           assert "val reviewKey=\"registration:\"+customer.optString(\"id\")" in source
           assert "enabled=!reviewBusy" in source
           assert "finally{khataState.khataActionInFlightIds.remove(reviewKey)}" in source
+          assert "val requestKey=\"udhaar-request:\"+request.optString(\"id\")" in source
+          assert "finally{khataState.khataActionInFlightIds.remove(requestKey)}" in source
+          assert "Approve + Add" in source
           print("Admin Khata duplicate-submit guard verified")
           PY
       - name: Prepare Firebase configuration files
