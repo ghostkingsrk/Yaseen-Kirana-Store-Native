@@ -827,6 +827,7 @@ private class AdminKhataScreenState {
  val khataLimitInputs=mutableStateMapOf<String,String>()
  val khataReminderTimes=mutableStateMapOf<String,String>()
  val khataReminderEnabled=mutableStateMapOf<String,Boolean>()
+ val khataActionInFlightIds=mutableStateMapOf<String,Boolean>()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1423,7 +1424,7 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
       items(pendingCustomers,key={it.optString("id")}){customer->
        StorePremiumSurface(Modifier.fillMaxWidth().animateItem(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(customer.optString("customer_name"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text(customer.optString("customer_mobile"),style=MaterialTheme.typography.bodyMedium);Text("Identity dukaan par confirm karne ke baad approve karein.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","approved"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Approve nahi hua."}}}){Text("Approve")};OutlinedButton(onClick={scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","rejected"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Reject nahi hua."}}}){Text("Reject")}}
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){val reviewKey="registration:"+customer.optString("id");val reviewBusy=khataState.khataActionInFlightIds[reviewKey]==true;Button(enabled=!reviewBusy,onClick={if(khataState.khataActionInFlightIds[reviewKey]!=true){khataState.khataActionInFlightIds[reviewKey]=true;scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","approved"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Approve nahi hua."}finally{khataState.khataActionInFlightIds.remove(reviewKey)}}}}){Text(if(reviewBusy)"Saving…" else "Approve")};OutlinedButton(enabled=!reviewBusy,onClick={if(khataState.khataActionInFlightIds[reviewKey]!=true){khataState.khataActionInFlightIds[reviewKey]=true;scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-customer-status",JSONObject().put("customer_id",customer.optString("id")).put("status","rejected"),ss)};khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?:"Reject nahi hua."}finally{khataState.khataActionInFlightIds.remove(reviewKey)}}}}){Text(if(reviewBusy)"Saving…" else "Reject")}}
        }}
       }
       item{Text("Pending udhaar requests",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
