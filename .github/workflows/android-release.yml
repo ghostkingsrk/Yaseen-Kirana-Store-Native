@@ -43,6 +43,11 @@ jobs:
           assert "val requestKey=\"udhaar-request:\"+request.optString(\"id\")" in source
           assert "finally{khataState.khataActionInFlightIds.remove(requestKey)}" in source
           assert "Approve + Add" in source
+          assert '"manual-ledger"' in source
+          assert '"pin:"+customerId' in source
+          assert '"settings:"+customerId' in source
+          assert 'khataActionInFlightIds.remove(actionKey)' in source
+          assert 'Saving…' in source and 'Resetting…' in source
           print("Admin Khata duplicate-submit guard verified")
           PY
       - name: Prepare Firebase configuration files
