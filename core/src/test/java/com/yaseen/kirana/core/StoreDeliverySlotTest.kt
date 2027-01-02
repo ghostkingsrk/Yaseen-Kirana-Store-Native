@@ -65,4 +65,33 @@ class StoreDeliverySlotTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test
+    fun supplierBillUploadAcceptsValidImageSignatures() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x00)
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val webp = "RIFF0000WEBP".toByteArray(Charsets.US_ASCII)
+        validateSupplierBillUpload(jpeg, "image/jpeg")
+        validateSupplierBillUpload(png, "image/png")
+        validateSupplierBillUpload(webp, "image/webp")
+    }
+
+    @Test
+    fun supplierBillUploadRejectsUnsupportedMimeMismatchAndOversize() {
+        val invalid = byteArrayOf(1, 2, 3, 4)
+        listOf("application/pdf", "image/gif").forEach { type ->
+            try {
+                validateSupplierBillUpload(invalid, type)
+                throw AssertionError("Unsupported supplier bill type should be rejected")
+            } catch (_: IllegalArgumentException) { }
+        }
+        try {
+            validateSupplierBillUpload(invalid, "image/jpeg")
+            throw AssertionError("Mismatched supplier bill signature should be rejected")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            validateSupplierBillUpload(ByteArray(9 * 1024 * 1024 + 1), "image/png")
+            throw AssertionError("Oversized supplier bill should be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
 }
