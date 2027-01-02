@@ -41,4 +41,28 @@ class StoreDeliverySlotTest {
         assertEquals(2000L, apiRetryDelayMillis(9))
         assertEquals(250L, apiRetryDelayMillis(-1))
     }
+    @Test
+    fun productImageUploadAcceptsValidJpegPngAndWebpSignatures() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x00)
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val webp = "RIFF0000WEBP".toByteArray(Charsets.US_ASCII)
+        validateProductImageUpload(jpeg, "image/jpeg")
+        validateProductImageUpload(png, "image/png")
+        validateProductImageUpload(webp, "image/webp")
+    }
+
+    @Test
+    fun productImageUploadRejectsMimeSignatureMismatchAndOversize() {
+        val invalid = byteArrayOf(1, 2, 3, 4)
+        try {
+            validateProductImageUpload(invalid, "image/jpeg")
+            throw AssertionError("Mismatched image signature should be rejected")
+        } catch (_: IllegalArgumentException) { }
+
+        try {
+            validateProductImageUpload(ByteArray(10 * 1024 * 1024 + 1), "image/png")
+            throw AssertionError("Oversized image should be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
 }
