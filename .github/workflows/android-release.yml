@@ -37,6 +37,9 @@ jobs:
           assert "if(!khataState.khataCreateInFlight){khataState.khataCreateInFlight=true;scope.launch" in source
           assert "finally{khataState.khataCreateInFlight=false}" in source
           assert "Creating Khata…" in source
+          assert "val reviewKey=\"registration:\"+customer.optString(\"id\")" in source
+          assert "enabled=!reviewBusy" in source
+          assert "finally{khataState.khataActionInFlightIds.remove(reviewKey)}" in source
           print("Admin Khata duplicate-submit guard verified")
           PY
       - name: Prepare Firebase configuration files
