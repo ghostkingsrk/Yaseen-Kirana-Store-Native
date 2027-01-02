@@ -37,6 +37,19 @@ data class StoreProductPricing(val mode:String,val customWeightEnabled:Boolean,v
 
 internal fun apiRetryDelayMillis(retryIndex:Int):Long = (250L shl retryIndex.coerceIn(0,3)).coerceAtMost(2000L)
 
+internal fun validateProductImageUpload(bytes:ByteArray,contentType:String) {
+ require(bytes.isNotEmpty()) { "Product image file empty hai." }
+ require(bytes.size<=10*1024*1024) { "Product image 10 MB se chhoti honi chahiye." }
+ val type=contentType.substringBefore(';').trim().lowercase()
+ val valid=when(type) {
+  "image/jpeg" -> bytes.size>=3 && bytes[0]==0xFF.toByte() && bytes[1]==0xD8.toByte() && bytes[2]==0xFF.toByte()
+  "image/png" -> bytes.size>=8 && bytes.sliceArray(0..7).contentEquals(byteArrayOf(0x89.toByte(),0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A))
+  "image/webp" -> bytes.size>=12 && String(bytes,0,4,Charsets.US_ASCII)=="RIFF" && String(bytes,8,4,Charsets.US_ASCII)=="WEBP"
+  else -> false
+ }
+ require(valid) { "Product image sirf valid JPEG, PNG ya WEBP file ho sakti hai." }
+}
+
 class StoreApi {
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(45,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
  private val photoSearchHttp=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(135,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS).callTimeout(140,TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
@@ -452,6 +465,7 @@ class StoreApi {
   }
  }
  fun uploadProductImage(path:String,bytes:ByteArray,contentType:String,session:StoreSession):String {
+  validateProductImageUpload(bytes,contentType)
   val request=Request.Builder().url("${StoreConfig.SUPABASE_URL}/storage/v1/object/product-images/$path")
    .addHeader("apikey",StoreConfig.SUPABASE_PUBLISHABLE_KEY)
    .addHeader("Authorization","Bearer ${session.accessToken}")
