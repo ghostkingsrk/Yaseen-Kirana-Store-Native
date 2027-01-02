@@ -48,6 +48,9 @@ jobs:
           assert '"settings:"+customerId' in source
           assert 'khataActionInFlightIds.remove(actionKey)' in source
           assert 'Saving…' in source and 'Resetting…' in source
+          assert '"device-access:"+request.optString("id")' in source
+          assert '"create-name-account"' in source
+          assert 'Creating…' in source and 'Approve Device' in source
           print("Admin Khata duplicate-submit guard verified")
           PY
       - name: Prepare Firebase configuration files
