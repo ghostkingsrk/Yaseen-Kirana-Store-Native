@@ -74,6 +74,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -727,11 +729,16 @@ private fun CustomerScreen(initialOrderId: String? = null, initialFeedbackId: St
         catalogError = false
         try {
             val result = coroutineScope {
-                val productTask = async(Dispatchers.IO) { api.products() }
-                val categoryTask = async(Dispatchers.IO) { api.categories() }
-                val bannerTask = async(Dispatchers.IO) { api.banners() }
-                val offerTask = async(Dispatchers.IO) { api.offers() }
-                val settingsTask = async(Dispatchers.IO) { api.publicStoreSettings() }
+                // Keep the startup requests parallel while limiting simultaneous Supabase
+                // calls on slower mobile networks and shared connections.
+                val requestGate = Semaphore(3)
+                suspend fun <T> guardedRequest(block: suspend () -> T): T =
+                    requestGate.withPermit { block() }
+                val productTask = async(Dispatchers.IO) { guardedRequest { api.products() } }
+                val categoryTask = async(Dispatchers.IO) { guardedRequest { api.categories() } }
+                val bannerTask = async(Dispatchers.IO) { guardedRequest { api.banners() } }
+                val offerTask = async(Dispatchers.IO) { guardedRequest { api.offers() } }
+                val settingsTask = async(Dispatchers.IO) { guardedRequest { api.publicStoreSettings() } }
                 listOf(productTask.await(), categoryTask.await(), bannerTask.await(), offerTask.await(), settingsTask.await())
             }
             @Suppress("UNCHECKED_CAST")
