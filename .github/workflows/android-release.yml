@@ -60,6 +60,9 @@ jobs:
           assert 'adminActionInFlight.remove(actionKey)' in source
           assert 'val actionKey="category-order"' in source
           assert 'productFlagBusy' in source and 'Saving category order…' in source
+          assert '"app-reminder:"+customerId' in source
+          assert 'khataActionInFlightIds.remove(reminderActionKey)' in source
+          assert 'Sending…' in source and 'api.sendKhataReminder(customerId,ss)' in source
           print("Admin Khata duplicate-submit guard verified")
           PY
       - name: Prepare Firebase configuration files

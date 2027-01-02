@@ -1478,11 +1478,13 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Reminder enabled");Switch(checked=reminderOn,onCheckedChange={khataState.khataReminderEnabled[customerId]=it})}
         Button(enabled=limitText.toDoubleOrNull()!=null&&limitText.toDoubleOrNull()!!>=0.0&&limitText.toDoubleOrNull()!!<=100000.0&&Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(reminderTime)&&!khataState.khataAdminLoading&&khataState.khataActionInFlightIds["settings:"+customerId]!=true,onClick={val actionKey="settings:"+customerId;if(khataState.khataActionInFlightIds[actionKey]!=true){khataState.khataActionInFlightIds[actionKey]=true;scope.launch{try{val ss=session?:return@launch;withContext(Dispatchers.IO){api.customerKhata("admin-update-customer-settings",JSONObject().put("customer_id",customerId).put("credit_limit",limitText.toDouble()).put("reminder_time",reminderTime).put("reminder_enabled",reminderOn),ss)};khataState.khataAdminMessage="Credit limit aur reminder settings save ho gayi.";khataState.khataAdminRefresh++}catch(e:Exception){khataState.khataAdminMessage=e.message?: "Khata settings save nahi hui."}finally{khataState.khataActionInFlightIds.remove(actionKey)}}}},modifier=Modifier.fillMaxWidth()){Text(if(khataState.khataActionInFlightIds["settings:"+customerId]==true)"Saving…" else "Save Limit & Reminder")}
         if(customerBalance>0.0){
+         val reminderActionKey="app-reminder:"+customerId
+         val reminderBusy=khataState.khataActionInFlightIds[reminderActionKey]==true
          Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
           Button(enabled=reminderOn,onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+reminderPhone+"?text="+Uri.encode(reminderText))))}.onFailure{khataState.khataAdminMessage=it.message?: "WhatsApp open nahi hua."}} ,modifier=Modifier.weight(1f)){Text("WhatsApp Reminder")}
            OutlinedButton(
-            enabled=reminderOn&&!reminderSentToday&&!khataState.khataAdminLoading,
-            onClick={scope.launch{
+            enabled=reminderOn&&!reminderSentToday&&!khataState.khataAdminLoading&&!reminderBusy,
+            onClick={if(!reminderBusy){khataState.khataActionInFlightIds[reminderActionKey]=true;scope.launch{
              try{
               val ss=session?:return@launch
               val result=withContext(Dispatchers.IO){api.sendKhataReminder(customerId,ss)}
@@ -1497,10 +1499,10 @@ var bulkCategoryId by remember{mutableStateOf("")};var bulkCategoryMenu by remem
               if(sent>0)khataState.khataAdminRefresh++
              }catch(e:Exception){
               khataState.khataAdminMessage=e.message?: "App reminder send nahi hua."
-             }
-            }},
+             }finally{khataState.khataActionInFlightIds.remove(reminderActionKey)}
+            }}},
             modifier=Modifier.weight(1f)
-           ){Text(if(reminderSentToday)"Sent Today" else "Send App Reminder")}
+           ){Text(if(reminderBusy)"Sending…" else if(reminderSentToday)"Sent Today" else "Send App Reminder")}
          }
          if(lastReminderSent.isNotBlank())Text("Last marked sent: "+lastReminderSent.take(16).replace("T"," "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
         }
