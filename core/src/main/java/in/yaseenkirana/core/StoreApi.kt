@@ -188,7 +188,8 @@ class StoreApi {
   val o=JSONObject(call("auth/v1/token?grant_type=refresh_token",method="POST",body=JSONObject().put("refresh_token",refreshToken).toString()))
   val userId=o.optJSONObject("user")?.optString("id").orEmpty()
   if(userId.isBlank()) throw IOException("Admin session refresh did not return a valid user.")
-  return StoreSession(o.getString("access_token"),o.optString("refresh_token").ifBlank{refreshToken},userId)
+  val rotatedRefreshToken=o.optString("refresh_token").takeIf{it.isNotBlank()}?:throw IOException("Admin session refresh did not return a rotated refresh token.")
+  return StoreSession(o.getString("access_token"),rotatedRefreshToken,userId)
  }
  fun adminOrders(session:StoreSession):JSONArray {
   val raw=call("rest/v1/rpc/admin_list_store_orders",session.accessToken,"POST","{}")
