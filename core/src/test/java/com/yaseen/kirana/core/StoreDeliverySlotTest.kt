@@ -31,4 +31,14 @@ class StoreDeliverySlotTest {
 
         assertEquals("2026-12-27 • 18:00–20:00 • 0 left", slot.displayLabel())
     }
+ 
+    @Test
+    fun apiRetryDelayUsesBoundedExponentialBackoff() {
+        assertEquals(250L, apiRetryDelayMillis(0))
+        assertEquals(500L, apiRetryDelayMillis(1))
+        assertEquals(1000L, apiRetryDelayMillis(2))
+        assertEquals(2000L, apiRetryDelayMillis(3))
+        assertEquals(2000L, apiRetryDelayMillis(9))
+        assertEquals(250L, apiRetryDelayMillis(-1))
+    }
 }
