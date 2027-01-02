@@ -55,6 +55,11 @@ jobs:
           assert 'enabled=!receiptDeleteBusy' in source
           assert 'khataActionInFlightIds.remove(receiptDeleteKey)' in source
           assert 'Deleting…' in source
+          assert 'val adminActionInFlight=remember{mutableStateMapOf<String,Boolean>()}' in source
+          assert 'val actionKey="flag:"+table+":"+row.optString("id")+":"+field' in source
+          assert 'adminActionInFlight.remove(actionKey)' in source
+          assert 'val actionKey="category-order"' in source
+          assert 'productFlagBusy' in source and 'Saving category order…' in source
           print("Admin Khata duplicate-submit guard verified")
           PY
       - name: Prepare Firebase configuration files
